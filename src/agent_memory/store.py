@@ -510,10 +510,14 @@ def newest_first(entries: Iterable[Entry]) -> list[Entry]:
 
 
 def words(text: str) -> list[str]:
-    """The words of a question, or of a text that is searched.  Big letters and accents don't count."""
-    if not text.isascii():
-        text = "".join(sign for sign in unicodedata.normalize("NFKD", text) if not unicodedata.combining(sign))
-    return sorted(set(re.findall(r"[^\W_]+", text.casefold())))
+    """The words of a question, or of a text that is searched.  Big letters don't count, and neither do the accents of
+    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.
+    """
+    if text.isascii():
+        return sorted(set(re.findall("[a-z0-9]+", text.lower())))
+    signs = [sign for sign in unicodedata.normalize("NFKD", text) if not "\u0300" <= sign <= "\u036f"]
+    parts = [sign if sign.isalnum() or unicodedata.category(sign).startswith("M") else " " for sign in signs]
+    return sorted(set("".join(parts).casefold().split()))
 
 
 def rarity(having: int, total: int) -> int:

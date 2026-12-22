@@ -170,6 +170,7 @@ SAME = [  # how a text writes a word, and how a question does
     ("Zoë", "Zoe\u0308"),
     ("Zoe\u0308", "zoe"),
     ("ΣΊΣΥΦΟΣ", "Σίσυφος"),
+    ("Ёлка", "елка"),
     ("deploy_region", "region"),
     ("m²", "M2"),
     ("\u212b", "\u00e5"),  # the sign for a very small length, and the letter
@@ -198,6 +199,14 @@ def test_a_word_is_found_however_it_is_written(root: Path) -> None:
         found = contract.recalled(memory, question, budget=100_000)
         assert {f"d-{number}", f"a{number}"} <= set(found), question
         assert found == contract.recalled(other, question, budget=100_000)
+
+
+@pytest.mark.parametrize(("text", "question"), [("バス", "ハス"), ("हिन्दी", "है"), ("สวัสดี", "สด"), ("Straße", "Strase")])
+def test_another_word_is_not_found(root: Path, text: str, question: str) -> None:
+    for memory in (folder.Folder(root), InMemory()):
+        contract.propose(memory, entry("d-1", title=text))
+        assert contract.recalled(memory, text) == ["d-1"]
+        assert contract.recalled(memory, question) == []
 
 
 def test_a_person_can_change_a_file(root: Path) -> None:
@@ -490,6 +499,41 @@ def test_a_rule_that_cannot_be_read_stops_the_check(root: Path, damage: str) -> 
     assert list(memory.problems()) == ["/rules/r-1.md"]
 
 
+@pytest.mark.parametrize(
+    "key", ["x-agent-memory-rule", "x-agent-memory-rul", "X-Agent-Memory-Rule", "x-agnet-memory-rul"]
+)
+@pytest.mark.parametrize("damage", [b"", b"{", b"\n<<<<<<< ours\n"])
+def test_no_type_hides_a_rule_that_cannot_be_read(root: Path, key: str, damage: bytes) -> None:
+    memory = filled(root)
+    data = (
+        (root / "rules" / "r-1.md")
+        .read_bytes()
+        .replace(b'"Rule"', b"Decision")
+        .replace(b"type: Rule", b"type: Decision")
+    )
+    data = data.replace(b"x-agent-memory-rule: ", key.encode() + b": " + damage)
+    assert b"type: Decision" in data and key.encode() in data
+    (root / "decisions" / "d-3.md").write_bytes(data)
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "not checked"
+    assert list(memory.problems()) == ["/decisions/d-3.md"]
+
+
+def test_what_was_read_stays_in_the_index_if_the_call_is_refused(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    filled(root)
+    (root / "rules" / "r-1.md").write_text("no entry", "utf-8")
+    (root / ".agent-memory" / "index.sqlite").unlink()
+    learn, learned = folder.Files._learn, []
+
+    def count(self: folder.Files, id: str, paths: Any) -> None:
+        learned.append(id)
+        learn(self, id, paths)
+
+    monkeypatch.setattr(folder.Files, "_learn", count)
+    for _ in range(2):
+        assert folder.Folder(root).preflight(Action(tool="shell"), HERE).answer == "not checked"
+        assert sorted(learned) == ["a1", "d-1", "d-2", "r-1"]
+
+
 def test_no_answer_has_the_name_of_a_file_that_cannot_be_read(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Such a file may be local only, and its name can say a lot."""
     memory = filled(root)
@@ -650,6 +694,70 @@ def test_a_crash_leaves_nothing_half_done(root: Path, monkeypatch: pytest.Monkey
     assert not (root / ".agent-memory" / "unfinished.json").exists()
 
 
+def change(memory: folder.Folder, what: str) -> str:
+    if what == "settle":
+        return memory.settle("d-3", "confirmed", contract.PERSON, at=contract.LATER).problem
+    if what == "record":
+        return memory.record([event("a1", 9, text="walrus")], contract.AGENT).problem
+    return memory.purge(["d-1", "d-2", "d-3"], contract.PERSON).problem
+
+
+@pytest.mark.parametrize(
+    ("what", "name"),
+    [("settle", "decisions/d-2.md"), ("record", "episodes/a1.jsonl"), ("settle", "decisions"), ("purge", "decisions")],
+)
+def test_what_is_read_only_is_not_begun(root: Path, monkeypatch: pytest.MonkeyPatch, what: str, name: str) -> None:
+    memory = filled(root)
+    contract.propose(memory, entry("d-3", title="Feed the otter weekly", key="otter", replaces=("d-2",)))
+    before, path = record_of(root), root / name
+    if path.is_dir():  # the modes of Windows don't hold for a folder, and none holds for the root of Linux
+        real = os.access
+        monkeypatch.setattr(os, "access", lambda at, mode: at != path and real(at, mode))
+    else:
+        path.chmod(0o444)
+        if os.access(path, os.W_OK):
+            stand_in_for_modes(monkeypatch, path)
+    assert change(memory, what) == f"a file in /{name.split('/')[0]}/ can't be changed: Permission denied"
+    assert record_of(root) == before
+    assert not memory.recall("otter", 1000, HERE).problem
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "ask"
+    monkeypatch.undo()
+    if path.is_file():
+        path.chmod(0o644)
+    assert not change(memory, what)
+    assert record_of(root) != before
+
+
+def stand_in_for_modes(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    opened = Path.open
+
+    def refuse(self: Path, mode: str = "r", *args: Any, **more: Any) -> Any:
+        if self == path and "+" in mode:
+            raise PermissionError(13, "Permission denied", str(path))
+        return opened(self, mode, *args, **more)
+
+    monkeypatch.setattr(Path, "open", refuse)
+
+
+def test_a_change_that_fails_halfway_is_named_and_then_finished(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    memory = filled(root)
+    put = folder._put
+
+    def refuse(path: Path, data: bytes, new: Path) -> None:
+        if path.name == "d-3.md":
+            raise PermissionError(13, "Permission denied", str(path))
+        put(path, data, new)
+
+    monkeypatch.setattr(folder, "_put", refuse)
+    problem = memory.propose(entry("d-3", title="Feed the otter weekly")).problem
+    assert problem.endswith(
+        "unfinished.json says what still has to be done, and that is not possible now: Permission denied"
+    )
+    assert memory.recall("otter", 1000, HERE).problem == problem
+    monkeypatch.undo()
+    assert "d-3" in contract.recalled(memory, "weekly")
+
+
 def test_an_editor_may_leave_out_the_last_end_of_a_line(root: Path) -> None:
     memory = filled(root)
     log = root / "episodes" / "a1.jsonl"
@@ -798,7 +906,8 @@ def test_a_change_that_is_refused_is_not_tried_again(root: Path) -> None:
             (root / "episodes" / "d-3").rename(root / "episodes" / "d-3.jsonl")
 
     memory.shelf._refresh = later  # type: ignore[method-assign]
-    assert "one of the files can't be changed" in memory.purge(["d-3"], contract.PERSON).problem
+    kept = memory.purge(["d-3"], contract.PERSON)
+    assert kept.problem == "a file in /episodes/ can't be changed: it is a link, and none is followed"
     (root / "episodes" / "d-3.jsonl").unlink()
     assert contract.recalled(memory, "count otters", budget=1000)[0] == "d-3"
 

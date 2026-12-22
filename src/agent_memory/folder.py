@@ -14,6 +14,7 @@ to a folder, nothing is read or changed in another place, and no new file is wri
 
 import base64
 import contextlib
+import errno
 import functools
 import hashlib
 import json
@@ -158,10 +159,11 @@ class Files:
                 with self._alone(), self._index():
                     self._finish()
                     self._refresh()
+                    self._db.execute("COMMIT")  # whatever the call comes to, no file has to be read again
+                    self._db.execute("BEGIN IMMEDIATE")
                     yield
             except OSError as error:
-                why = f"the memory in {self.root} can't be used: {error.strerror or type(error).__name__}"
-                raise Refused(why, str(error)) from error
+                raise Refused(f"the memory in {self.root} can't be used: {_reason(error)}", str(error)) from error
             except sqlite3.Error as error:
                 why = str(error) if hasattr(error, "sqlite_errorcode") else "its index is damaged"
                 raise Refused(f"the memory in {self.root} can't be used: {why}", str(error)) from error
@@ -263,11 +265,10 @@ class Files:
         if steps:
             for step in steps:  # before they are written down, because then every call would try them again
                 try:
-                    self._step(step)
-                except ValueError as error:
-                    raise Refused(
-                        "one of the files can't be changed, and `problems` says which", f"{step['path']}: {error}"
-                    ) from error
+                    _check_change(*self._step(step))
+                except (OSError, ValueError) as error:
+                    why = f"a file in /{step['path'].split('/')[1]}/ can't be changed: {_reason(error)}"
+                    raise Refused(why, step["path"]) from error
             self._put(self._own / "unfinished.json", json.dumps(steps).encode())
             self._finish()
             self._reread({step["path"]: self._stamp(step["path"]) for step in steps})
@@ -286,19 +287,26 @@ class Files:
             return
         except (RecursionError, TypeError, ValueError) as error:
             raise Refused(f"{plan} can't be carried out, so look at it and then delete it", str(error)) from error
-        for path, start, data in steps:
-            if data is None:
-                path.unlink(missing_ok=True)
-                continue
-            path.parent.mkdir(exist_ok=True)
-            if start is None:
-                self._put(path, data)
-                continue
-            with path.open("r+b" if path.exists() else "w+b") as file:
-                file.seek(start)
-                file.write(data)
-                file.truncate()
-        plan.unlink()
+        try:
+            for path, start, data in steps:
+                self._do(path, start, data)
+            plan.unlink()
+        except OSError as error:  # `save` looks before, but this can change in a moment
+            why = f"{plan} says what still has to be done, and that is not possible now: {_reason(error)}"
+            raise Refused(why, str(error)) from error
+
+    def _do(self, path: Path, start: int | None, data: bytes | None) -> None:
+        if data is None:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(exist_ok=True)
+        if start is None:
+            self._put(path, data)
+            return
+        with path.open("r+b" if path.exists() else "w+b") as file:
+            file.seek(start)
+            file.write(data)
+            file.truncate()
 
     def _step(self, step: Any) -> tuple[Path, int | None, bytes | None]:
         """The file of a step, from where on it is written, and what.  Without a place it is all new, and without either
@@ -473,7 +481,7 @@ class Files:
             self._db.execute("INSERT INTO found (rowid, words) VALUES (?, ?)", (made.lastrowid, said))
 
     def _may_be_a_rule(self, path: str) -> bool:
-        """What can't be read may be a rule, or hold one, unless it says clearly that it is something else."""
+        """What can't be read may be a rule, unless it says clearly that it is something else, and nothing of a rule."""
         if path.startswith("/rules/") or path.endswith("/"):
             return True
         if path.endswith(".jsonl"):
@@ -482,7 +490,7 @@ class Files:
             text = self._text(path)
         except (OSError, ValueError):
             return True
-        return "Rule" in text or not _TYPE.search(text)
+        return files.speaks_of_a_rule(text) or not _TYPE.search(text)
 
     def _entries(self, query: str, *values: str) -> list[Entry]:
         ids = [id for (id,) in self._db.execute(query, values).fetchall()]
@@ -491,7 +499,7 @@ class Files:
     def _at(self, path: str) -> Path:
         """Where a file of the memory is.  The path may come from the index or a plan that somebody else has made."""
         if not _is_ours(path):
-            raise ValueError(f"{path} is no file of a memory")
+            raise ValueError("it is no file of a memory")
         return self.root / path.removeprefix("/")
 
     def _file(self, path: str) -> Path:
@@ -568,6 +576,22 @@ def _events(data: bytes) -> dict[int, Event]:
             if found.setdefault(event["seq"], event) != event:
                 raise ValueError(f"line {number} is another event with the number {event['seq']}")
     return found
+
+
+def _reason(error: OSError | ValueError) -> str:
+    """What went wrong, without the name of the file that the text of an OSError has."""
+    return (error.strerror or type(error).__name__) if isinstance(error, OSError) else str(error)
+
+
+def _check_change(path: Path, start: int | None, data: bytes | None) -> None:
+    """An OSError if this can't be done, so that it is not even begun.  A file that is read only stays as it is."""
+    is_there = path.exists()
+    if is_there:
+        path.open("r+b").close()
+    if start is None if is_there else data is not None:  # it is replaced, removed or new, so its folder changes
+        at = path.parent if path.parent.exists() else path.parent.parent  # which gets a new folder
+        if not os.access(at, os.W_OK | os.X_OK):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(at))
 
 
 def _put(path: Path, data: bytes, new: Path) -> None:

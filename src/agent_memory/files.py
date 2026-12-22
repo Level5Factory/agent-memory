@@ -223,6 +223,12 @@ def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
             raise ValueError(f"{name} has to be written {_own(meant)}")
 
 
+def speaks_of_a_rule(text: str) -> bool:
+    """A file that can't be read may hold a rule if this is so, also if our field for it has a wrong letter."""
+    names = set(re.findall(r'^[ \t]*+"?+([\w-]{15,25}+)"?+[ \t]*+:', text, re.MULTILINE))
+    return "rule" in text.casefold() or len(names) > 1000 or any(_meant(name, ("rule",)) for name in names)
+
+
 @functools.lru_cache(maxsize=1000)
 def _meant(name: str, names: tuple[str, ...]) -> str:
     """Which of our fields this seems to be, or nothing.  Only the letters count."""
