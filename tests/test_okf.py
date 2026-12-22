@@ -1,8 +1,8 @@
 """What is written comes back as it was, and what can't be read is said and not guessed."""
 
-import importlib
 import random
 import time
+from collections.abc import Iterator
 from datetime import date
 from typing import Any
 
@@ -10,36 +10,51 @@ import pytest
 
 from agent_memory import okf
 
+FIELDS: dict[str, Any] = {
+    "type": "Decision",
+    "status": "deprecated",
+    "generated": {"by": "some-agent/1", "at": "2026-01-02"},
+    "verified": [{"by": "human:jo", "at": "2026-01-03T00:00:00Z"}],
+    "sources": [{"resource": "/notes/a.md#step-3"}, {"resource": "https://example.com/a"}],
+    "superseded_by": "/notes/b.md",
+}
 
-def test_any_text_comes_back() -> None:
+
+def awkward() -> Iterator[dict[str, Any]]:
+    """Fields with values in which YAML and JSON could differ."""
     dice = random.Random(1)
-    signs = "ab:#\"'\\\n\r\t-—é😀\x85\u2028\u2029\ufeff\x7f\x00{}[],&*!|>%@` "
+    signs = "ab:#\"'\\\n\r\t-—é😀\x80\x85\u2028\u2029\ufeff\ufffe\uffff\x7f\x00{}[],&*!|>%@` "
 
     def value(depth: int = 0) -> Any:
         kind = dice.randrange(6 if depth < 3 else 3)
         if kind < 3:
             return "".join(dice.choices(signs, k=dice.randrange(12)))
         if kind == 3:
-            return dice.choice([None, True, False, 0, -3, 1.5, "no", "1e3", "2026-01-01", "~", "null"])
+            return dice.choice([None, True, False, 0, -3, 1.5, 1e-05, "no", "1e3", "2026-01-01", "~", "null"])
         if kind == 4:
             return [value(depth + 1) for _ in range(dice.randrange(3))]
         return {f"k{n}": value(depth + 1) for n in range(dice.randrange(3))}
 
-    try:
-        yaml = importlib.import_module("yaml")  # no part of the package needs it, but if it is there, it has to agree
-    except ImportError:
-        yaml = None
-
     for _ in range(3000):
-        fields = {"type": "A", "a": value(), "b": value()}
+        yield {"type": "A", "a": value(), "b": value()}
+
+
+def test_any_text_comes_back() -> None:
+    dice = random.Random(2)
+    for fields in awkward():
         body = "\n".join(dice.choices(["", "a", "---", "b: 1"], k=dice.randrange(5))) + dice.choice(["", "\r", "é😀"])
         text = okf.write(fields, body)
         assert okf.read(text) == (fields, body)
         assert okf.read("\ufeff" + text.replace("\n", "\r\n")) == (fields, body)  # as editors on Windows leave it
         top = text.split("\n---\n")[0]
-        assert not set(top) & set("\r\t\x7f\x85\u2028\u2029\ufeff\x00")  # where YAML and JSON don't agree
+        assert not set(top) & set("\r\t\x7f\x80\x85\u2028\u2029\ufeff\ufffe\uffff\x00")  # YAML forbids these, or JSON
         assert top.count("\n") == 3
-        assert yaml is None or yaml.safe_load(top[4:]) == fields
+
+
+def test_a_yaml_parser_reads_the_same() -> None:
+    yaml = pytest.importorskip("yaml", reason="PyYAML is not installed")  # no part of the package needs it
+    for fields in awkward():
+        assert yaml.safe_load(okf.write(fields, "").removeprefix("---\n").removesuffix("---\n\n")) == fields
 
 
 @pytest.mark.parametrize(
@@ -133,3 +148,65 @@ def test_a_line_that_nests_too_deep() -> None:
 def test_what_has_no_fields_is_refused(text: str) -> None:
     with pytest.raises(okf.NotRead):
         okf.read(text)
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        ({"type": " "}, "type is missing"),
+        ({"generated": {"at": "2026-01-01"}}, "generated doesn't say by whom"),
+        ({"generated": {"by": "a", "at": "2026-01-01T00:00:00"}}, "generated doesn't say when"),
+        ({"verified": {"by": "human:jo"}}, "verified doesn't say when"),
+        ({"sources": [{"id": "a"}]}, "a source has no resource"),
+        ({"sources": 5}, "a source has no resource"),
+        ({"stale_after": "2026-02-30"}, "stale_after is no time"),
+        ({"status": "retired", "superseded_by": "/notes/b.md"}, "status is none of"),
+        ({"status": "stable"}, "superseded_by needs the status deprecated"),
+        ({"superseded_by": 5}, "superseded_by is no path"),
+    ],
+)
+def test_what_breaks_the_specification(change: dict[str, Any], said: str) -> None:
+    assert okf.problems(FIELDS) == []
+    assert said in "; ".join(okf.problems(FIELDS | change))
+
+
+def test_links_are_checked_against_the_files() -> None:
+    assert okf.problems(FIELDS, {"/notes/a.md", "/notes/b.md"}) == []
+    assert okf.problems(FIELDS, set()) == [
+        "the source /notes/a.md#step-3 is not there",
+        "the replacement /notes/b.md is not there",
+    ]
+    assert okf.problems(FIELDS | {"superseded_by": "https://example.com/b"}, {"/notes/a.md"}) == []
+    assert okf.problems(FIELDS | {"superseded_by": "b.md"}, {"/notes/a.md", "b.md"}) == [
+        "the replacement b.md was not looked for, because it doesn't start at the top with /"
+    ]
+
+
+def test_what_is_empty_counts_as_absent() -> None:
+    names = ("generated", "verified", "sources", "superseded_by", "stale_after", "status")
+    nothing: list[Any] = [None, "", []]
+    for empty in nothing:
+        assert okf.problems({"type": "Decision"} | dict.fromkeys(names, empty), set()) == []
+        assert okf.tier(FIELDS | {"generated": empty}) == "human-reviewed"  # nobody says that it was changed
+        assert okf.tier(FIELDS | {"verified": empty}) == "unverified"
+
+
+@pytest.mark.parametrize(
+    ("change", "tier"),
+    [
+        ({}, "human-reviewed"),
+        ({"verified": [{"by": "process:tests", "at": "2026-01-03"}]}, "machine-confirmed"),
+        ({"verified": []}, "unverified"),
+        ({"generated": {"by": "a", "at": "2026-01-03T00:00:00Z"}}, "human-reviewed"),
+        ({"generated": {"by": "a", "at": "2026-01-03T00:00:01Z"}}, "unverified"),  # changed after it was confirmed
+        ({"generated": {"by": "a", "at": "2026-01-03"}}, "unverified"),  # maybe
+        ({"generated": {"by": "a", "at": "9999-12-31"}}, "unverified"),
+        ({"generated": {"by": "a"}}, "unverified"),  # and this too
+        ({"generated": {"by": "a", "at": None}}, "unverified"),
+        ({"verified": {"by": "human:jo", "at": "2026-01-03"}}, "human-reviewed"),  # one event, without a list
+        ({"verified": {"by": "human:", "at": "2026-01-03"}}, "machine-confirmed"),  # nobody in particular
+        ({"type": ""}, "unverified"),
+    ],
+)
+def test_how_far_other_tools_trust_it(change: dict[str, Any], tier: str) -> None:
+    assert okf.tier(FIELDS | change) == tier
