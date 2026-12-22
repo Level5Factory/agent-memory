@@ -11,6 +11,7 @@ import re
 import threading
 import time
 import traceback
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
@@ -51,6 +52,7 @@ CLOSED = "task-closed"
 EPISODE = "Episode"
 LONG = 600  # letters of an event that are shown in one piece
 ENOUGH = 20  # entries in a row that don't fit, before the search for smaller ones ends
+SOME = 3  # pieces of one entry in a row that don't fit, before the rest of them is passed over
 DEEP = 100  # how far the data of an event may nest; what is deeper could break whoever reads it
 MOST = 2**53  # the number of an event; many programs read no larger one exactly
 DAY = len("2026-12-22")
@@ -103,12 +105,13 @@ class Shelf(Protocol):
     def citing(self, ids: Collection[str]) -> set[str]:
         """These ids, and those of all that cites one of them, directly or through others."""
 
-    def search(self, words: Collection[str]) -> Iterable[Hit]:
+    def search(self, words: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
         """The pieces that hold one of the words.  First comes the one whose words have the most `rarity` together, then
         what is confirmed, then the newest.
 
         How long a piece is and how often it says a word doesn't count, because most are short, and what is said twice
-        is no better an answer.
+        is no better an answer.  The entries with the ids in `hidden` count for nothing, also not for how rare a word
+        is, or the order would tell what they say.
         """
 
     def save(
@@ -195,23 +198,27 @@ class Store:
     def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
         self._admit(reader)
         hidden = self._hidden(reader)
-        hits = [hit for hit in self.shelf.search(words(query)) if hit.id not in hidden]
+        hits = [hit for hit in self.shelf.search(words(query), hidden) if hit.id not in hidden]
         entries: dict[str, Entry] = {}
         chosen: dict[str, dict[int, str]] = {}
         items: dict[str, Item] = {}
-        left, misses = budget, 0
+        left = budget
+        misses = Counter[str]()  # since the last piece that did fit
         for hit in hits:
-            if misses == ENOUGH:
+            if len(misses) == ENOUGH:
                 break
+            if misses[hit.id] == SOME:
+                continue
             if hit.id not in entries:
                 entries[hit.id] = self._view(self._entry(hit.id), hidden)
             pieces = chosen.get(hit.id, {}) | {hit.place: hit.text}
             text = shown(entries[hit.id], [pieces[place] for place in sorted(pieces) if place != WHOLE])
             need = size(text + "\n\n") - (items[hit.id].size if hit.id in items else 0)
             if need > left:
-                misses += 1
+                misses[hit.id] += 1
                 continue
-            left, misses = left - need, 0
+            left -= need
+            misses.clear()
             chosen[hit.id] = pieces
             items[hit.id] = Item(entry=entries[hit.id], text=text, size=size(text + "\n\n"))
         uses = {id: self.shelf.used(id) for id in items}
@@ -273,7 +280,7 @@ class Store:
             wrong.append("an episode is what happened in a run, so only record makes one")
         if not entry.sources:
             wrong.append("it names no source")
-        if entry.status != "assumed" or entry.confirmed or entry.settled_by:
+        if entry.status != "assumed" or entry.confirmed or entry.settled_by or entry.dropped_at:
             wrong.append("a suggestion is assumed until settle confirms it")
         if not wrong:
             try:

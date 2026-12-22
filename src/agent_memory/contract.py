@@ -266,6 +266,12 @@ def recall_keeps_to_the_budget(make: Make) -> None:
         must(sum(item.size for item in answer.items) <= budget, f"it went over a budget of {budget}")
         must(len(answer.items) + answer.left_out == 5, f"it doesn't say what was left out: {answer.left_out}")
     must(len(memory.recall("llama", whole, HERE).items) == 5, "it left something out that would have fitted")
+    long = [event("a1", n, text="Alpaca llama " * 40) for n in range(1, 40)]
+    memory.record([*long, event("a1", 40, "task-closed")], AGENT)
+    small = min(item.size for item in everything.items)
+    must(
+        recalled(memory, "alpaca llama", budget=small), "the steps of one run hid a short entry that would have fitted"
+    )
 
 
 @promise
@@ -386,16 +392,19 @@ def feedback_is_counted(make: Make) -> None:
 
 @promise
 def get_finds_exactly_the_key(make: Make) -> None:
-    """Only the same key counts, what holds now comes first, and the order is always the same."""
+    """Only the same key counts, what holds now comes first, what was dropped is there and says so, and the order is
+    always the same."""
     memory = make(None)
     propose(memory, entry("d-1", key="uploads.retry"), entry("d-9", key="uploads.retry.limit"))
     confirm(memory, "d-1")
     propose(memory, entry("d-2", key="uploads.retry", written_at=LATER, replaces=("d-1",)))
     confirm(memory, "d-2", at=LATER)
     propose(memory, entry("d-3", key="uploads.retry", written_at="2026-04-01"))
+    propose(memory, entry("d-4", key="uploads.retry", written_at="2026-03-31"))
+    memory.settle("d-4", "withdrawn", PERSON, at="2026-04-01")
     for _ in range(3):
         found = [(each.id, each.status) for each in memory.get("uploads.retry", HERE).entries]
-        expected = [("d-2", "confirmed"), ("d-3", "assumed"), ("d-1", "superseded")]
+        expected = [("d-2", "confirmed"), ("d-3", "assumed"), ("d-4", "withdrawn"), ("d-1", "superseded")]
         must(found == expected, f"it answered {found}")
     must(not memory.get("uploads", HERE).entries, "part of a key was enough")
 
@@ -426,6 +435,8 @@ def propose_needs_a_source(make: Make) -> None:
         entry("d-1", sources=(Source(resource="../decisions/d-9.md", kind="tool"),)),
         replace(sure, status="confirmed", confirmed=(Confirmation(by=PERSON, at=AT),)),
         replace(sure, settled_by=PERSON),
+        replace(sure, dropped_at=LATER),
+        replace(sure, status="superseded", replaced_by="d-1"),
         entry("d-3", title=" "),
         entry("d-3", written_at=""),
         entry("D-3"),
@@ -509,6 +520,21 @@ def an_agent_confirms_nothing(make: Make) -> None:
     must(_status(memory, "d-1") == "assumed", "a refused call changed it")
     must(not memory.settle("d-1", "disputed", AGENT.name, at=AT).problem, "an agent could not dispute it")
     must(_status(memory, "d-1") == "disputed", "it is not disputed")
+
+
+@promise
+def nobody_has_confirmed_what_is_new(make: Make) -> None:
+    """If more happens in a run that somebody confirmed, it is assumed again.  One that was disputed stays disputed."""
+    memory = make(None)
+    for status in ("confirmed", "disputed"):
+        run = f"run-{status}"
+        [id] = memory.record([event(run, 1), event(run, 2, "task-closed")], AGENT).ids
+        must(not memory.settle(id, status, PERSON, at=LATER).problem, f"a person could not make it {status}")
+        memory.record([event(run, 2, "task-closed")], AGENT)
+        must(_status(memory, id) == status, "a batch that was sent again changed it")
+        memory.record([event(run, 3)], AGENT)
+        now = _status(memory, id)
+        must(now == ("assumed" if status == "confirmed" else status), f"it was {status}, and is {now} now")
 
 
 @promise
@@ -657,6 +683,27 @@ def local_only_stays_here(make: Make) -> None:
     must(memory.purge(["d-1", "d-3", "d-4"], PERSON).ids, "it could not purge them")
     must(memory.explain("d-1", HERE).removed, "it doesn't tell a reader on this machine that it was purged")
     must(memory.explain("d-1", HOSTED) == memory.explain("d-0", HOSTED), "it tells what was purged from none")
+
+
+@promise
+def the_order_tells_nothing_about_what_is_hidden(make: Make) -> None:
+    """What a hosted model may not see changes nothing in what it gets.  Otherwise it could ask for a word, and learn
+    from the order of the answer, or from what is left out, whether a hidden entry holds it."""
+    memory = make((ALLOWED,))
+    propose(memory, *(entry(f"d-{n}", title=title) for n, title in enumerate(("Ibex", "Yak", "Ibex " * 40))))
+    propose(memory, entry("d-3", title="Yak", written_at=LATER))
+    whole = memory.recall("ibex yak", 10_000, HOSTED)
+    budgets = range(0, 2 * sum(item.size for item in whole.items), 40)
+    before = [memory.recall("ibex yak", budget, HOSTED) for budget in budgets]
+    text = "yak " * 500
+    propose(memory, *(entry(f"h-{n}", title="Ibex yak", body=text, local_only=True) for n in range(5)))
+    cites = (Source(resource="/decisions/h-1.md", kind="model"),)
+    propose(memory, *(entry(f"i-{n}", title="Yak", body=text, sources=cites, written_at=LAST) for n in range(25)))
+    memory.record([event("a1", n, text="yak") for n in range(1, 30)] + [event("a1", 30, "task-closed")], AGENT)
+    memory.record([event("a1", 31, text="yak")], AGENT, local_only=True)
+    for budget, seen in zip(budgets, before, strict=True):
+        now = memory.recall("ibex yak", budget, HOSTED)
+        must(replace(now, partial=False) == seen, f"with a budget of {budget}, it was {seen}, and is {now}")
 
 
 @promise

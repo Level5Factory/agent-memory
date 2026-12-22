@@ -117,7 +117,7 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 | Call | What it does | Promise |
 | --- | --- | --- |
 | `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out, and a name that holds one is refused. |
-| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. What holds the rarest words of the question comes first, and of equals the newest. | Never exceeds the budget by its own estimate |
+| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate |
 | `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms. A rule that nobody confirmed can only warn, and one with a time counts only within it. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |

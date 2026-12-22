@@ -195,7 +195,7 @@ def shows_no_dates(memory: InMemory) -> None:
 
 @breaks("recall_puts_first_what_is_rare_and_new")
 def ranks_by_how_often_it_is_said(memory: InMemory) -> None:
-    def order(hits: list[Hit], words: Any) -> list[Hit]:
+    def order(hits: list[Hit], words: Any, hidden: Any) -> list[Hit]:
         return sorted(hits, key=lambda hit: -sum(hit.text.casefold().count(word) for word in words))
 
     after(memory.shelf, "search", order)
@@ -203,12 +203,12 @@ def ranks_by_how_often_it_is_said(memory: InMemory) -> None:
 
 @breaks("recall_puts_first_what_is_rare_and_new")
 def ranks_by_name(memory: InMemory) -> None:
-    after(memory.shelf, "search", lambda hits, words: sorted(hits, key=lambda hit: hit.id))
+    after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.id))
 
 
 @breaks("recall_puts_first_what_is_rare_and_new")
 def shows_the_first_step_that_matches(memory: InMemory) -> None:
-    after(memory.shelf, "search", lambda hits, words: sorted(hits, key=lambda hit: hit.place))
+    after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.place))
 
 
 @breaks("an_entry_looks_like_no_other")
@@ -325,6 +325,14 @@ def puts_the_newest_first(memory: InMemory) -> None:
         return replace(found, entries=tuple(sorted(found.entries, key=newest_first(found.entries).index)))
 
     after(memory, "get", newest)
+
+
+@breaks("get_finds_exactly_the_key")
+def says_nothing_of_what_was_withdrawn(memory: InMemory) -> None:
+    def fewer(found: Any, *args: Any) -> Any:
+        return replace(found, entries=tuple(each for each in found.entries if each.status != "withdrawn"))
+
+    after(memory, "get", fewer)
 
 
 @breaks("propose_needs_a_source")
@@ -512,6 +520,41 @@ def says_how_many_hidden_entries_match(memory: InMemory) -> None:
         return replace(answer, left_out=answer.left_out + sum(query in entry.title.lower() for entry in hidden))
 
     after(memory, "recall", count)
+
+
+@breaks("the_order_tells_nothing_about_what_is_hidden")
+def counts_hidden_words(memory: InMemory) -> None:
+    search = memory.shelf.search
+    memory.shelf.search = lambda words, hidden: search(words, ())  # type: ignore[assignment, method-assign]
+
+
+@breaks("the_order_tells_nothing_about_what_is_hidden")
+def says_how_many_hidden_hits_there_are(memory: InMemory) -> None:
+    def count(answer: Any, query: str, budget: int, reader: Any) -> Any:
+        return replace(answer, left_out=answer.left_out + len(memory._hidden(reader)))
+
+    after(memory, "recall", count)
+
+
+@breaks("nobody_has_confirmed_what_is_new")
+def takes_what_is_new_for_confirmed(memory: InMemory) -> None:
+    def keep(kept: Any, *args: Any, **more: Any) -> Any:
+        for id in kept.ids:
+            if (entry := memory.shelf.entries[id]).confirmed:
+                memory.shelf.entries[id] = replace(entry, status="confirmed")
+        return kept
+
+    after(memory, "record", keep)
+
+
+@breaks("nobody_has_confirmed_what_is_new")
+def forgets_that_it_was_disputed(memory: InMemory) -> None:
+    def forget(kept: Any, *args: Any, **more: Any) -> Any:
+        for id in kept.ids:
+            memory.shelf.entries[id] = replace(memory.shelf.entries[id], status="assumed")
+        return kept
+
+    after(memory, "record", forget)
 
 
 @breaks("the_scratchpad_ends_with_the_session")
