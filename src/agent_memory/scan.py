@@ -1,12 +1,13 @@
 """Finds passwords and keys, so that none is ever written into memory.
 
 It knows the common forms and can miss others.  What was missed can only be purged later, and has to be replaced.
-Not known in a text, for example, are a password of letters only, one of many words, one that looks like a call or a
-variable, as in Winter(2026) or $password1, one with only a space, other words or the name of a call before it, as in
-getenv("X", "..."), one behind a short option of a command, as in -p, or behind "PASS: ", as tests print it, one whose
-name is in another language, in the first row of a table or only the item before it in a list, all but the first in a
-list of them, one in a web address that starts like a port behind a name with a dot in it, and one in JSON behind other
-words.  Nor are cookies known, nor the rest of a private key whose lines stand in fields with different names.
+Not known in a text, for example, are a password of letters only, one of many words, one that looks like a call, a
+variable or another setting, as in Winter(2026), $password1 or ;a=b2c3d4, one with only a space, other words or the
+name of a call before it, as in getenv("X", "..."), one behind a short option of a command, as in -p, or behind
+"PASS: ", as tests print it, one whose name is in another language, in the first row of a table or only the item
+before it in a list, all but the first in a list of them, one in a web address that starts like a port behind a name
+with a dot in it, and one in JSON behind other words.  Nor are cookies known, nor the rest of a private key whose
+lines stand in fields with different names.
 No text takes long, however it is made: a repeat has an upper end, unless nothing that comes after it can fail, or it
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
@@ -16,8 +17,10 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+# PWD in a shell is no password, but the folder that it is in.
 _NAME = (
-    r"(?i:pass(?:word|wd|phrase|code)|pwd|secret|credential|identified by|securestring"
+    r"(?i:pass(?:word|wd|phrase|code)|(?!(?-i:(?<![A-Za-z_])PWD|(?<=\bOLD)PWD)[\"']?[=:] ?[\"']?[/~])pwd"
+    r"|secret|credential|identified by|securestring"
     r"|(?:api|access|account|private|signing|encryption|master)[ _-]?key|(?:access|auth|api)[ _-]?token)"
 )
 # Where a key or a name can start: at the start of a word, or after an escaped line break or another sign, as in JSON in
@@ -32,14 +35,17 @@ _BLANK = r"\s|\\[nrt]|(?:\x1b|\\u001b|\\x1b|\\033)\[[\d;]{0,20}m"  # or a change
 _GAP = rf"(?:{_BLANK}){{0,40}}+"
 _QUOTE = r"\\?[\"']"
 _MARK = r"[*_`~]"  # Markdown, as in **Password:** or `password`
+# Where a tag ends, but not one such as </password>.
+_TAG_END = ">" + "".join(rf"(?<!</[\w.:-]{{{size}}}>)" for size in range(3, 40))
 # What says between a name and a value that the one belongs to the other.
 _SIGNS = [
     rf",?\s{{0,40}}(?:{_QUOTE})?(?i:value)(?:{_QUOTE})?\s{{0,5}}[:=]",  # "name: DB_PASSWORD, value: ..."
     r":[ \t]{0,5}[A-Za-z_][A-Za-z_.]{0,30}(?: \| None)?\s{0,5}=",  # a type before it, as in "password: str = "
     r"=>|[:=\uff1a\u2192]|(?<!\))(?<!\) )[-~]>(?=\s)|[?!](?==)|%3[ADad]",
     r"(?<=[\w*`] )[-\u2013\u2014](?=\s)",  # a dash in a sentence
-    r"\|(?=[^|\n]*\||-?\s{0,3}\n|=)|>(?=-?\s{0,3}\n)|(?<=>)-",  # the next cell in a row of a table, or a block in YAML
-    r"(?<![-=\s])>(?!=?\s)|</?[A-Za-z]{1,10} ?/?>",  # tags in XML and HTML
+    r"\|(?=[ \t]{0,40}+[^|\s][^|\n]*\||-?\s{0,3}\n|=)",  # the next cell in a row of a table, or a block in YAML
+    rf"{_TAG_END}(?=-?\s{{0,3}}\n)|(?<=>)-",
+    rf"(?<![-=\s]){_TAG_END}(?!=?\s)|<(?:[A-Za-z]{{1,10}} ?/?|/(?!{_NAME})[A-Za-z]{{1,10}})>",  # tags in XML and HTML
     rf"\((?=\s{{0,5}}{_QUOTE})|\"{{3}}|'{{3}}",  # a call, as in set_password("...")
     r"\b(?:(?:is|was)(?: now)?|(?:must|should|to|will) be|(?:changed|set) to)\b",
 ]
@@ -82,16 +88,23 @@ _CODE = (
 # Both end where the value ends, or where another name begins, as in "password=$DB_PASS&user=bob".  What goes on in any
 # other way is a password.
 _ENDS = (
-    rf"(?:[)\]}}*_`~]|[-:/@.]?(?:{_INSTEAD}))*+"
+    rf"(?:[)\]}}*_`~]|[-:/@.]?(?:{_INSTEAD})){{0,8}}+"
     r"(?=[.,;:]*(?:\s|\\?[\"'](?!\w)|\\[nrt]|\Z)|</|[,;&|][A-Za-z_]\w{0,40}[=:])"
 )
 _CODE_ENDS = rf"(?:{_ENDS}|(?<=[-+*/%|&<>=!?:,;#])(?=[\"']))"  # or where a text follows, as in get(1)+"..."
+# Or the value is empty, and the next setting follows, on the same line or on another one, or a [section].
+_NEW_LINE = "|".join(rf"(?<={end}{' ' * blanks})" for end in (r"\n", r"\\n") for blanks in range(9))
+_NEXT = (
+    rf"(?:[,;&|] ?|{_NEW_LINE}|(?<=\n\t))"
+    rf"(?:(?:{_WORD}|[_.-]){{1,60}}+ ?(?:=(?![=\s])|:[ \t])|\[(?:{_WORD}|[ _.-]){{1,60}}+\](?:\s|\Z))"
+)
 _MORE_JSON = r"[{\[](?:\s{0,40}[{\[]){0,20}\s*(?:\\?[\"']|[}\]]|\Z)"
 _ANY_SIGN = r"(?!\\[bfnrtu\"']|</[A-Za-z])[^\s\"']|\\?[\"'](?=\w)"
-# "private key: ed25519", "password: sha256" and "password: Uint8Array" only say of which kind it is.
+# "private key: ed25519", "password: sha256" and "password: Uint8Array" only say of which kind it is, and a time when.
+_TIME = r"\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?(?:Z|[+-]\d\d:?\d\d)?)?"
 _KIND = (
     rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?:(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?"
-    rf"|(?:[Uu]?[Ii]nt|[Ff]loat)\d{{1,3}}(?:Array)?|(?:ed25519\.)?Ed25519[A-Z][A-Za-z]{{1,20}}){_ENDS}"
+    rf"|(?:[Uu]?[Ii]nt|[Ff]loat)\d{{1,3}}(?:Array)?|(?:ed25519\.)?Ed25519[A-Z][A-Za-z]{{1,20}}|{_TIME}){_ENDS}"
 )
 # Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space or tag.
 _REST = r"(?:[^\s\"'\\<]|<(?!/[A-Za-z])|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*+"
@@ -106,7 +119,7 @@ def _whole(least: int) -> str:
         rf"\\'{value}(?:\\{{3}}'|\\'\\'|(?!\\')[^\n])*+",
         rf"\"{value}(?:\\[^\n]|\"\"|[^\"\\\n])*+",
         rf"'{value}(?:\\[^\n]|''|[^'\\\n])*+",
-        rf"(?![\"']|\\[bfnrtu\"']){start}{likely}{_REST}",
+        rf"(?![\"']|\\[bfnrtu\"']|{_NEXT}){start}{likely}{_REST}",
     ]
     return rf"(?!{_KIND})(?:{'|'.join(forms)})"
 
@@ -170,7 +183,7 @@ _ANY_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z).{{6,}}", re.DOTALL)
 _PASS_NAME = re.compile(r"(?:(?<![A-Za-z])(?i:pass|pw)|(?<=[a-z])(?:Pass|Pw))\Z")
 _PASS_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z)\S{{6,}}")
 # A field with such a word in its name, as in password_hint, holds one if that is likely.
-_VALUED = re.compile(rf"(?!(?:{_INSTEAD})\Z)" + _likely(r"\S") + ".*", re.DOTALL)
+_VALUED = re.compile(rf"(?!(?:{_INSTEAD}|{_TIME})\Z)" + _likely(r"\S") + ".*", re.DOTALL)
 # What the name of a field tells, what the field then holds, and what that is.  Under the first, a number counts too.
 _FIELDS = [
     (_CERTAIN, _ANY_VALUE, "a password"),
@@ -235,7 +248,9 @@ def _cleaned(value: Any, told: frozenset[int], kinds: list[str]) -> Any:
             if own.lower() in ("name", "key", "header", "field", "variable") and isinstance(inner, str):
                 named |= _tells(inner)
         for own, inner in value.items():
-            clean = _cleaned(inner, told | _tells(own) | (named if own.lower() == "value" else frozenset()), kinds)
+            is_folder = own in ("PWD", "OLDPWD") and isinstance(inner, str) and inner.startswith(("/", "~"))
+            tells = frozenset[int]() if is_folder else _tells(own) | (named if own.lower() == "value" else frozenset())
+            clean = _cleaned(inner, told | tells, kinds)
             free = clean_name = _cleaned(own, frozenset(), kinds)
             while free in result:  # the names of two fields can become the same, and neither may be lost
                 number += 1

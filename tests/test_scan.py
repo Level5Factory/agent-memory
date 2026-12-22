@@ -93,6 +93,11 @@ SECRETS = {
     'user: bob, pass: "' + 'Tr0ub4dor3"': "a password",
     "PASS=" + "Tr0ub4dor3": "a password",
     "smtpPass=" + "Tr0ub4dor3": "a password",
+    "password:\n\n" + "Tr0ub4dor3=": "a password",
+    "<th>Password</th>\n<td>" + "Tr0ub4dor3</td>": "a password",
+    "<key>password</key><string>" + "Tr0ub4dor3</string>": "a password",
+    "UID=bob;PWD=" + "Tr0ub4dor3": "a password",
+    "DB_PWD=" + "/Tr0ub4dor3": "a password",
     "Pass: " + "Tr0ub4dor3": "a password",
     "password = " + "Tr0ub4dor(3)": "a password",
     "password = " + "$ummer2026": "a password",
@@ -189,6 +194,18 @@ HARMLESS = [
     "password = get_password_v2(\n    user,\n)",
     "password = get_password_v2(user1,\n    salt)",
     "password = get_password_v2(b64decode(\n    user1))",
+    "<password></password><user>bob12345</user>",
+    "<db_password></db_password>\n<user>bob12345</user>",
+    "DB_PASSWORD=\nDB_PORT=a54321",
+    "password:\nuser1: bob12345",
+    "password=\n\n[section1a]",
+    "UID=;PWD=;PORT=a54321",
+    "password=&user=bob12345",
+    "| password | | bob12345 |",
+    "access_token_expires_at: 2026-01-01T09:00:00Z,",
+    "PWD=/srv/app1",
+    "OLDPWD=/srv/app1",
+    '"PWD": "~/app1"',
     "class Credentials(object):\n    REGION = 'us-east-2'",
     "it can pass :data:`x1.SERVER`.",
     "Authorization: Bearer ${API_TOKEN}",
@@ -216,6 +233,13 @@ SLOW += [
     "secret=self.a.",
     "secret=a[b],b=",
     "://a:$A",
+    ":$secret",
+    "<secret>",
+    "$secret:",
+    "</secret>",
+    "secret=;a",
+    "secret|",
+    "secret=\n",
 ]
 
 
@@ -260,7 +284,8 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
 
 @pytest.mark.parametrize("text", [text for text, kind in SECRETS.items() if kind != "a private key"])
 def test_nothing_of_a_long_secret_is_left(text: str) -> None:
-    end = next((text[text.rindex(sign) :] for sign in ("@example", "@db", "</password") if sign in text), "")
+    signs = ["@example", "@db", *(["</"] if text.endswith(">") else [])]
+    end = next((text[text.rindex(sign) :] for sign in signs if sign in text), "")
     last = max(at for at, sign in enumerate(text.removesuffix(end)) if sign.isalnum()) + 1
     long = text[:last] + "Zq9" * 3000 + text[last:]
     if SECRETS[text] not in ("an AWS key", "a Google key"):  # these have a fixed length
@@ -391,6 +416,9 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("password", 12345, False),
         ("auth", {"user": "bob", "pass": "Tr0ub4dor3"}, True),
         ("smtpPass", "correct-horse", True),
+        ("PWD", "correct-horse", True),
+        ("PWD", "/srv/app1", False),
+        ("DB_PWD", "/correct-horse", True),
         ("env", [{"name": "DB_PASSWORD", "value": "correct-horse"}], True),
         ("env", [{"value": "correct-horse", "name": "DB_USER"}], False),
         ("command", ["login", "--db-password", "correct-horse"], True),
@@ -439,6 +467,8 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("db_password_hint", "the name of my 1st newt", False),
         ("access_token", "<your-token-1>", False),
         ("access_token_seconds", "3600000", False),
+        ("access_token_expires_at", "2026-01-01T09:00:00Z", False),
+        ("password", "2026-01-01", True),
         ("secret_name", "the-one-for-tests", False),
     ],
 )
@@ -449,9 +479,11 @@ def test_a_field_that_is_named_for_it_holds_a_password_with_any_signs(name: str,
 
 @pytest.mark.parametrize("part", SLOW)
 def test_no_text_takes_long(part: str) -> None:
-    start = time.perf_counter()
-    scan.found(part * (100_000 // len(part)))
-    assert time.perf_counter() - start < 2
+    text = part * (100_000 // len(part))
+    for end in ("", "!"):  # what was read so far can come to nothing at the end
+        start = time.perf_counter()
+        scan.found(text + end)
+        assert time.perf_counter() - start < 2, end
 
 
 @pytest.mark.parametrize(
