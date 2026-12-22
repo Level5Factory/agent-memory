@@ -26,6 +26,27 @@ A test on 22 December 2026 with 100,000 invented memories, on a machine with 4 c
 | Graph, two hops with at most 50 links each way per entity | 4 ms |
 | What was believed at a given date | 0.2 ms |
 
+The store in a folder, on the same machine and day, with 6,000 invented entries, of which 3,000 were runs with 31 events each:
+
+| Call | Median time |
+| --- | --- |
+| `recall` with three rare words | 51 ms |
+| `recall` with a word that is in every event | 271 ms |
+| `preflight` | 35 ms, and 5 ms with 1,000 entries |
+| `record` with one event | 41 ms |
+| Building the index again from the files | 6 s |
+
+Most of a short call goes into looking for files that somebody changed. So `preflight` keeps its promise of 10 ms up to about 1,000 entries, and phase 4 has to make it quicker for more.
+
+What a search puts first decides how much a small budget is worth. In the judge's histories, this is how many questions are answered right from the same tokens:
+
+| What comes first | 500 tokens | 2,000 tokens |
+| --- | --- | --- |
+| The best score of BM25, as in the search that SQLite brings along | 70.0% | 94.1% |
+| The rarest words together, then what is confirmed, then the newest, as it is now | 83.7% | 100% |
+
+BM25 prefers short texts and those that repeat a word, and neither makes a better answer here. The second order was chosen among six on two of the five histories. On five others that played no part in the choice, it gives 84.2% with 500 tokens, and plain keyword search 69.3%. Still, all of these are invented histories of one kind, so a trial with real work has the last word.
+
 - The vector extension, [sqlite-vec](https://github.com/asg017/sqlite-vec), is still before version 1.0, so it sits behind an interface and can be replaced.
 - A separate graph database is not needed at this size. One embedded option, [Kuzu](https://github.com/kuzudb/kuzu), was archived in October 2025.
 - Git has one weakness here. After a purge, GitHub can [still show the old version](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) to someone who has its exact address. So the secret scan runs before anything is written, and a leaked credential is replaced as well as purged.

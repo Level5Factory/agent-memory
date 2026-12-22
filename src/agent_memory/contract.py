@@ -135,6 +135,8 @@ def record_takes_any_run_name(make: Make) -> None:
     names = ["A1", "a1", "..", "CON", "con", "x" * 64]
     ids = [id for name in names for id in memory.record([event(name, 1, "task-closed")], AGENT).ids]
     must(len(set(ids)) == len(names), f"{len(names)} runs became the episodes {ids}")
+    for id in set(ids) - set(names):
+        must(id not in memory.record([event(id, 1)], AGENT).ids, f"a run that calls itself {id} gets into another one")
 
 
 @promise
@@ -213,6 +215,9 @@ def recall_finds_by_words(make: Make) -> None:
     memory.record([event("a1", 1, text="walrus"), event("a1", 2, "task-closed")], AGENT)
     text = memory.recall("walrus", 1000, HERE).items[0].text
     must("2026-03-02T09:01" in text, f"it doesn't show when the step was: {text}")
+    propose(memory, entry("d-3", title="Sweep the Straße by the café"))
+    for word in ("STRASSE", "cafe", "cafe\u0301"):
+        must(recalled(memory, word) == ["d-3"], f"it doesn't find {word}, because it is written in another way")
 
 
 @promise
@@ -427,15 +432,20 @@ def get_puts_first_what_is_true_now(make: Make) -> None:
 
 @promise
 def propose_needs_a_source(make: Make) -> None:
-    """A suggestion is refused and not kept if it lacks a source, a time or a sound name, or calls itself confirmed."""
+    """A suggestion is refused and not kept if it lacks a source, a time or a sound name, or calls itself confirmed.  So
+    is one that cites or replaces what is not there."""
     memory = make(None)
     sure = entry("d-2")
     for wrong in (
         entry("d-1", sources=()),
-        entry("d-1", sources=(Source(resource="../decisions/d-9.md", kind="tool"),)),
+        *(
+            entry("d-1", sources=(Source(resource=path, kind="tool"),))
+            for path in ("../decisions/d-9.md", "/decisions/d-9.md", "/decisions/", "/")
+        ),
         replace(sure, status="confirmed", confirmed=(Confirmation(by=PERSON, at=AT),)),
         replace(sure, settled_by=PERSON),
         replace(sure, dropped_at=LATER),
+        replace(sure, replaced_by="d-1"),
         replace(sure, status="superseded", replaced_by="d-1"),
         entry("d-3", title=" "),
         entry("d-3", written_at=""),

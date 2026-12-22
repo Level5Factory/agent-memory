@@ -11,6 +11,7 @@ import re
 import threading
 import time
 import traceback
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -42,7 +43,7 @@ from agent_memory.api import (
     size,
 )
 from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
-from agent_memory.files import successor
+from agent_memory.files import cited, successor
 from agent_memory.okf import moment
 from agent_memory.policy import Policy
 
@@ -58,6 +59,7 @@ MOST = 2**53  # the number of an event; many programs read no larger one exactly
 DAY = len("2026-12-22")
 WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
+_HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 
 P = ParamSpec("P")
@@ -65,7 +67,15 @@ A = TypeVar("A", bound=Answer)
 
 
 class Refused(Exception):
-    """Why a call could not be done."""
+    """Why a call could not be done.
+
+    `about` says more, such as the name of a file.  No answer has it, because the name can say a lot, and nobody knows
+    who may see a file that can't be read.
+    """
+
+    def __init__(self, why: str, about: str = "") -> None:
+        super().__init__(f"{why}: {about}" if about else why)
+        self.why = why
 
 
 @dataclass(frozen=True)
@@ -100,14 +110,14 @@ class Shelf(Protocol):
         """The entries that name one of these as what they replace, or as what replaced them."""
 
     def local_only(self) -> Collection[str]:
-        """The ids of the entries that are marked local only."""
+        """The ids of the entries that are marked local only, and of those that others name and nobody can read."""
 
     def citing(self, ids: Collection[str]) -> set[str]:
         """These ids, and those of all that cites one of them, directly or through others."""
 
     def search(self, words: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
-        """The pieces that hold one of the words.  First comes the one whose words have the most `rarity` together, then
-        what is confirmed, then the newest.
+        """The pieces that hold one of the words, as `words` splits a text.  First comes the one whose words have the
+        most `rarity` together, then what is confirmed, then the newest.
 
         How long a piece is and how often it says a word doesn't count, because most are short, and what is said twice
         is no better an answer.  The entries with the ids in `hidden` count for nothing, also not for how rare a word
@@ -141,7 +151,7 @@ def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], 
                 with self.shelf.use():
                     return act(self, *args, **more)
             except Refused as error:
-                return failed(str(error))
+                return failed(error.why)
             except UnicodeEncodeError:
                 return failed("half a character can't be looked up")
             except Exception as error:  # its text could hold what a reader may not see
@@ -293,6 +303,9 @@ class Store:
                 wrong.append(f"it can't be written to a file: {error}")
         if not wrong and (self.shelf.is_gone(entry.id) or self.shelf.get(entry.id)):
             wrong.append(f"the id {entry.id} is taken")
+        for source in entry.sources if not wrong else ():
+            if (id := cited(source.resource)) and not self.shelf.get(id):
+                wrong.append(f"it cites {id}, which is not there")
         for id in entry.replaces if not wrong else ():
             old = self.shelf.get(id)
             if not old:
@@ -355,7 +368,7 @@ class Store:
                     each = replace(each, status="withdrawn", replaced_by="")
                 left.append(each)
         self.shelf.save(left, gone=gone)
-        return Kept(ids=tuple(sorted(gone)))
+        return Kept(ids=tuple(sorted(gone)), problem=self._missing())  # one that can't be read may cite them too
 
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:
@@ -490,13 +503,24 @@ class Scratch:
         return Answer()
 
 
+def age(entry: Entry) -> int:
+    """The larger, the older.  One of which nobody knows when it was written counts as the oldest."""
+    return -int(moment(entry.written_at or "0001-01-02").timestamp() * 1000)
+
+
 def newest_first(entries: Iterable[Entry]) -> list[Entry]:
-    """Those of which nobody knows when they were written come last."""
-    return sorted(entries, key=lambda entry: (-moment(entry.written_at or "0001-01-02").timestamp(), entry.id))
+    return sorted(entries, key=lambda entry: (age(entry), entry.id))
 
 
 def words(text: str) -> list[str]:
-    return sorted(set(re.findall(r"\w+", text.casefold())))
+    """The words of a question, or of a text that is searched.  Big letters don't count, and neither do the accents of
+    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.
+    """
+    if text.isascii():
+        return sorted(set(re.findall("[a-z0-9]+", text.lower())))
+    signs = [sign for sign in unicodedata.normalize("NFKD", text) if not "\u0300" <= sign <= "\u036f"]
+    parts = [sign if sign.isalnum() or unicodedata.category(sign).startswith("M") else " " for sign in signs]
+    return sorted(set("".join(parts).casefold().split()))
 
 
 def rarity(having: int, total: int) -> int:
@@ -538,8 +562,8 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
 
 
 def episode_id(run: str) -> str:
-    """The id of a run's episode: the run itself if it can be the name of a file everywhere."""
-    if is_id(run):
+    """The id of a run's episode: the run itself if it can be the name of a file everywhere.  No two runs share one."""
+    if is_id(run) and not _HASHED.fullmatch(run):
         return run
     return "run-" + hashlib.sha256(run.encode()).hexdigest()[:20]
 

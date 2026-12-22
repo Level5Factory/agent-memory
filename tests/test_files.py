@@ -159,6 +159,19 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ("x-agent-memory-status: 5", "5, and not one of"),
         ("x-agent-memory-local_only: true", "x-agent-memory-local_only has to be written x-agent-memory-local-only"),
         ("X-Agent-Memory-True-From: 2026-01-01", "has to be written x-agent-memory-true-from"),
+        ("x-agent-memory-localonly: true", "has to be written x-agent-memory-local-only"),
+        ("x-agent-memory-local: true", "has to be written x-agent-memory-local-only"),
+        ("x-agent-memory-local-onyl: true", "has to be written x-agent-memory-local-only"),
+        ("x-agent-memroy-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("agent_memory_local_only: true", "has to be written x-agent-memory-local-only"),
+        ("local_only: true", "has to be written x-agent-memory-local-only"),
+        ("x-agnet-memory-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("x-agent-mmeory-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("x-memory-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("agent-lcoal-only: true", "has to be written x-agent-memory-local-only"),
+        ("x-localonly: true", "has to be written x-agent-memory-local-only"),
+        ("x-agnet-memory-key: tea", "has to be written x-agent-memory-key"),
+        ("x-agent-memory-confidense: 0.5", "has to be written x-agent-memory-confidence"),
         ('sources: [{"resource": "/b.md", "x-agent-memory-Kind": "person"}]', "written x-agent-memory-kind"),
         ('sources: [{"resource": "//example.com/b.md"}]', "neither an address"),
         ('x-agent-memory-id: "../../b"', "can't name a file"),
@@ -276,6 +289,8 @@ def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
         ("every file in ../a/b", "every file in ../a/b"),
         ("two words.md", "/facts/two words.md"),  # the space should be %20, but it is plain what is meant
         ("two words.md#why not", "/facts/two words.md#why not"),
+        ("my tables/", "/facts/my tables/"),
+        ("#why not", "/facts/d-1.md#why not"),
         ("../tables/two words", "/tables/two words"),
     ],
 )
@@ -324,9 +339,11 @@ def test_the_id_in_a_link() -> None:
         "/facts/a.jsonl.md": "a.jsonl",
         "/episodes/a.jsonl": "a",
         "/a.md#b": "a",
+        "/facts/": "/facts/",
+        "/": "/",
     }.items():
         assert files.cited(path) == id
-    assert files.cited("https://example.com/a.md") is None and files.cited("/facts/") is None
+    assert files.cited("https://example.com/a.md") is None
     assert [files.cited(link) for link in ("/facts/%61.md", "/facts/a.md?x#b", "/facts/100%25%23.md")] == [
         "a",
         "a",
@@ -349,3 +366,12 @@ def test_the_id_in_a_link() -> None:
 def test_the_id_of_what_replaced_an_entry(replaced_by: str, id: str) -> None:
     entry = files.read("---\ntype: Fact\n---\n", "/facts/d-1.md")
     assert files.successor(replace(entry, replaced_by=replaced_by)) == id
+
+
+def test_a_field_that_is_not_ours_is_kept() -> None:
+    lines = "x-other-tool-local-only: true\nx-agent-memory-colour: red\nlocal: true\nx-agent-model: a\nread-only: true"
+    lines += "\nlocally: true\nx-localy: true"
+    entry = files.read(f"---\ntype: Decision\n{lines}\n---\n", "/a.md")
+    others = {"x-other-tool-local-only": True, "x-agent-memory-colour": "red", "local": True}
+    assert entry.other == others | {"x-agent-model": "a", "read-only": True, "locally": True, "x-localy": True}
+    assert not entry.local_only and files.read(files.write(entry), "/a.md") == entry

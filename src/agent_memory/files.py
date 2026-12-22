@@ -4,6 +4,8 @@ What OKF has a field for goes there, so that any OKF tool understands it.  The r
 x-agent-memory-, which OKF leaves to us and asks other tools to keep.  docs/ARCHITECTURE.md holds the table.
 """
 
+import difflib
+import functools
 import posixpath
 import re
 from collections.abc import Iterable, Mapping
@@ -16,6 +18,7 @@ from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, Status
 
 OWN = "x-agent-memory-"
 FOLDERS = {"Decision": "decisions", "Episode": "episodes", "Summary": "summaries", "Fact": "facts", "Rule": "rules"}
+OTHER = "other"  # the folder for all other types
 OKF_STATUS: dict[Status, str] = {
     "assumed": "draft",
     "disputed": "draft",
@@ -36,7 +39,7 @@ _LISTED = ("status", "decided_by", "vendor", "model", "replaces", "labels", "loc
 
 def path(type: str, id: str) -> str:
     """Where an entry is kept, from the top of the record.  An entry and its replacement have the same type."""
-    return f"/{FOLDERS.get(type, 'other')}/{id}.md"
+    return f"/{FOLDERS.get(type, OTHER)}/{id}.md"
 
 
 def id_at(path: str) -> str:
@@ -46,8 +49,14 @@ def id_at(path: str) -> str:
 
 
 def cited(resource: str) -> str | None:
-    """The id of the entry that a link leads to, whether it names the entry, its log, or a place in one of them."""
-    return id_at(okf.file_of(resource)) or None if resource.startswith("/") else None
+    """The id of the entry that a link leads to, whether it names the entry, its log, or a place in one of them.
+
+    Of a link to a folder it is the path, which is never the id of an entry.  Of an address it is None.
+    """
+    if not resource.startswith("/"):
+        return None
+    path = okf.file_of(resource)
+    return id_at(path) or path
 
 
 def successor(entry: Entry) -> str:
@@ -214,11 +223,42 @@ def _own(name: str) -> str:
 
 
 def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
-    """If local_only were passed over because of its underscore, a hosted model could see the entry."""
-    ours = {_own(name) for name in names}
+    """If local_only were passed over because of one wrong letter, a hosted model could see the entry."""
     for name in rest:
-        if (meant := name.casefold().replace("_", "-")) in ours:
-            raise ValueError(f"{name} has to be written {meant}")
+        if meant := _meant(name, tuple(names)):
+            raise ValueError(f"{name} has to be written {_own(meant)}")
+
+
+def speaks_of_a_rule(text: str) -> bool:
+    """A file that can't be read may hold a rule if this is so, also if our field for it has a wrong letter."""
+    names = set(re.findall(r'^[ \t]*+"?+([\w-]{15,25}+)"?+[ \t]*+:', text, re.MULTILINE))
+    return "rule" in text.casefold() or len(names) > 1000 or any(_meant(name, ("rule",)) for name in names)
+
+
+@functools.lru_cache(maxsize=1000)
+def _meant(name: str, names: tuple[str, ...]) -> str:
+    """Which of our fields this seems to be, or nothing.  Only the letters count."""
+    said, ours = _letters(name), {_letters(each): each for each in names}
+    if "local_only" in names:
+        ours["local"] = "local_only"
+    before, end = said[:-9], said[-9:]
+    is_close = difflib.get_close_matches(end, ["localonly"], cutoff=0.8)
+    if "local" in ours and is_close and difflib.get_close_matches(end[-4:], ["only"], cutoff=0.75):  # not "locally"
+        words = re.findall("[a-z]+", name.casefold())
+        if before in ("", "x") or any(
+            difflib.get_close_matches(each, words, cutoff=0.7) for each in ("agent", "memory")
+        ):
+            return "local_only"
+    start = _letters(OWN)
+    likely = [said[:end] for end in range(len(start) - 4, len(start) + 5)]
+    if not (like := difflib.get_close_matches(start, likely, n=1, cutoff=0.8)):
+        return ""
+    found = difflib.get_close_matches(said[len(like[0]) :], ours, n=1, cutoff=0.8)
+    return ours[found[0]] if found else ""
+
+
+def _letters(name: str) -> str:
+    return re.sub("[^a-z]", "", name.casefold())
 
 
 def _with(ours: Mapping[str, Any], other: Any) -> dict[str, Any]:

@@ -10,7 +10,7 @@ Other projects can use memory from phase 1. A phase that misses its gate is fixe
 | 1 Decisions, episodes and scratchpad (v0.1.0) | Plain files in the Open Knowledge Format (OKF) with a SQLite index, exact and keyword lookup, sharing settings, command line, MCP | Two projects in different organizations and agents from two vendors use it, and it beats no memory |
 | 2 Beliefs (v0.2.0) | Fact extraction, merging duplicates, two time ranges, conflicts, sources and confidence | Every dated question is right, and questions on updated facts beat phase 1 |
 | 3 Hybrid recall (v0.3.0) | Vector search, graph hops, ranking, packing to a budget, a cap on untrusted text | Beats phase 2 at the same token budget, and holds up in a poisoned store |
-| 4 Rules and skills (v0.4.0) | Repeated failures become rules, verified runs become skills, checks before an action | Fewer repeated failures, checks under 10 ms, and no rise in tasks that memory breaks |
+| 4 Rules and skills (v0.4.0) | Repeated failures become rules, verified runs become skills, checks before an action | Fewer repeated failures, checks under 10 ms also with more than 1,000 entries, and no rise in tasks that memory breaks |
 | 5 Sleep and forgetting (v1.0.0, calls frozen) | Compaction, decay, archive, full rebuild from the record | After many cycles, scores are no worse than with raw episodes alone |
 
 Phase 4 needs recorded runs with known outcomes, which agent-cognition produces from its milestone 2.

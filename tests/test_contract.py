@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from agent_memory import contract
-from agent_memory.api import HERE, Action, Answer
+from agent_memory.api import HERE, Action, Answer, Source
 from agent_memory.entry import Author, Entry
 from agent_memory.policy import Policy
 from agent_memory.standin import InMemory, cites
@@ -141,6 +141,14 @@ def mixes_runs_that_differ_in_case(memory: InMemory) -> None:
     memory.record = lambda events, author, **more: original(small(events), author, **more)  # type: ignore[method-assign]
 
 
+@breaks("record_takes_any_run_name")
+def lets_a_run_into_another_one(memory: InMemory) -> None:
+    def same(kept: Any, events: Any, *args: Any) -> Any:
+        return replace(kept, ids=(events[0]["run"],)) if events[0]["run"].startswith("run-") else kept
+
+    after(memory, "record", same)
+
+
 @breaks("record_keeps_an_event_once")
 def takes_another_event_for_the_same_number(memory: InMemory) -> None:
     without(memory, "record", problem="")
@@ -182,6 +190,14 @@ def shows_no_status(memory: InMemory) -> None:
         return replace(answer, items=tuple(replace(item, text=item.entry.title) for item in answer.items))
 
     after(memory, "recall", bare)
+
+
+@breaks("recall_finds_by_words")
+def finds_a_word_only_as_it_is_written(memory: InMemory) -> None:
+    def exact(answer: Any, query: str, *args: Any) -> Any:
+        return replace(answer, items=tuple(item for item in answer.items if query in item.text))
+
+    after(memory, "recall", exact)
 
 
 @breaks("recall_finds_by_words")
@@ -339,6 +355,18 @@ def says_nothing_of_what_was_withdrawn(memory: InMemory) -> None:
 def believes_a_claim_that_a_person_settled_it(memory: InMemory) -> None:
     original = memory.propose
     memory.propose = lambda entry: original(replace(entry, settled_by=""))  # type: ignore[method-assign]
+
+
+@breaks("propose_needs_a_source")
+def takes_any_path_for_a_source(memory: InMemory) -> None:
+    original, known = memory.propose, (Source(resource="https://example.com/notes", kind="tool"),)
+
+    def take(entry: Entry) -> Any:
+        return original(
+            replace(entry, sources=known) if entry.sources[:1] and entry.sources[0].resource[0] == "/" else entry
+        )
+
+    memory.propose = take  # type: ignore[method-assign]
 
 
 @breaks("propose_needs_a_source")
