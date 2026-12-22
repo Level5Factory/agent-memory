@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** the parts "decisions" and "runs", saving to Git, copies for other tools, the command line and the MCP server are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
+**Status:** v0.1.0 has the parts "decisions", "runs" and "rules", saving to Git, copies for other tools, the command line and the MCP server. The other parts are the design. See the [roadmap](ROADMAP.md). For the first steps, see [START.md](START.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 

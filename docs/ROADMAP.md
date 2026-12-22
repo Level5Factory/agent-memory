@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** phases 0 and 1 are being built, since the project's owner approved the start on 22 December 2026. The later phases are proposed. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status:** v0.1.0 has phase 0 and the parts of phase 1 that one project needs. The shared shelf and the trial with agents from two vendors are still to come. The project's owner approved the start on 22 December 2026. The later phases are proposed. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Other projects can use memory from phase 1. A phase that misses its gate is fixed, simplified or dropped, and is not merged into the default path.
 

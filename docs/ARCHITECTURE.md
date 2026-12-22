@@ -1,8 +1,8 @@
 # Architecture
 
-agent-memory will let AI agents keep what they learn: what was decided, what was tried, what is true and what works. It is a small library, a command line and an MCP server. Any project can install it, agents from any vendor can use it, and a project switches on only the parts that improve its work.
+agent-memory lets AI agents keep what they learn: what was decided, what was tried, what is true and what works. It is a small library, a command line and an MCP server. Any project can install it, agents from any vendor can use it, and a project switches on only the parts that improve its work.
 
-**Status:** the design. The first parts are being built, and nothing can be installed yet. It answers the [specification](SPEC.md), and the build order is in the [roadmap](ROADMAP.md).
+**Status:** the design. v0.1.0 has the parts that the table [Layers](#layers) lists, and [START.md](START.md) says how to begin. It answers the [specification](SPEC.md), and the build order is in the [roadmap](ROADMAP.md).
 
 ## What is settled, and what is proposed
 
@@ -168,7 +168,7 @@ If an entry replaces others, its text says which, so an agent that has read the 
 
 ## Layers
 
-Each part of the package imports only the parts above it, and a test checks that. Parts that are not in the code yet are listed too.
+Each part of the package imports only the parts above it, and a test checks that.
 
 | Part | What it does |
 | --- | --- |
