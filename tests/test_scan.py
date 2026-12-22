@@ -55,6 +55,12 @@ HARMLESS = [
     "https://example.com:443?to=jo@example.com",
     "private key: ed25519, password=sha256",
     "password_hint=page12",
+    "password=$(cat password1)",
+    "$password = $config['db1'];",
+    "password = $this->secret(1, 2).name",
+    "password = hash(str(user1), salt2)",
+    'seen {"secrets":{"count":3,"a1":"b2"}} there',
+    '{\\"passwords\\":[\\"a1\\",\\"b2\\"]}',
     "git@github.com:a/b.git",
     "sk-learn is a library for people",
     "risk-based-approach-to-everything-2026-planning",
@@ -72,6 +78,7 @@ HARMLESS = [
 SLOW = ["a", "password ", "a-", "sk-", "eyJ", "eyJ.eyJaaaaaaaaaa.", "a:", "://a:", "-----BEGIN ", "secret:", "bearer "]
 SLOW += ["secret=a1", "secret='a1", 'secret=\\"', "secret=a1b2c3d4 ", "password=a.", "://a:b@", "secret is \\", "x'"]
 SLOW += ["token=", "token=a1", "token=a.", "://a:b", "eyJaaaaaaaaa-", "://", "eyJaaaaaaaaa.eyJ-"]
+SLOW += ["secret=", "secret=a(b", "secret=a((b)", "secret=a[b", "://a.b:80,", "secret=<a "]
 
 
 @pytest.mark.parametrize(("text", "kind"), SECRETS.items(), ids=lambda text: text[:12])
@@ -92,18 +99,18 @@ def test_a_secret_is_found_wherever_it_starts(text: str, before: str) -> None:
 
 @pytest.mark.parametrize("sign", string.punctuation)
 def test_nothing_of_a_password_is_left(sign: str) -> None:
-    for secret in (f"Tr0ub4dor{sign}3xyz", f"x{sign}9abc12def", f"84736251{sign}3xyz", f"Tr0ub4dor{sign}" * 200):
+    secrets = [f"Tr0ub4dor{sign}3xyz", f"x{sign}9abc12def3xyz", f"84736251{sign}3xyz", f"Tr0ub4dor{sign}" * 200]
+    secrets += [f"{sign}Tr0ub4dor3xyz", f"Winter{sign}2026)!3xyz", f"Winter{sign}2026]]3xyz"]
+    for secret in secrets:
         texts = [f"password={secret}", f"the api key is {secret}"]
         texts += [json.dumps({"db_password_prod": f"{secret} 3xyz"}), json.dumps(json.dumps({"password": secret}))]
         if sign not in "'\\":
             texts.append(f"password: '{secret} 3xyz'")
         for text in texts:
-            if secret.startswith("x") and sign in "([":
-                assert scan.found(text) == [], text  # that could be a call or an index, so it stays as a whole
-                continue
             clean, count = scan.cleaned(f"{text} there")
             assert count == 1 and "3xyz" not in clean and "dor" not in clean, text
-            assert clean.endswith(" there") or sign == "\\", text  # with this one, the quote may not end it
+            is_open = secret[0] in "'\""  # a quote that never ends, so all of the line belongs to it
+            assert clean.endswith(" there") or sign == "\\" or is_open, text  # with \\, the quote may not end it
 
 
 @pytest.mark.parametrize("text", [text for text, kind in SECRETS.items() if kind != "a private key"])
@@ -127,6 +134,7 @@ def test_a_signed_token_can_have_a_long_first_part() -> None:
         {"secret": json.dumps({"username": "bob", "key": "9fK2mQ" + "7xLr4Z"})},
         {"db_password_prod": json.dumps({"username": "bob", "key": "9fK2mQ" + "7xLr4Z"})},
         json.dumps({"api_keys": {"example": "9fK2mQ" + "7xLr4Z"}}),
+        '{"api_keys": {"example": "9fK2mQ' + '7xLr4Z"}, "api_keys": {}}',
         {"output": " " + json.dumps([{"text": json.dumps({"password": {"value": "9fK2mQ" + "7xLr4Z"}})}], indent=1)},
     ],
 )
@@ -153,8 +161,9 @@ def test_json_without_a_secret_stays_as_it_is(text: str) -> None:
 
 @pytest.mark.parametrize("sign", sorted(set(string.punctuation) - set('/"\\')))
 def test_an_address_can_have_many_signs_in_its_password(sign: str) -> None:
-    clean, _ = scan.cleaned("redis://bob:" + f"hunt{sign}er2@db/x")
-    assert clean == "redis://[left out: a password in an address]@db/x"
+    for secret in (f"hunt{sign}er2", f"{sign}hunter2", f"12345{sign}xyz"):
+        clean, _ = scan.cleaned("redis://bob:" + f"{secret}@db/x")
+        assert clean == "redis://[left out: a password in an address]@db/x"
 
 
 @pytest.mark.parametrize("text", HARMLESS)

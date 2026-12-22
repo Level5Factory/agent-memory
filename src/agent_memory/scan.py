@@ -1,6 +1,8 @@
 """Finds passwords and keys, so that none is ever written into memory.
 
 It knows the common forms and can miss others.  What was missed can only be purged later, and has to be replaced.
+Not known, for example, are a password of letters only in a text, one that looks like a call, as in Winter(2026), one
+behind the option of a command or between XML tags, and JSON in the middle of a sentence.
 No text takes long, however it is made: a repeat has an upper end, unless nothing that comes after it can fail, or it
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
@@ -19,36 +21,49 @@ def _likely(sign: str, least: int = 8) -> str:
     return rf"(?=(?:{sign}){{{least}}})(?=(?:{sign}){{0,200}}\d)(?=(?:{sign}){{0,200}}[A-Za-z])"
 
 
-# What starts like a call, a variable or a placeholder is one, unless there is enough before the first of its signs.
-_CODE = r"[$<{(\[]|%\(|[A-Za-z_][\w.]{0,100}[(\[]"
+# What can stand in the place of a password: ${DB_PASSWORD}, $DB_PASSWORD, {{ db.password }}, %(password)s,
+# <your-token-1>, or what this module writes.
+_INSTEAD = (
+    r"\$\{[A-Za-z_]\w*\}|\$[A-Z_][A-Z0-9_]*|\$?\{\{? ?[A-Za-z_.]+ ?\}?\}|%\(\w+\)s"
+    r"|<[A-Za-z]+(?:[ _-](?:[A-Za-z]+|\d{1,2}))*>|\[left out: [A-Za-z ]+\]"
+)
+_ENDS = r"[)\]}]*(?=[\s\"'\\,;.]|\Z)"
+# In code, that can also be a call or an index, such as environ['DB1'] or $(cat password1), or JSON goes on there.
+_CODE = (
+    r"(?:\$|\$?[A-Za-z_](?:[\w.]|->|::){0,100})\((?:[^()\n]|\([^()\n]{0,100}\)){0,200}\)"
+    r"|\$?[A-Za-z_](?:[\w.]|->|::){0,100}\[[^\[\]\n]{0,200}\]"
+)
+_MORE_JSON = r"[{\[]\s*(?:\\?[\"'{\[]|[}\]]|\Z)"
 _PLAIN_SIGN = r"[^\s\"',;<>${}()\[\]\\]"
 _ANY_SIGN = r"(?!\\[bfnrtu\"'])[^\s\"']|\\?[\"'](?=\w)"
 # "private key: ed25519" and "password: sha256" only say of which kind it is.
-_KIND = r"\\?[\"']?(?i:sha|rsa|aes|ed|argon|oauth|base)-?\d+(?=[\s\"'\\,;.)]|\Z)"
+_KIND = rf"\\?[\"']?(?i:sha|rsa|aes|ed|argon|oauth|base)-?\d+{_ENDS}"
 # Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space.
 _REST = r"(?:[^\s\"'\\]|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*"
 
 
 def _whole(least: int) -> str:
-    value = rf"(?:{_likely(_PLAIN_SIGN, least)}|(?!{_CODE}){_likely(_ANY_SIGN, least)})"
+    # A name with a digit in it can still be the start of a password, as in Tr0ub4dor(3).
+    other = rf"(?!(?:{_INSTEAD}|{_CODE}){_ENDS}|{_MORE_JSON}){_likely(_ANY_SIGN, least)}"
+    value = rf"(?:{_likely(_PLAIN_SIGN)}|{other})"
     forms = [
         rf"\\\"{value}(?:\\{{3}}\"|(?!\\\")[^\n])*",
         rf"\\'{value}(?:\\{{3}}'|(?!\\')[^\n])*",
         rf"\"{value}(?:\\[^\n]|[^\"\\\n])*",
         rf"'{value}(?:\\[^\n]|[^'\\\n])*",
-        rf"(?![\"'\\]){value}{_REST}",
+        rf"(?![\"']|\\[bfnrtu\"']){value}{_REST}",
     ]
     return rf"(?!{_KIND})(?:{'|'.join(forms)})"
 
 
 # What stands beside the word token alone can also be a number of them, or a page, so it has to look like a key.
-_TOKEN = rf"(?!{_CODE})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
+_TOKEN = rf"(?!{_CODE}{_ENDS})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
 # Where a key can start: at the start of a word, or after an escaped line break or another sign, as in JSON in a text.
 _START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
 # The same but for a hyphen, so that only one can start in a row of such signs, and it needs no upper end.
 _ALONE = _START.replace(r"\b", r"(?<![\w-])")
-# In an address, what stands behind a port is no password, even if an @ follows, and a quote only inside of one is.
-_PORT = r"\d{1,5}[,;<>)\]}|?#&]"
+# In an address, what stands behind a host and its port is no password, even if an @ follows, and a quote only inside.
+_PORT = r"(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[,;<>)\]}|?#&]"
 _INNER = r"'(?![\s\"'\\,;:)\]}])"
 _PRIVATE = r"[A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----"
 _FORMS = {
@@ -60,7 +75,7 @@ _FORMS = {
     "a Slack token": rf"{_START}xox[a-z]-[A-Za-z0-9-]{{10,}}",
     "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,}}",
     "a signed token": rf"(?:{_START}eyJ[\w-]{{8,2000}}|{_ALONE}eyJ[\w-]{{8,}})\.eyJ[\w.-]{{8,}}",
-    "a password in an address": rf"(?<=://)[^\s/:\"'\\,;<>()\[\]{{}}|?#]*:(?!{_PORT})(?:[^\s/\"'\\]|{_INNER})+(?=@)",
+    "a password in an address": rf"(?<=://)(?!{_PORT})[^\s/:\"'\\,;<>()\[\]{{}}|?#]*:(?:[^\s/\"'\\]|{_INNER})+(?=@)",
     "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,}}",
     # Right behind the name, 6 signs are enough.  Behind a longer one, as in password_hint, it takes 8.
     "a password": rf"{_NAME}(?:s?{_IS}{_whole(6)}|[\w-]{{0,30}}{_IS}{_whole(8)}|{_IS}\\?[\"']?\d{{6}}{_REST})",
@@ -70,17 +85,18 @@ _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
 _TOKEN_NAME = re.compile(r"(?i:tokens?)\Z")
 _TOKEN_VALUE = re.compile(rf"{_TOKEN}\S*")
-# What a field can hold in the place of a password: ${DB_PASSWORD}, $DB_PASSWORD, {{ db.password }}, <your-token-1>, or
-# what this module writes.
-_INSTEAD = (
-    r"\$\{[A-Za-z_]\w*\}|\$[A-Z_][A-Z0-9_]*|\$?\{\{? ?[A-Za-z_.]+ ?\}?\}"
-    r"|<[A-Za-z]+(?:[ _-](?:[A-Za-z]+|\d{1,2}))*>|\[left out: [A-Za-z ]+\]"
-)
 # A field with exactly such a name, as in db_password, holds one, unless that is short, one word or such a placeholder.
 _CERTAIN = re.compile(rf"{_NAME}s?\Z")
 _ANY_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z).{{6,}}", re.DOTALL)
 # A field with such a word in its name, as in password_hint, holds one if that is likely.
 _VALUED = re.compile(rf"(?!(?:{_INSTEAD})\Z)" + _likely(r"\S") + ".*", re.DOTALL)
+
+
+class _Fields(list[tuple[str, Any]]):
+    """An object in JSON.  It can have two fields with the same name, and a dict would drop one of them unseen."""
+
+    def items(self) -> list[tuple[str, Any]]:
+        return self
 
 
 def found(text: str) -> list[str]:
@@ -107,7 +123,7 @@ def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
         value, inside = _json_cleaned(value, name)
         clean, count = _ANY.subn(lambda each: _left_out(_kind(each)), value)
         return clean, inside + count
-    if isinstance(value, Mapping):
+    if isinstance(value, Mapping | _Fields):
         result: dict[str, Any] = {}
         count, number = 0, 1
         for own, inner in value.items():
@@ -133,7 +149,7 @@ def _json_cleaned(text: str, name: str) -> tuple[str, int]:
     if not text.lstrip().startswith(("{", "[")):
         return text, 0
     try:
-        clean, count = cleaned(json.loads(text), name)
+        clean, count = cleaned(json.loads(text, object_pairs_hook=_Fields), name)
     except (ValueError, RecursionError):
         return text, 0
     escaped = text.isascii() or "\\ud" in text.lower()  # half a character fits in no file unless it stays escaped

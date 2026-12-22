@@ -21,7 +21,7 @@ _NAME = re.compile(rf"[A-Za-z_][\w.-]{{0,{_LONGEST - 1}}}")
 _LINE = re.compile(rf"({_NAME.pattern}): +(\S.*)")
 _PLAIN = re.compile(r"[A-Za-z/]([\w /.()-]*[\w/.()-])?", re.ASCII)
 _NOT_WORDS = {"true", "false", "null", "yes", "no", "on", "off", "y", "n"}  # YAML versions disagree about these
-_ADDRESS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
+_ADDRESS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?=\S)")  # "Interview: all of team X" is none
 _MOMENT = re.compile(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d))?", re.ASCII)
 # JSON allows these in a string as they are, but YAML takes some for the end of a line and forbids the others.
 _ESCAPED = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")

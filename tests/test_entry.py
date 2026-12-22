@@ -134,6 +134,7 @@ def test_what_is_wrong_is_named(change: dict[str, Any], said: str) -> None:
         ({"author": Author(name=""), "written_at": ""}, "who wrote"),
         ({"written_at": ""}, "when it was written"),
         ({"sources": (Source(resource="all queries in project X", kind="outside"),)}, "somebody can follow"),
+        ({"sources": (Source(resource="Interview: all of team X", kind="outside"),)}, "somebody can follow"),
     ],
 )
 def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[str, Any], said: str) -> None:
