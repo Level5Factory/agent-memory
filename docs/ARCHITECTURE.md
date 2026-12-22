@@ -116,12 +116,12 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 
 | Call | What it does | Promise |
 | --- | --- | --- |
-| `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out. |
+| `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out, and a name that holds one is refused. |
 | `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. | Never exceeds the budget by its own estimate |
-| `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms. A rule that nobody confirmed can only warn. |
+| `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms. A rule that nobody confirmed can only warn, and one with a time counts only within it. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
-| `get(key, reader)` | Returns the entries with an exact key, the current one first | Always the same order, and withdrawn entries are marked |
-| `propose(entry)` | Suggests a belief, a decision or a rule | Refused without a source or with a password or key in it, and assumed until it is settled |
+| `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |
+| `propose(entry)` | Suggests a belief, a decision or a rule, but never an episode | Refused without a source or with a password or key in it, and assumed until it is settled |
 | `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change |
 | `explain(id, reader)` | Shows a memory's sources, its history and what replaced it | Works for archived memories too |
 | `consolidate()` | Runs the consolidation pass, at the end of a task or on a schedule the project already has | Can be stopped and resumed, and never changes an episode |

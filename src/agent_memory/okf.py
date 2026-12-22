@@ -32,11 +32,14 @@ class NotRead(ValueError):
 
 
 def moment(text: str) -> datetime:
-    """The time that a date, or a date and time with its offset, stands for.  A date is the start of that day in UTC."""
+    """The time in UTC that a date, or a date and time with its offset, stands for.  A date is the start of that day."""
     if not _MOMENT.fullmatch(text):
         raise ValueError(f"{text!r} is neither a date nor a date and time with an offset")
     if "T" in text:
-        return datetime.fromisoformat(text)
+        try:
+            return datetime.fromisoformat(text).astimezone(UTC)
+        except OverflowError:
+            raise ValueError(f"{text!r} is not in the calendar in UTC") from None
     day = date.fromisoformat(text)
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 

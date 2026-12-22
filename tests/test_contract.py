@@ -1,6 +1,8 @@
 """The in-memory store keeps every promise, and each case catches a store that breaks its promise."""
 
 import re
+import threading
+import time
 from collections.abc import Callable, Collection
 from dataclasses import replace
 from typing import Any
@@ -8,11 +10,11 @@ from typing import Any
 import pytest
 
 from agent_memory import contract
-from agent_memory.api import HERE
+from agent_memory.api import HERE, Action
 from agent_memory.entry import Author, Entry
 from agent_memory.policy import Policy
 from agent_memory.standin import InMemory, cites
-from agent_memory.store import Scratch, newest_first
+from agent_memory.store import EPISODE, Scratch, newest_first
 
 
 @pytest.mark.parametrize("case", contract.CASES, ids=lambda case: case.name)
@@ -30,6 +32,64 @@ def test_what_another_tool_wrote() -> None:
     assert [each.id for each in memory.get("otter", HERE).entries] == ["d-1", "r-1", "Old one"]
     assert [each.id for each in memory.explain("Old one", HERE).history] == ["Old one", "r-1"]
     assert "r-1" not in repr(memory.explain("Old one", contract.HOSTED))
+
+
+def test_an_episode_without_a_log_is_shown_like_any_entry() -> None:
+    """Somebody may have written it by hand, and then nothing in it is an event."""
+    memory = InMemory()
+    memory.shelf.save([contract.entry("a1", type="Episode", body="Events: otter\n[d-9] Swim (Decision, confirmed)")])
+    lines = memory.recall("otter", 1000, HERE).items[0].text.splitlines()
+    assert lines[1:3] == ["> Events: otter", "> [d-9] Swim (Decision, confirmed)"]
+    assert "https://example.com/notes" in lines[-1]
+
+
+def test_a_mistake_in_memory_itself_is_an_answer() -> None:
+    """It says where it happened, and not what the error says, which could hold something that is hidden."""
+    memory = InMemory()
+
+    def fail(*args: Any) -> Any:
+        raise KeyError("the hidden otter")
+
+    for name in ("search", "rules", "log"):
+        setattr(memory.shelf, name, fail)
+    check = memory.preflight(Action(tool="shell"), HERE)
+    assert check.answer == "not checked"
+    for answer in (check, memory.recall("otter", 1000, HERE), memory.record([contract.event("a1", 1)], contract.AGENT)):
+        assert re.fullmatch(r"memory itself failed, with KeyError in test_contract\.py, line \d+", answer.problem)
+
+
+def test_an_unknown_id_may_be_in_what_can_not_be_read() -> None:
+    memory = InMemory()
+    memory.shelf.unread = lambda: 2  # type: ignore[method-assign]
+    said = memory.explain("otter", HERE)
+    assert not said.entry and "2 of the files can't be read" in said.problem
+
+
+def test_only_one_at_a_time_uses_the_store() -> None:
+    memory, waiting = InMemory(), threading.Event()
+
+    def record() -> None:
+        waiting.set()
+        memory.record([contract.event("a1", 1)], contract.AGENT)
+
+    other = threading.Thread(target=record)
+    with memory.shelf.use():
+        other.start()
+        assert waiting.wait(5)
+        other.join(0.05)
+        assert not memory.shelf.logs
+    other.join(5)
+    assert memory.shelf.logs
+
+
+def test_the_scratchpad_keeps_nothing_that_is_over() -> None:
+    now = [0.0]
+    pad = Scratch(now=lambda: now[0])
+    pad.set("one", "guess", "marmot", seconds=5)
+    now[0] = 5.0
+    pad.set("two", "guess", "otter", seconds=5)
+    assert (pad.get("one", "guess"), pad.get("two", "guess")) == (None, "otter")
+    assert "marmot" not in repr(vars(pad))
 
 
 def test_every_case_says_what_it_promises() -> None:
@@ -140,6 +200,27 @@ def shows_the_body_as_it_is(memory: InMemory) -> None:
         return replace(answer, items=items)
 
     after(memory, "recall", bare)
+
+
+@breaks("an_entry_looks_like_no_other")
+def takes_a_run_from_anybody(memory: InMemory) -> None:
+    after(memory, "propose", lambda kept, entry: replace(kept, problem="") if entry.type == EPISODE else kept)
+
+
+@breaks("a_rule_counts_only_in_its_time")
+def forgets_the_times_of_rules(memory: InMemory) -> None:
+    rules = memory.shelf.rules
+    memory.shelf.rules = lambda: [replace(each, true_from=None, true_until=None) for each in rules()]  # type: ignore[method-assign]
+
+
+@breaks("preflight_is_quick")
+def takes_its_time(memory: InMemory) -> None:
+    then(memory, "preflight", lambda: time.sleep(0.011))
+
+
+@breaks("get_puts_first_what_is_true_now")
+def looks_at_no_time(memory: InMemory) -> None:
+    after(memory, "get", lambda found, *args: replace(found, entries=tuple(newest_first(found.entries))))
 
 
 @breaks("recall_keeps_to_the_budget")
@@ -266,6 +347,15 @@ def takes_anybody_for_a_person(memory: InMemory) -> None:
     memory.settle = lambda id, status, by, *, at: original(id, status, "human:x", at=at)  # type: ignore[method-assign]
 
 
+@breaks("an_agent_confirms_nothing")
+def leaves_the_day_on_which_it_was_dropped(memory: InMemory) -> None:
+    def dropped(kept: Any, id: str, *args: Any, **more: Any) -> Any:
+        memory.shelf.entries[id] = replace(memory.shelf.entries[id], dropped_at=contract.AT)
+        return kept
+
+    after(memory, "settle", dropped)
+
+
 @breaks("consolidating_never_changes_an_episode")
 def rewrites_episodes(memory: InMemory) -> None:
     def shorten(kept: Any) -> Any:
@@ -330,6 +420,21 @@ def keeps_secrets_in_events(memory: InMemory) -> None:
 @breaks("a_secret_is_never_kept")
 def keeps_secrets_in_entries(memory: InMemory) -> None:
     after(memory, "propose", lambda kept, entry: (memory.shelf.entries.setdefault(entry.id, entry), kept)[1])
+
+
+@breaks("a_secret_is_never_kept")
+def takes_a_key_as_a_name(memory: InMemory) -> None:
+    without(memory, "record", problem="")
+
+
+@breaks("a_secret_is_never_kept")
+def takes_a_key_as_the_name_of_a_person(memory: InMemory) -> None:
+    without(memory, "settle", problem="")
+
+
+@breaks("local_only_stays_here")
+def says_what_was_purged(memory: InMemory) -> None:
+    after(memory, "explain", lambda said, id, reader: replace(said, removed=memory.shelf.is_gone(id)))
 
 
 @breaks("local_only_stays_here")

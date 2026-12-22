@@ -5,7 +5,20 @@ from typing import Any
 
 import pytest
 
-from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, is_id, missing, overlap, problems, weight
+from agent_memory.entry import (
+    Author,
+    Confirmation,
+    Entry,
+    Rule,
+    Source,
+    is_id,
+    is_true,
+    missing,
+    overlap,
+    problems,
+    weight,
+)
+from agent_memory.okf import moment
 
 RULE = Entry(
     id="r-1",
@@ -35,6 +48,8 @@ NESTED.append(NESTED)
         ({"title": "", "dropped_at": "?", "learned_at": "2026-01-01"}, "it has no title; dropped_at"),
         ({"title": "", "true_from": "2026-02-01", "true_until": "2026-01-01"}, "no title; true_from is after"),
         ({"learned_at": "2026-03-03", "dropped_at": "2026-03-02"}, "learned_at is after"),
+        ({"true_from": "2026-02-01T10:00:00Z", "true_until": "2026-02-01"}, "true_from is after"),  # it is never true
+        ({"written_at": "0001-01-01T00:00:00+14:00"}, "not in the calendar"),
         ({"learned_at": "2026-03-02T09:05:00Z", "dropped_at": "2026-03-02T09:04:59Z"}, "learned_at is after"),
         ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
         ({"confirmed": (Confirmation(by="", at="2026-01-01"),)}, "by whom"),
@@ -113,7 +128,19 @@ def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[st
     assert said in "; ".join(missing(replace(fact, **change)))
 
 
-def test_what_ends_on_a_day_may_end_late_on_it() -> None:
+def test_what_is_true_at_a_moment() -> None:
+    january = replace(RULE, true_from="2026-01-01", true_until="2026-02-01")
+    for at, expected in (
+        ("2025-12-31T23:59:59Z", False),
+        ("2026-01-01", True),
+        ("2026-01-31", True),
+        ("2026-02-01", False),
+    ):
+        assert is_true(january, moment(at)) == expected
+        assert is_true(RULE, moment(at))
+
+
+def test_what_is_dropped_on_a_day_may_be_dropped_late_on_it() -> None:
     assert problems(replace(RULE, learned_at="2026-03-02T09:05:00Z", dropped_at="2026-03-02")) == []
 
 

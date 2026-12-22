@@ -142,7 +142,7 @@ class Explained(Answer):
     entry: Entry | None = None  # its status says whether it was withdrawn or replaced
     history: tuple[Entry, ...] = ()  # what it replaced, itself, and what replaced it, the oldest first
     use: Use = Use()
-    removed: bool = False  # it was purged, and this is all that is left
+    removed: bool = False  # it was purged, and this is all that is left; a hosted reader is not told
     partial: bool = False
 
 
@@ -167,7 +167,7 @@ class Memory(Protocol):
 
         It never raises an error, so it can't stop a run.  An event that is there already is kept once, so a batch can
         be sent again.  Once a `task-closed` event is in, the episode can be recalled.  What looks like a password or a
-        key is left out of the events before they are written.
+        key is left out of the data of the events before they are written, and refused in a name.
         """
 
     def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
@@ -175,8 +175,8 @@ class Memory(Protocol):
 
         Of an episode, the text shows only the events that fit the query.
 
-        Only what holds now: nothing that was superseded, withdrawn or archived.  Each text shows the entry's status,
-        dates and sources, and nothing that an entry says can look like another entry.
+        Nothing that was superseded, withdrawn or archived.  What was true only for a time is there, with its dates.
+        Each text shows the entry's status, dates and sources, and nothing that it says can look like another entry.
 
         This holds for every call with a reader: a hosted one gets nothing at all if its vendor is not on the project's
         list, and never an entry that is marked local only or cites one that is, nor its id.
@@ -185,18 +185,25 @@ class Memory(Protocol):
     def preflight(self, action: Action, reader: Reader) -> Preflight:
         """The strictest answer of the rules that match an action.
 
-        Local, without a model or a network.  A rule that nobody confirmed can only warn.  If the rules can't be read,
-        the answer is "not checked", which is no permission, and neither is "clear".
+        Local, without a model or a network, and in under 10 ms as long as there are not thousands of entries.  A rule
+        that nobody confirmed can only warn, and one with a time counts only within it.  If the rules can't be read, the
+        answer is "not checked", which is no permission, and neither is "clear".
         """
 
     def feedback(self, ids: Sequence[str], outcome: Outcome) -> Kept:
         """Whether the recalled entries helped."""
 
     def get(self, key: str, reader: Reader) -> Found:
-        """Every entry with exactly this key: the one that holds now first, then the others from new to old."""
+        """Every entry with exactly this key: the one that holds now first, then the others from new to old.
+
+        If none is confirmed and true at this moment, the first one says so with its status or its dates.
+        """
 
     def propose(self, entry: Entry) -> Kept:
-        """Suggest an entry.  It has to name a source and hold no password or key, and stays assumed until `settle`."""
+        """Suggest an entry.  It has to name a source and hold no password or key, and stays assumed until `settle`.
+
+        It can't be an episode, because only `record` makes one.
+        """
 
     def settle(self, id: str, status: Settled, by: str, *, at: str) -> Kept:
         """Confirm, dispute or withdraw an entry.  Confirming one that replaces others makes those superseded.
@@ -211,7 +218,7 @@ class Memory(Protocol):
         """An entry with its sources, its history and its use, also if it no longer holds.
 
         Without an entry and without a problem there is none with this id.  If the answer is `partial`, there may be one
-        that this reader may not see.
+        that this reader may not see.  A hosted reader gets the same answer for what is hidden, purged or never was.
         """
 
     def consolidate(self) -> Kept:

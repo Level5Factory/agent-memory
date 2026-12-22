@@ -1,5 +1,6 @@
 """A memory that keeps nothing: for tests, and to build against.  Its search only counts words."""
 
+import threading
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 
@@ -25,12 +26,14 @@ class Dicts:
         self.logs: dict[str, dict[int, Event]] = {}
         self.uses: dict[str, Use] = {}
         self.gone: set[str] = set()
+        self._lock = threading.RLock()
 
     @contextmanager
     def use(self) -> Iterator[None]:
         if self.broken:
             raise Refused("the store can't be read")
-        yield
+        with self._lock:
+            yield
 
     def get(self, id: str) -> Entry | None:
         return self.entries.get(id)
@@ -62,7 +65,7 @@ class Dicts:
     def search(self, words_: Collection[str]) -> list[Hit]:
         found = []
         for entry in newest_first(self.entries.values()):
-            for place, text in enumerate(pieces(entry, self.log(entry.id))):
+            for place, text in pieces(entry, self.log(entry.id)).items():
                 if count := len(set(words_) & set(words(text))):
                     found.append((-count, HOLDS.index(entry.status), Hit(entry.id, place, text)))
         return [hit for _, _, hit in sorted(found, key=lambda each: each[:2])]

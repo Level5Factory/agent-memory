@@ -7,11 +7,14 @@ import functools
 import hashlib
 import json
 import re
+import threading
 import time
+import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
-from datetime import UTC
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Concatenate, ParamSpec, Protocol, TypeVar, get_args
 
 from agent_memory import files, scan
@@ -35,7 +38,7 @@ from agent_memory.api import (
     Use,
     size,
 )
-from agent_memory.entry import is_id, missing, overlap, problems, weight
+from agent_memory.entry import is_id, is_true, missing, overlap, problems, weight
 from agent_memory.files import successor
 from agent_memory.okf import moment
 from agent_memory.policy import Policy
@@ -43,8 +46,12 @@ from agent_memory.policy import Policy
 HOLDS = ("confirmed", "assumed", "disputed")
 STRICTEST = ("deny", "ask", "warn")
 CLOSED = "task-closed"
+EPISODE = "Episode"
 LONG = 600  # letters of an event that are shown in one piece
 ENOUGH = 20  # entries in a row that don't fit, before the search for smaller ones ends
+DEEP = 100  # how far the data of an event may nest; what is deeper could break whoever reads it
+MOST = 2**53  # the number of an event; many programs read no larger one exactly
+WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 
@@ -61,7 +68,7 @@ class Hit:
     """A piece that a search found: an event of an episode, or any other entry as a whole."""
 
     id: str
-    place: int  # among the pieces of its entry
+    place: int  # among the pieces of its entry: WHOLE, or 1 and more for an event
     text: str
 
 
@@ -126,10 +133,18 @@ def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], 
                 return failed(str(error))
             except UnicodeEncodeError:
                 return failed("half a character can't be looked up")
+            except Exception as error:  # its text could hold what a reader may not see
+                return failed(f"memory itself failed, with {type(error).__name__} {_place(error)}")
 
         return safe
 
     return wrap
+
+
+def _place(error: Exception) -> str:
+    """Where it happened, which says nothing about what is in memory."""
+    last = traceback.extract_tb(error.__traceback__)[-1]
+    return f"in {Path(last.filename).name}, line {last.lineno}"
 
 
 class Store:
@@ -146,6 +161,7 @@ class Store:
         for place, event in enumerate(events, 1):
             wrong = event_problem(event)
             if not wrong:
+                _no_secret(event["run"], event["kind"], author.name, author.vendor, author.model)
                 id, seq = episode_id(event["run"]), event["seq"]
                 ours: Event = json.loads(json.dumps(event))  # a copy, whatever happens to theirs
                 ours["data"], count = scan.cleaned(ours["data"])
@@ -182,7 +198,7 @@ class Store:
             if hit.id not in entries:
                 entries[hit.id] = self._view(self._entry(hit.id), hidden)
             pieces = chosen.get(hit.id, {}) | {hit.place: hit.text}
-            text = shown(entries[hit.id], [pieces[place] for place in sorted(pieces)])
+            text = shown(entries[hit.id], [pieces[place] for place in sorted(pieces) if place != WHOLE])
             need = size(text + "\n\n") - (items[hit.id].size if hit.id in items else 0)
             if need > left:
                 misses += 1
@@ -202,11 +218,13 @@ class Store:
     @call(lambda problem: Preflight(answer="not checked", problem=problem))
     def preflight(self, action: Action, reader: Reader) -> Preflight:
         self._admit(reader)
+        now = datetime.now(UTC)
         matching = [
             (entry.rule.answer if entry.status == "confirmed" else "warn", entry)
             for entry in newest_first(self.shelf.rules())
             if entry.rule
             and entry.status in HOLDS
+            and is_true(entry, now)
             and entry.rule.tool in ("", action.tool)
             and all(text in action.text for text in entry.rule.contains)
         ]
@@ -235,13 +253,16 @@ class Store:
         self._admit(reader)
         hidden = self._hidden(reader)
         entries = [entry for entry in newest_first(self.shelf.with_key(key) if key else ()) if entry.id not in hidden]
-        entries.sort(key=lambda entry: entry.status != "confirmed")
+        now = datetime.now(UTC)
+        entries.sort(key=lambda entry: not (entry.status == "confirmed" and is_true(entry, now)))
         found = tuple(self._view(entry, hidden) for entry in entries)
         return Found(entries=found, partial=bool(hidden), problem=self._missing())
 
     @call(lambda problem: Kept(problem=problem))
     def propose(self, entry: Entry) -> Kept:
         wrong = problems(entry) or missing(entry)
+        if entry.type == EPISODE:
+            wrong.append("an episode is what happened in a run, so only record makes one")
         if not entry.sources:
             wrong.append("it names no source")
         if entry.status != "assumed" or entry.confirmed or entry.settled_by:
@@ -267,30 +288,28 @@ class Store:
     @call(lambda problem: Kept(problem=problem))
     def settle(self, id: str, status: Settled, by: str, *, at: str) -> Kept:
         entry = self._entry(id)
+        _no_secret(by)
         old = [each for each in map(self.shelf.get, entry.replaces) if each]
         if problem := self._unsettled(entry, old, status, by, at):
             raise Refused(problem)
-        changed = [replace(entry, status=status, settled_by=by)]
+        changed = [replace(entry, status=status, settled_by=by, dropped_at=at if status == "withdrawn" else None)]
         if status == "confirmed":
-            confirmed = (*entry.confirmed, Confirmation(by=by, at=at))
-            changed = [replace(changed[0], confirmed=confirmed, dropped_at=None)]
+            changed = [replace(changed[0], confirmed=(*entry.confirmed, Confirmation(by=by, at=at)))]
             for each in old:
                 ended = replace(each, replaced_by=id, dropped_at=at, settled_by=by)
                 changed.append(replace(ended, status="superseded"))
-        elif status == "withdrawn":
-            changed = [replace(changed[0], dropped_at=at)]
         self._keep(changed)
         return Kept(ids=tuple(each.id for each in changed))
 
     @call(lambda problem: Explained(problem=problem))
     def explain(self, id: str, reader: Reader) -> Explained:
         self._admit(reader)
-        if self.shelf.is_gone(id):
+        if self.shelf.is_gone(id) and not reader.hosted:  # it may have been local only, and nobody knows any more
             return Explained(removed=True)
         hidden = self._hidden(reader)
         entry = None if id in hidden else self.shelf.get(id)
         if not entry:
-            return Explained(partial=bool(hidden))
+            return Explained(partial=bool(hidden), problem=self._missing())
         history = tuple(self._view(each, hidden) for each in self._chain(entry) if each.id not in hidden)
         use = self.shelf.used(id)
         return Explained(entry=self._view(entry, hidden), history=history, use=use, partial=bool(hidden))
@@ -357,7 +376,7 @@ class Store:
         old = self.shelf.get(id)
         entry = old or Entry(
             id=id,
-            type="Episode",
+            type=EPISODE,
             title=f"Run {next(iter(events.values()))['run']}",
             author=author,
             written_at=times[-1],
@@ -422,17 +441,23 @@ class Store:
 class Scratch:
     def __init__(self, now: Callable[[], float] = time.monotonic) -> None:
         self._now = now
-        self._values: dict[str, dict[str, tuple[str, float]]] = {}
+        self._lock = threading.Lock()
+        self._values: dict[tuple[str, str], tuple[str, float]] = {}  # by session and name, with the time of its end
 
     def get(self, session: str, name: str) -> str | None:
-        value, until = self._values.get(session, {}).get(name, (None, 0.0))
+        value, until = self._values.get((session, name), (None, 0.0))
         return value if self._now() < until else None
 
     def set(self, session: str, name: str, value: str, *, seconds: float) -> None:
-        self._values.setdefault(session, {})[name] = (value, self._now() + seconds)
+        """What is over is deleted here, because a session may end without a word."""
+        with self._lock:
+            now = self._now()
+            self._values = {key: kept for key, kept in self._values.items() if now < kept[1]}
+            self._values[session, name] = (value, now + seconds)
 
     def clear(self, session: str) -> None:
-        self._values.pop(session, None)
+        with self._lock:
+            self._values = {key: kept for key, kept in self._values.items() if key[0] != session}
 
 
 def newest_first(entries: Iterable[Entry]) -> list[Entry]:
@@ -444,21 +469,21 @@ def words(text: str) -> list[str]:
     return sorted(set(re.findall(r"\w+", text.casefold())))
 
 
-def pieces(entry: Entry, log: Mapping[int, Event]) -> list[str]:
-    """What a search looks through.  It is empty as long as the entry can't be recalled."""
+def pieces(entry: Entry, log: Mapping[int, Event]) -> dict[int, str]:
+    """What a search looks through, by its place.  It is empty as long as the entry can't be recalled."""
     if entry.status not in HOLDS or (log and entry.true_until is None):
-        return []
+        return {}
     if log:
-        return [part for seq in sorted(log) for part in _told(log[seq])]
-    return ["\n".join((entry.title, entry.description, entry.body, entry.words, entry.key, *entry.tags))]
+        return dict(enumerate((part for seq in sorted(log) for part in _told(log[seq])), WHOLE + 1))
+    return {WHOLE: "\n".join((entry.title, entry.description, entry.body, entry.words, entry.key, *entry.tags))}
 
 
 def shown(entry: Entry, events: Sequence[str]) -> str:
     """The entry as a model gets to see it.  What it says is information, so its status, dates and sources come too.
 
-    Of an episode, only the events that were found are shown.  Its log, the only source, has the same name.
+    Of an episode with a log, only the events that were found are shown.  The log, its only source, has the same name.
     """
-    if entry.type == "Episode" and entry.body.startswith("Events: "):
+    if events:
         return "\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {event}" for event in events)])
     dates = {"written": entry.written_at, "true from": entry.true_from, "true until": entry.true_until}
     about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
@@ -485,8 +510,8 @@ def event_problem(event: Any) -> str:
         return "only version 1 is known"
     if not isinstance(event["run"], str) or not _RUN.fullmatch(event["run"]):
         return "the run is no name that can be kept"
-    if not isinstance(event["seq"], int) or isinstance(event["seq"], bool) or event["seq"] < 1:
-        return "the number is not 1 or more"
+    if not isinstance(event["seq"], int) or isinstance(event["seq"], bool) or not 1 <= event["seq"] <= MOST:
+        return f"the number is not from 1 to {MOST}"
     if not isinstance(event["kind"], str) or not _KIND.fullmatch(event["kind"]):
         return "the kind is not in small letters and dashes"
     if not isinstance(event["data"], Mapping):
@@ -499,7 +524,28 @@ def event_problem(event: Any) -> str:
         json.dumps(event["data"], allow_nan=False)
     except (TypeError, ValueError, RecursionError):
         return "the data can't be written as JSON"
-    return ""
+    return f"the data nests more than {DEEP} deep" if _nests_deeper(event["data"], DEEP) else ""
+
+
+def _nests_deeper(value: Any, limit: int) -> bool:
+    """Looks at one level after the other, so that it can't itself go too deep."""
+    level = [value]
+    for _ in range(limit):
+        level = [
+            inner
+            for each in level
+            if isinstance(each, Mapping | list | tuple)
+            for inner in (each.values() if isinstance(each, Mapping) else each)
+        ]
+        if not level:
+            return False
+    return any(isinstance(each, Mapping | list | tuple) for each in level)
+
+
+def _no_secret(*names: str) -> None:
+    """A name can't be shortened like the data of an event, because it says who or which run it is."""
+    if held := scan.found("\n".join(map(str, names))):
+        raise Refused(f"a name seems to hold {', '.join(held)}")
 
 
 def _told(event: Event) -> Iterable[str]:
@@ -508,7 +554,7 @@ def _told(event: Event) -> Iterable[str]:
     text = data["text"] if data.keys() == {"text"} and isinstance(data["text"], str) else None
     text = json.dumps(data, ensure_ascii=False) if text is None else text
     text = _line(text.encode("utf-8", "backslashreplace").decode())  # half a character fits in no file
-    head = f"{moment(event['at']).astimezone(UTC):%Y-%m-%dT%H:%MZ} {event['kind']}:"
+    head = f"{moment(event['at']):%Y-%m-%dT%H:%MZ} {event['kind']}:"
     while len(text) > LONG:
         cut = text.rfind(" ", LONG // 2, LONG)
         cut = cut if cut > 0 else LONG

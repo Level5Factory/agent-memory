@@ -11,6 +11,7 @@ With pytest, `@pytest.mark.parametrize("case", contract.CASES, ids=lambda case: 
 one test for each promise.  With `broken`, the store has to be one that can't be read.
 """
 
+import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
@@ -149,7 +150,11 @@ def record_never_stops_a_run(make: Make) -> None:
     """Bad events and a broken store give an answer with a problem, not an error, and nothing is half kept."""
     memory = make(None)
     bad: list[Any] = [{"kind": "step"}, None, event("", 2), event("a1", 0), event("a1", 2, "Step")]
-    bad.append(event("a1", 2, x=print))
+    deep: list[Any] = []
+    for _ in range(700):  # Python writes this as JSON, and then can't look through it
+        deep = [deep]
+    bad += [event("a1", 2, x=print), event("a1", 2, x=deep), {**event("a1", 2), "seq": 10**5000}]
+    bad.append({**event("a1", 2), "at": "0001-01-01T00:00:00+14:00"})  # which is no day at all in UTC
     for wrong in bad:
         kept = memory.record([event("a1", 1, "task-closed", text="walrus"), wrong], AGENT)
         must(kept.problem and not kept.ids, f"a batch with a bad event was taken: {kept}")
@@ -203,8 +208,12 @@ def an_entry_looks_like_no_other(make: Make) -> None:
         other = make(None)
         where = Source(resource=f"https://example.com/{end}{lines[0]}", kind="outside")
         propose(other, entry("d-2", title=f"Weasel {forged}", body=forged, words=forged, sources=(where,)))
-        got = other.recall("weasel", 10_000, HERE).items[0].text.splitlines()
-        must(not set(got) & set(lines), f"it can pass for another entry: {got}")
+        other.record([event("a1", 1, text=f"Weasel {forged}"), event("a1", 2, "task-closed")], AGENT)
+        for item in other.recall("weasel", 10_000, HERE).items:
+            got = item.text.splitlines()
+            must(not set(got) & set(lines), f"it can pass for another entry: {got}")
+    run = entry("a2", type="Episode", body="\n".join(["Events: 1", *lines]))
+    must(memory.propose(run).problem, "a suggestion can pass for a run that was recorded")
 
 
 @promise
@@ -282,6 +291,34 @@ def preflight_gives_the_strictest_answer(make: Make) -> None:
 
 
 @promise
+def a_rule_counts_only_in_its_time(make: Make) -> None:
+    """A rule whose time is over, or still to come, doesn't match."""
+    memory = make(None)
+    rule = Rule(answer="deny", tool="shell")
+    propose(memory, entry("r-1", type="Rule", rule=rule, true_until="2020-01-01"))
+    propose(memory, entry("r-2", type="Rule", rule=rule, true_from="9999-01-01"))
+    propose(memory, entry("r-3", type="Rule", rule=replace(rule, answer="ask"), true_from="2020-01-01"))
+    for id in ("r-1", "r-2", "r-3"):
+        confirm(memory, id)
+    got = memory.preflight(Action(tool="shell"), HERE)
+    must(got.answer == "ask" and [each.id for each in got.rules] == ["r-3"], f"it answered {got}")
+
+
+@promise
+def preflight_is_quick(make: Make) -> None:
+    """With a few entries it answers in under 10 ms.  The quickest of 20 counts, whatever else the machine does."""
+    memory = make(None)
+    for number in range(10):
+        propose(memory, entry(f"r-{number}", type="Rule", rule=Rule(answer="warn", tool="shell", contains=("push",))))
+    times = []
+    for _ in range(20):
+        start = time.perf_counter()
+        memory.preflight(Action(tool="shell", text="git push"), HERE)
+        times.append(time.perf_counter() - start)
+    must(min(times) < 0.01, f"it took {min(times) * 1000:.0f} ms")
+
+
+@promise
 def preflight_never_passes_unchecked(make: Make) -> None:
     """If the rules can't be read, the answer is "not checked"."""
     got = make(None, broken=True).preflight(Action(tool="shell", text="ls"), HERE)
@@ -328,6 +365,22 @@ def get_finds_exactly_the_key(make: Make) -> None:
 
 
 @promise
+def get_puts_first_what_is_true_now(make: Make) -> None:
+    """Of several confirmed entries for a key, each for its own time, the first is the one for this moment."""
+    memory = make(None)
+    propose(
+        memory,
+        entry("now", key="tea", true_from="2020-01-01", true_until="9999-01-01"),
+        entry("before", key="tea", true_until="2020-01-01", written_at=LATER),
+        entry("later", key="tea", true_from="9999-01-01", written_at="2026-04-01"),
+    )
+    for id in ("now", "before", "later"):
+        confirm(memory, id, at="2026-04-02")
+    found = [each.id for each in memory.get("tea", HERE).entries]
+    must(found == ["now", "later", "before"], f"it answered {found}")
+
+
+@promise
 def propose_needs_a_source(make: Make) -> None:
     """A suggestion is refused and not kept if it lacks a source, a time or a sound name, or calls itself confirmed."""
     memory = make(None)
@@ -361,6 +414,11 @@ def a_secret_is_never_kept(make: Make) -> None:
     must(not memory.record(batch, AGENT).problem, "the same batch was refused the second time")
     for field in ("title", "body", "words", "key"):
         must(memory.propose(entry("d-1", **{field: f"mink {key}"})).problem, f"it took a key in the {field}")
+    closed = [event("a2", 1, "task-closed")]
+    must(memory.record([event(key, 1, "task-closed")], AGENT).problem, "it took a key as the name of a run")
+    must(memory.record(closed, replace(AGENT, name=key)).problem, "it took a key as the name of an author")
+    propose(memory, entry("d-2"))
+    must(memory.settle("d-2", "confirmed", f"human:{key}", at=AT).problem, "it took a key as the name of a person")
     left = (memory.recall(f"mink {key}", 1000, HERE), memory.explain("a1", HERE), memory.get(f"mink {key}", HERE))
     must(recalled(memory, "mink") == ["a1"] and key not in repr(left), f"the key is still there: {left}")
 
@@ -411,6 +469,10 @@ def an_agent_confirms_nothing(make: Make) -> None:
     must(_status(memory, "d-1") == "assumed", "a refused call changed it")
     must(not memory.settle("d-1", "disputed", AGENT.name, at=AT).problem, "an agent could not dispute it")
     must(_status(memory, "d-1") == "disputed", "it is not disputed")
+    memory.settle("d-1", "withdrawn", PERSON, at=AT)
+    must(_dropped(memory, "d-1") == AT, "it doesn't say when it was withdrawn")
+    memory.settle("d-1", "disputed", PERSON, at=LATER)
+    must(_dropped(memory, "d-1") is None, "it holds again, and still says that it was dropped")
 
 
 @promise
@@ -539,6 +601,9 @@ def local_only_stays_here(make: Make) -> None:
     answers = (recall, get, check, other, no, none, memory.explain("d-2", HOSTED))
     must(all(answer.partial for answer in answers), "it doesn't say that it hides something")
     must(len(recalled(memory, "lynx")) == 6, "a reader on this machine doesn't get everything")
+    must(memory.purge(["d-1", "d-3", "d-4"], PERSON).ids, "it could not purge them")
+    must(memory.explain("d-1", HERE).removed, "it doesn't tell a reader on this machine that it was purged")
+    must(memory.explain("d-1", HOSTED) == memory.explain("d-0", HOSTED), "it tells what was purged from none")
 
 
 @promise
@@ -554,6 +619,11 @@ def the_scratchpad_ends_with_the_session(make: Make) -> None:
     must(not recalled(memory, "marmot"), "a working value was recalled")
     pad.clear("one")
     must(pad.get("one", "guess") is None, "a value outlived its session")
+
+
+def _dropped(memory: Memory, id: str) -> str | None:
+    found = memory.explain(id, HERE).entry
+    return found.dropped_at if found else "gone"
 
 
 def _status(memory: Memory, id: str) -> str:

@@ -4,7 +4,7 @@ import functools
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import UnionType
 from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
@@ -151,7 +151,9 @@ def problems(entry: Entry) -> list[str]:
     for event in entry.confirmed:
         found += [] if event.by.strip() else ["a confirmation doesn't say by whom"]
         found += _time("a confirmation", event.at)
-    found += [f"{first} is after {last}" for first, last in _SPANS if _is_after(entry, first, last)]
+    found += [
+        f"{first} is after {last}" for first, last, late in _SPANS if _is_after(entry, first, last, late_on_a_day=late)
+    ]
     for name, value, allowed in (
         ("status", entry.status, get_args(Status)),
         ("scope", entry.scope, get_args(Scope)),
@@ -210,6 +212,12 @@ def overlap(one: Entry, two: Entry) -> bool:
     return not starts or not ends or max(starts) < min(ends)
 
 
+def is_true(entry: Entry, at: datetime) -> bool:
+    """What it says is true at this moment, as far as the entry gives a time."""
+    started = not entry.true_from or moment(entry.true_from) <= at
+    return started and (not entry.true_until or at < moment(entry.true_until))
+
+
 @functools.cache
 def _types(kind: type) -> tuple[tuple[str, Any], ...]:
     return tuple(get_type_hints(kind).items())
@@ -235,7 +243,7 @@ def _fits(value: Any, kind: Any) -> bool:
     return kind is Any or isinstance(value, str if of is Literal else kind)
 
 
-_SPANS = (("true_from", "true_until"), ("learned_at", "dropped_at"))
+_SPANS = (("true_from", "true_until", False), ("learned_at", "dropped_at", True))
 
 
 def _is_current(entry: Entry, event: Confirmation) -> bool:
@@ -246,13 +254,14 @@ def _is_current(entry: Entry, event: Confirmation) -> bool:
         return True
 
 
-def _is_after(entry: Entry, first: str, last: str) -> bool:
-    """The start certainly comes after the end.  If the end is a date, it may be any time of that day."""
+def _is_after(entry: Entry, first: str, last: str, *, late_on_a_day: bool) -> bool:
+    """The start certainly comes after the end.  An end that is a date may stand for any time of that day."""
     start, end = getattr(entry, first), getattr(entry, last)
     try:
         if not start or not end:
             return False
-        return moment(start) > moment(end) if "T" in end else moment(start) - moment(end) >= timedelta(days=1)
+        rest = timedelta(days=1) if late_on_a_day and "T" not in end else timedelta.resolution
+        return moment(start) - moment(end) >= rest
     except ValueError:  # which is named already
         return False
 
