@@ -23,7 +23,7 @@ jobs:
       checks: |
         build: checks / build
         types: checks / types
-        tests: checks / tests
+        tests: tests
         lint: checks / lint
         secrets: checks / secrets
         security: checks / security
