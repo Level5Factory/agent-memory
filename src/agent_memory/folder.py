@@ -22,6 +22,7 @@ import sqlite3
 import stat
 import threading
 import time
+import traceback
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -329,6 +330,7 @@ class Files:
         except sqlite3.Error as error:
             self._db.close()
             if _damaged(error):  # the next call builds a new one
+                traceback.clear_frames(error.__traceback__)  # Windows deletes no file that a query there still reads
                 (self._own / "index.sqlite").unlink(missing_ok=True)
             raise
         finally:
