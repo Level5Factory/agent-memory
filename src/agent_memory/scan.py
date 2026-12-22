@@ -14,33 +14,42 @@ _NAME = r"(?i:pass(?:word|wd|phrase)|pwd|secret|(?:api|access|private)[ _-]?key|
 _IS = r"\\?[\"']?\s{0,5}(?:[:=]|=>|\bis\b)\s{0,5}"
 
 
-def _likely(sign: str) -> str:
+def _likely(sign: str, least: int = 8) -> str:
     """Such a value counts only with a letter and a digit in it, so that "password: required" is not one."""
-    return rf"(?=(?:{sign}){{8}})(?=(?:{sign}){{0,200}}\d)(?=(?:{sign}){{0,200}}[A-Za-z])"
+    return rf"(?=(?:{sign}){{{least}}})(?=(?:{sign}){{0,200}}\d)(?=(?:{sign}){{0,200}}[A-Za-z])"
 
 
 # What starts like a call, a variable or a placeholder is one, unless there is enough before the first of its signs.
 _CODE = r"[$<{(\[]|%\(|[A-Za-z_][\w.]{0,100}[(\[]"
 _PLAIN_SIGN = r"[^\s\"',;<>${}()\[\]\\]"
 _ANY_SIGN = r"(?!\\[bfnrtu\"'])[^\s\"']|\\?[\"'](?=\w)"
-_VALUE = rf"(?:{_likely(_PLAIN_SIGN)}|(?!{_CODE}){_likely(_ANY_SIGN)})"
+# "private key: ed25519" and "password: sha256" only say of which kind it is.
+_KIND = r"\\?[\"']?(?i:sha|rsa|aes|ed|argon|oauth|base)-?\d+(?=[\s\"'\\,;.)]|\Z)"
 # Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space.
 _REST = r"(?:[^\s\"'\\]|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*"
-_WHOLE = "|".join(
-    [
-        rf"\\\"{_VALUE}(?:\\{{3}}\"|(?!\\\")[^\n])*",
-        rf"\\'{_VALUE}(?:\\{{3}}'|(?!\\')[^\n])*",
-        rf"\"{_VALUE}(?:\\[^\n]|[^\"\\\n])*",
-        rf"'{_VALUE}(?:\\[^\n]|[^'\\\n])*",
-        rf"(?![\"'\\]){_VALUE}{_REST}",
+
+
+def _whole(least: int) -> str:
+    value = rf"(?:{_likely(_PLAIN_SIGN, least)}|(?!{_CODE}){_likely(_ANY_SIGN, least)})"
+    forms = [
+        rf"\\\"{value}(?:\\{{3}}\"|(?!\\\")[^\n])*",
+        rf"\\'{value}(?:\\{{3}}'|(?!\\')[^\n])*",
+        rf"\"{value}(?:\\[^\n]|[^\"\\\n])*",
+        rf"'{value}(?:\\[^\n]|[^'\\\n])*",
+        rf"(?![\"'\\]){value}{_REST}",
     ]
-)
+    return rf"(?!{_KIND})(?:{'|'.join(forms)})"
+
+
 # What stands beside the word token alone can also be a number of them, or a page, so it has to look like a key.
 _TOKEN = rf"(?!{_CODE})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
 # Where a key can start: at the start of a word, or after an escaped line break or another sign, as in JSON in a text.
 _START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
 # The same but for a hyphen, so that only one can start in a row of such signs, and it needs no upper end.
 _ALONE = _START.replace(r"\b", r"(?<![\w-])")
+# In an address, what stands behind a port is no password, even if an @ follows, and a quote only inside of one is.
+_PORT = r"\d{1,5}[,;<>)\]}|?#&]"
+_INNER = r"'(?![\s\"'\\,;:)\]}])"
 _PRIVATE = r"[A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----"
 _FORMS = {
     "a private key": rf"-----BEGIN {_PRIVATE}.*?(?:-----END {_PRIVATE}|\Z)",
@@ -51,9 +60,10 @@ _FORMS = {
     "a Slack token": rf"{_START}xox[a-z]-[A-Za-z0-9-]{{10,}}",
     "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,}}",
     "a signed token": rf"(?:{_START}eyJ[\w-]{{8,2000}}|{_ALONE}eyJ[\w-]{{8,}})\.eyJ[\w.-]{{8,}}",
-    "a password in an address": r"(?<=://)[^\s/:]*:[^\s/]+(?=@)",
+    "a password in an address": rf"(?<=://)[^\s/:\"'\\,;<>()\[\]{{}}|?#]*:(?!{_PORT})(?:[^\s/\"'\\]|{_INNER})+(?=@)",
     "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,}}",
-    "a password": rf"{_NAME}(?:[\w-]{{0,30}}{_IS}(?:{_WHOLE})|{_IS}\\?[\"']?\d{{6}}{_REST})",
+    # Right behind the name, 6 signs are enough.  Behind a longer one, as in password_hint, it takes 8.
+    "a password": rf"{_NAME}(?:s?{_IS}{_whole(6)}|[\w-]{{0,30}}{_IS}{_whole(8)}|{_IS}\\?[\"']?\d{{6}}{_REST})",
     "a token": rf"(?i:token)\\?[\"']?\s{{0,5}}[:=]\s{{0,5}}\\?[\"']?{_TOKEN}{_REST}",
 }
 _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
@@ -126,12 +136,13 @@ def _json_cleaned(text: str, name: str) -> tuple[str, int]:
         clean, count = cleaned(json.loads(text), name)
     except (ValueError, RecursionError):
         return text, 0
-    return (json.dumps(clean, ensure_ascii=text.isascii()), count) if count else (text, 0)
+    escaped = text.isascii() or "\\ud" in text.lower()  # half a character fits in no file unless it stays escaped
+    return (json.dumps(clean, ensure_ascii=escaped), count) if count else (text, 0)
 
 
-def _telling(name: str) -> int:
-    """How surely the name of a field tells that a password or a token is in it."""
-    return sum(bool(known.search(name)) for known in (_CERTAIN, _NAMED, _TOKEN_NAME))
+def _telling(name: str) -> list[bool]:
+    """How surely the name of a field tells that a password is in it, or at least a token."""
+    return [bool(known.search(name)) for known in (_CERTAIN, _NAMED, _TOKEN_NAME)]
 
 
 def _kind(match: re.Match[str]) -> str:

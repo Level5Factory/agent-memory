@@ -27,6 +27,8 @@ SECRETS = {
     "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----": "a private key",
     "password: " + "hunter2hunter": "a password",
     "my password is " + "hunter2hunter": "a password",
+    "password=" + "abc123": "a password",
+    '"passwords": "' + 'hunter2"': "a password",
     "PASSWORD=" + "84736251": "a password",
     "NPM_TOKEN=" + "npm_a1b2c3d4e5f6g7h8": "a token",
     '"token": "' + '4f9a8b7c6d5e4f3a2b1c"': "a token",
@@ -44,6 +46,15 @@ HARMLESS = [
     "api_key = os.environ['X1']",
     "api token: <your-token-1>",
     "https://example.com:8080/a@b",
+    '{"url":"http://localhost:8080","email":"jo@example.com"}',
+    '{"url":"http://localhost","email":"jo@example.com"}',
+    json.dumps('{"url":"http://localhost:8080","email":"jo@example.com"}'),
+    "{'url':'http://localhost:8080','email':'jo@example.com'}",
+    "http://localhost:8080,jo@example.com",
+    "<http://localhost:8080>,<jo@example.com>",
+    "https://example.com:443?to=jo@example.com",
+    "private key: ed25519, password=sha256",
+    "password_hint=page12",
     "git@github.com:a/b.git",
     "sk-learn is a library for people",
     "risk-based-approach-to-everything-2026-planning",
@@ -125,9 +136,10 @@ def test_json_in_a_text_is_looked_into(value: Any) -> None:
 
 
 def test_json_in_a_text_keeps_its_letters() -> None:
-    for letter in ("ü", "\\u00fc", "\\ud800"):
+    for letter in ("ü", "\\u00fc", "\\ud800", "\\udfff"):
         text = '{"api_keys": {"example": "9fK2mQ' + f'7xLr4Z"}}, "said": "{letter}"}}'
         assert scan.cleaned(text) == (text.replace("9fK2mQ" + "7xLr4Z", "[left out: a password]"), 1)
+        assert scan.cleaned(text.replace("said", "ü"))[0].encode()
 
 
 @pytest.mark.parametrize(
@@ -139,8 +151,10 @@ def test_json_without_a_secret_stays_as_it_is(text: str) -> None:
     assert scan.cleaned({"output": text}) == ({"output": text}, 0)
 
 
-def test_an_address_can_have_an_at_in_its_password() -> None:
-    assert scan.cleaned("redis://bob:" + "hunt@er2@db/x")[0] == "redis://[left out: a password in an address]@db/x"
+@pytest.mark.parametrize("sign", sorted(set(string.punctuation) - set('/"\\')))
+def test_an_address_can_have_many_signs_in_its_password(sign: str) -> None:
+    clean, _ = scan.cleaned("redis://bob:" + f"hunt{sign}er2@db/x")
+    assert clean == "redis://[left out: a password in an address]@db/x"
 
 
 @pytest.mark.parametrize("text", HARMLESS)
@@ -188,6 +202,8 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("password", {"value": ["correct-horse(battery)"]}, True),
         ("password", {"secret_name": "Tr0ub4 dor"}, True),
         ("db_password_prod", {"value": {"now": "Tr0ub4dor$3xyz"}}, True),
+        ("db_password_prod", {"token": "Tr0ub4dor$3xyz"}, True),
+        ("token", {"db_password_prod": "Tr0ub4dor$3xyz"}, True),
         ("api_keys", {"example": "unknown", "other": "${KEY}"}, False),
         ("passwords", {"count": 3}, False),
         ("token", "a1" * 10, True),

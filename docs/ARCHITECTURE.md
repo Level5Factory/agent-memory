@@ -112,7 +112,7 @@ The two pairs of dates answer both "what was true in March?" and "what did the a
 
 ## The calls
 
-They are published as typed definitions in `agent_memory.api`, with a version of their own. `agent_memory.contract` tests each promise, on any store that is given to it.
+They are published as typed definitions in `agent_memory.api`, with a version of their own. `agent_memory.contract`, which comes with the first store, tests each promise on any store that is given to it.
 
 | Call | What it does | Promise |
 | --- | --- | --- |

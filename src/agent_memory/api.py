@@ -1,8 +1,8 @@
 """What can be asked of memory.  A project that uses only this module works with any store that keeps its promises.
 
-The promises are in the text of each call, and `agent_memory.contract` tests them.  No call raises an error because
-memory is slow, broken or missing: each answer has a `problem`, which is empty if all went well.  So "nothing was
-found" and "nobody could look" are never the same answer.
+The promises are in the text of each call.  `agent_memory.contract` will test them, and is not here yet.  No call raises
+an error because memory is slow, broken or missing: each answer has a `problem`, which is empty if all went well.  So
+"nothing was found" and "nobody could look" are never the same answer.
 """
 
 from collections.abc import Mapping, Sequence
