@@ -93,7 +93,12 @@ SECRETS = {
     'user: bob, pass: "' + 'Tr0ub4dor3"': "a password",
     "PASS=" + "Tr0ub4dor3": "a password",
     "smtpPass=" + "Tr0ub4dor3": "a password",
+    "Pass: " + "Tr0ub4dor3": "a password",
+    "password = " + "Tr0ub4dor(3)": "a password",
+    'password: "' + 'Winter2026(new)"': "a password",
+    "IDENTIFIED BY '" + "x9x9x9x9''x9'": "a password",
 }
+TOO_LARGE = "JSON that is too large to look into"
 HARMLESS = [
     "password: required by policy",
     "the secret is out",
@@ -112,6 +117,7 @@ HARMLESS = [
     "private key: ed25519, password=sha256",
     "password_hint=page12",
     "password=$(cat password1)",
+    'password="$(cat password1)"',
     "$password = $config['db1'];",
     "password = $this->secret(1, 2).name",
     "password = hash(str(user1), salt2)",
@@ -149,6 +155,14 @@ HARMLESS = [
     "1 test did pass: all of them",
     "password = hash(user1).text, 3",
     "credentials = base64.b64encode(credentials.encode()).decode()",
+    "password = hashlib.sha256(data).hexdigest()",
+    "password = hashlib.sha3_256(salt + str(int(user1))).hexdigest()[:16]",
+    "secret = make_secret_v2()",
+    "password = get_password_v2(user)",
+    "password = config2.passwords['db1']",
+    "password = provider1::client2->get_password(3).value1",
+    "password = get_password_v2(\n    user,\n)",
+    "password = get_password_v2(user1,\n    salt)",
     "it can pass :data:`x1.SERVER`.",
     "Authorization: Bearer ${API_TOKEN}",
     "Authorization: Bearer <your-token-1>",
@@ -213,7 +227,7 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
 
 @pytest.mark.parametrize("text", [text for text, kind in SECRETS.items() if kind != "a private key"])
 def test_nothing_of_a_long_secret_is_left(text: str) -> None:
-    end = text[text.rindex("@") :] if SECRETS[text] == "a password in an address" else ""
+    end = next((text[text.rindex(sign) :] for sign in ("@example", "@db", "</password") if sign in text), "")
     last = max(at for at, sign in enumerate(text.removesuffix(end)) if sign.isalnum()) + 1
     long = text[:last] + "Zq9" * 3000 + text[last:]
     if SECRETS[text] not in ("an AWS key", "a Google key"):  # these have a fixed length
@@ -235,11 +249,25 @@ def test_a_signed_token_can_have_a_long_first_part() -> None:
         json.dumps({"api_keys": {"example": "9fK2mQ" + "7xLr4Z"}}),
         '{"api_keys": {"example": "9fK2mQ' + '7xLr4Z"}, "api_keys": {}}',
         {"output": " " + json.dumps([{"text": json.dumps({"password": {"value": "9fK2mQ" + "7xLr4Z"}})}], indent=1)},
+        '{"a": 1}\n{"api_keys": {"example": "9fK2mQ' + '7xLr4Z"}}\n[2] and more',
     ],
 )
 def test_json_in_a_text_is_looked_into(value: Any) -> None:
     clean, count = scan.cleaned(value)
     assert count == 1 and "9fK2mQ" not in str(clean) and "[left out: a password]" in str(clean)
+    if isinstance(value, str):
+        assert scan.found(value) == ["a password"]
+
+
+@pytest.mark.parametrize("much", ["[" * 700 + "]" * 700, "9" * 5000], ids=["deep", "long"])
+def test_json_that_is_too_large_to_look_into_is_left_out(much: str) -> None:
+    text = 'a\n{"password": "correct-horse", "x": ' + much + "}"
+    assert scan.cleaned({"a": text[2:], "b": ["{}\n" + text[2:]]}) == (
+        {"a": f"[left out: {TOO_LARGE}]", "b": [f"{{}}\n[left out: {TOO_LARGE}]"]},
+        2,
+    )
+    assert scan.found(text[2:]) == [TOO_LARGE]
+    assert scan.cleaned(text) == (text, 0)  # it doesn't start with JSON, and nothing in it looks like a password
 
 
 def test_json_in_a_text_keeps_its_letters() -> None:
@@ -251,7 +279,7 @@ def test_json_in_a_text_keeps_its_letters() -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ['{"a":  1, "ü": "\\u00fc"}', "[1, 2", "[" * 100_000, '{"n": ' + "9" * 5000 + "}", "{}"],
+    ['{"a":  1, "ü": "\\u00fc"}', "[1, 2", "{}", "[1] [2]  {} [x", "[2026-01-01] {started}", '{"a": 1}\n{"a": 2}\n'],
     ids=lambda text: text[:12],  # Windows can't take a name of any length
 )
 def test_json_without_a_secret_stays_as_it_is(text: str) -> None:
@@ -339,6 +367,11 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("first_pass", "all 5 tests are green", False),
         ("compass", "north-by-west", False),
         ("Authorization", "Basic dXNlcjpwYXNz", True),
+        ("headers", [{"name": "Authorization", "value": "Basic dXNlcjpwYXNz"}], True),
+        ("authorization", {"value": "Basic dXNlcjpwYXNz"}, True),
+        ("headers", [{"header": "Authorization", "value": "Bearer abcdefghij"}], True),
+        ("headers", [["Authorization", "Basic dXNlcjpwYXNz"], ["Accept", "Basic words"]], True),
+        ("headers", [["Accept", "basic dXNlcjpwYXNz"]], False),
         ("authorization", "token abcdefgh", True),
         ("authorization", "basic", False),
         ("authorization", "basic access for all", False),
@@ -391,7 +424,18 @@ def test_no_text_takes_long(part: str) -> None:
 @pytest.mark.parametrize(
     "part", ["\n", "a\n", "a: b\n", "\r", " ", "-----END ", "-----BEGIN " + "PRIVATE KEY-----"], ids=repr
 )
-def test_no_list_takes_long(part: str) -> None:
+def test_no_list_of_lines_takes_long(part: str) -> None:
     start = time.perf_counter()
     scan.cleaned(["-----BEGIN " + "PRIVATE KEY-----", part * (100_000 // len(part)) + "a b"] * 2)
     assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize("name", ["a", "secret"])
+def test_a_long_name_is_looked_at_once(name: str) -> None:
+    long = name * (100_000 // len(name))
+    for inner in (1, "x1x2x3x4", {"value": 1}, ["-a"]):
+        value = {long: [inner] * 4000}
+        for each in (value, json.dumps(value)):
+            start = time.perf_counter()
+            scan.cleaned(each)
+            assert time.perf_counter() - start < 2, inner

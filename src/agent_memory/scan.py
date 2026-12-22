@@ -2,11 +2,11 @@
 
 It knows the common forms and can miss others.  What was missed can only be purged later, and has to be replaced.
 Not known in a text, for example, are a password of letters only, one of many words, one that looks like a call, as in
-Winter(2026), one with only a space or other words before it, one behind a short option of a command, as in -p, or
-behind "PASS: ", as tests print it, one whose name is in another language or in the first row of a table, all but the
-first in a list of them, one in a web address that starts like a port behind a name with a dot in it, and one in JSON in
-the middle of a sentence.  Nor are cookies known, nor the rest of a private key whose lines stand in fields with
-different names.
+Winter(2026), one with only a space, other words or the name of a call before it, as in getenv("X", "..."), one behind a
+short option of a command, as in -p, or behind "PASS: ", as tests print it, one whose name is in another language, in
+the first row of a table or only the item before it in a list, all but the first in a list of them, one in a web address
+that starts like a port behind a name with a dot in it, and one in JSON behind other words.  Nor are cookies known, nor
+the rest of a private key whose lines stand in fields with different names.
 No text takes long, however it is made: a repeat has an upper end, unless nothing that comes after it can fail, or it
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
@@ -25,7 +25,7 @@ _NAME = (
 _START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
 # Only pass or pw, as in DB_PASS or smtpPass.  In a text, it needs : or = behind it, and tests print "PASS: name1".
 _PASS = (
-    rf"(?:(?:{_START}|(?<=_))(?:pass|PASS(?!:)|pw|PW)|(?<=[_-])PASS|(?<=[a-z])(?:Pass|Pw))(?![A-Za-z])"
+    rf"(?:(?:{_START}|(?<=_))(?:[Pp]ass|PASS(?!:)|[Pp]w|PW)|(?<=[_-])PASS|(?<=[a-z])(?:Pass|Pw))(?![A-Za-z])"
     r"(?=[\"'\\\]*_`]{0,5}(?::|[ \t]{0,40}(?:=|:\s)))"
 )
 _BLANK = r"\s|\\[nrt]|(?:\x1b|\\u001b|\\x1b|\\033)\[[\d;]{0,20}m"  # or a change of color in a terminal
@@ -66,35 +66,32 @@ _INSTEAD = (
 )
 _ENDS = r"[)\]}*_`~]*(?=[.,;]*(?:\s|\\?[\"'](?!\w)|\\[nrt]|\Z)|</)"
 # In code, that can also be a call or an index, such as environ['DB1'] or $(cat password1), and what is taken from its
-# result, as in hash(user1).text.  Or JSON goes on there.
-_CALL = r"\((?:[^()\n]|\([^()\n]{0,100}\)){0,200}\)"
-_INDEX = r"\[[^\[\]\n]{0,200}\]"
-_CODE = (
-    rf"(?:\${_CALL}|\$?[A-Za-z_](?:[\w.]|->|::){{0,100}}(?:{_CALL}|{_INDEX}))"
-    rf"(?:{_CALL}|{_INDEX}|(?:\.|->|::)[A-Za-z_]{{1,40}}(?!\w)){{0,10}}"
-)
+# result, as in hash(user1).text.  A word in the name of what is called has digits in one place at most, as in sha256 or
+# b64encode, so Tr0ub4dor(3) is a password.  Or JSON goes on there.
+_WORD = r"(?:[A-Za-z]++(?:\d++[A-Za-z]*+)?|\d++[A-Za-z]*+)(?![A-Za-z\d])"
+_CALLED = rf"\$?+(?=[A-Za-z_])(?:{_WORD}|_|\.|->|::){{1,60}}+"
+_CALL = r"\((?:[^()\n]|\((?:[^()\n]|\([^()\n]{0,100}+\)){0,100}+\)){0,200}+\)"
+_CALL += r"|[(\[](?:[^\n]{0,200},)?[ \t]{0,20}+(?=\n|\\n|\Z)"  # or one that goes on in the next line
+_INDEX = r"\[[^\[\]\n]{0,200}+\]"
+_CODE = rf"(?:\$(?:{_CALL})|{_CALLED}(?:{_CALL}|{_INDEX}))(?:{_CALL}|{_INDEX}|(?:\.|->|::){_CALLED}){{0,10}}"
 _MORE_JSON = r"[{\[](?:\s{0,40}[{\[]){0,20}\s*(?:\\?[\"']|[}\]]|\Z)"
-_PLAIN_SIGN = r"[^\s\"',;<>${}()\[\]\\]"
-_ANY_SIGN = r"(?!\\[bfnrtu\"'])[^\s\"']|\\?[\"'](?=\w)"
-# "private key: ed25519" and "password: sha256" only say of which kind it is, and base64.b64encode(...) is a call.
-_KIND = (
-    rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?{_ENDS}"
-    rf"|(?=(?:base|sha|md)\d+\.){_CODE}{_ENDS}"
-)
-# Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space.
-_REST = r"(?:[^\s\"'\\]|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*"
+_ANY_SIGN = r"(?!\\[bfnrtu\"']|</[A-Za-z])[^\s\"']|\\?[\"'](?=\w)"
+# "private key: ed25519" and "password: sha256" only say of which kind it is.
+_KIND = rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?{_ENDS}"
+# Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space or tag.
+_REST = r"(?:[^\s\"'\\<]|<(?!/[A-Za-z])|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*"
 
 
 def _whole(least: int) -> str:
-    # A name with a digit in it can still be the start of a password, as in Tr0ub4dor(3).
-    other = rf"(?!{_MARK}{{0,3}}(?:{_INSTEAD}|{_CODE}){_ENDS}|{_MORE_JSON}){_likely(_ANY_SIGN, least)}"
-    value = rf"(?:{_likely(_PLAIN_SIGN)}|{other})"
-    forms = [
-        rf"\\\"{value}(?:\\{{3}}\"|(?!\\\")[^\n])*",
-        rf"\\'{value}(?:\\{{3}}'|(?!\\')[^\n])*",
-        rf"\"{value}(?:\\[^\n]|[^\"\\\n])*",
-        rf"'{value}(?:\\[^\n]|[^'\\\n])*",
-        rf"(?![\"']|\\[bfnrtu\"']){value}{_REST}",
+    start = rf"(?!{_MARK}{{0,3}}(?:{_INSTEAD}|{_CODE}){_ENDS}|{_MORE_JSON})"
+    likely = _likely(_ANY_SIGN, least)
+    value = rf"(?!(?:{_INSTEAD}|\$(?:{_CALL})){_ENDS}|{_MORE_JSON}){likely}"  # what is in quotes is no code
+    forms = [  # in quotes, a quote can stand twice for one, as in SQL
+        rf"\\\"{value}(?:\\{{3}}\"|\\\"\\\"|(?!\\\")[^\n])*",
+        rf"\\'{value}(?:\\{{3}}'|\\'\\'|(?!\\')[^\n])*",
+        rf"\"{value}(?:\\[^\n]|\"\"|[^\"\\\n])*",
+        rf"'{value}(?:\\[^\n]|''|[^'\\\n])*",
+        rf"(?![\"']|\\[bfnrtu\"']){start}{likely}{_REST}",
     ]
     return rf"(?!{_KIND})(?:{'|'.join(forms)})"
 
@@ -139,7 +136,11 @@ _FORMS = {
 _KEY_LINE = re.compile(rf"-----(BEGIN|END) {_PRIVATE}")
 _LINE = r"[^\w\n]{0,40}+(?:[\w-]{1,30}: [^\n]*|[A-Za-z0-9+/=]*+[^\w\n]{0,40}+)"
 _MORE_KEY = re.compile(rf"{_LINE}(?:\n{_LINE})*+\Z")
-_OPTION = re.compile(r"-[\w-]+")
+# What tells something about the next item in a list: an option of a command, or the name of a header.
+_TELLS_NEXT = re.compile(r"-[\w-]+|(?i:(?:proxy-)?authorization)")
+_JSON = re.compile(r"\s*+(?=[{\[])")
+_TOO_LARGE = "JSON that is too large to look into"
+_KINDS = list(_FORMS)
 _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
 _LOGIN_NAME = re.compile(r"(?i:authorization)\Z")
@@ -154,6 +155,14 @@ _PASS_NAME = re.compile(r"(?:(?<![A-Za-z])(?i:pass|pw)|(?<=[a-z])(?:Pass|Pw))\Z"
 _PASS_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z)\S{{6,}}")
 # A field with such a word in its name, as in password_hint, holds one if that is likely.
 _VALUED = re.compile(rf"(?!(?:{_INSTEAD})\Z)" + _likely(r"\S") + ".*", re.DOTALL)
+# What the name of a field tells, what the field then holds, and what that is.  Under the first, a number counts too.
+_FIELDS = [
+    (_CERTAIN, _ANY_VALUE, "a password"),
+    (_PASS_NAME, _PASS_VALUE, "a password"),
+    (_NAMED, _VALUED, "a password"),
+    (_LOGIN_NAME, _LOGIN_VALUE, "a login"),
+    (_TOKEN_NAME, _TOKEN_VALUE, "a token"),
+]
 
 
 class _Fields(list[tuple[str, Any]]):
@@ -163,102 +172,113 @@ class _Fields(list[tuple[str, Any]]):
         return self
 
 
+_READS = json.JSONDecoder(object_pairs_hook=_Fields)
+
+
 def found(text: str) -> list[str]:
     """What the text seems to hold, such as "an AWS key", and never the secret itself."""
-    return sorted({_kind(each) for each in _ANY.finditer(text)})
+    kinds: list[str] = []
+    _cleaned(text, frozenset(), kinds)
+    return sorted(set(kinds))
 
 
-def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
-    """JSON data without its secrets, and how many were left out.  The name of its field can tell that it is one.
+def cleaned(value: Any) -> tuple[Any, int]:
+    """JSON data without its secrets, and how many were left out.  The name of a field can tell that one is in it.
 
-    So can the name of what it is in, as in {"api_keys": {"example": "..."}}, also if all that is JSON in a text.
+    So can the name of what it is in, as in {"api_keys": {"example": "..."}}, also if all that is JSON in a text.  Such
+    a text is left out as a whole if it is nested too deep to look into.
     A tuple becomes a list, as in JSON.  Anything else that JSON doesn't have is a TypeError, because nobody looked
     into it.
     """
-    if isinstance(value, int | float) and _CERTAIN.search(name) and abs(value) >= 100_000:
-        return _left_out("a password"), 1
+    kinds: list[str] = []
+    return _cleaned(value, frozenset(), kinds), len(kinds)
+
+
+def _cleaned(value: Any, told: frozenset[int], kinds: list[str]) -> Any:
+    """The value without its secrets.  `told` is what the names around it tell, and `kinds` gets what was left out."""
+
+    def left_out(kind: str) -> str:
+        kinds.append(kind)
+        return f"[left out: {kind}]"
+
+    if isinstance(value, int | float) and 0 in told and abs(value) >= 100_000:
+        return left_out(_FIELDS[0][2])
     if isinstance(value, str):
-        for named, valued in ((_CERTAIN, _ANY_VALUE), (_PASS_NAME, _PASS_VALUE), (_NAMED, _VALUED)):
-            if named.search(name) and valued.fullmatch(value):
-                return _left_out("a password"), 1
-        if _LOGIN_NAME.search(name) and _LOGIN_VALUE.fullmatch(value):
-            return _left_out("a login"), 1
-        if _TOKEN_NAME.search(name) and _TOKEN_VALUE.fullmatch(value):
-            return _left_out("a token"), 1
-        value, inside = _json_cleaned(value, name)
-        clean, count = _ANY.subn(lambda each: _left_out(_kind(each)), value)
-        return clean, inside + count
+        for _, valued, kind in (_FIELDS[at] for at in sorted(told)):
+            if valued.fullmatch(value):
+                return left_out(kind)
+        looked_into = _json_cleaned(value, told, kinds)
+        return _ANY.sub(lambda each: left_out(_KINDS[(each.lastindex or 1) - 1]), looked_into)
     if isinstance(value, Mapping | _Fields):
         result: dict[str, Any] = {}
-        count, number = 0, 1
-        told = ""  # {"name": "DB_PASSWORD", "value": "..."}
+        number = 1
+        named = frozenset[int]()  # {"name": "DB_PASSWORD", "value": "..."}
         for own, inner in value.items():
             if not isinstance(own, str):
                 raise TypeError(f"JSON has no name that is {type(own).__name__}")
-            if own.lower() in ("name", "key") and isinstance(inner, str):
-                told = max(told, inner, key=_telling)
+            if own.lower() in ("name", "key", "header", "field", "variable") and isinstance(inner, str):
+                named |= _tells(inner)
         for own, inner in value.items():
-            clean, inside = cleaned(inner, max(own, name, told if own.lower() == "value" else "", key=_telling))
-            clean_name, in_name = cleaned(own)
-            free = clean_name
+            clean = _cleaned(inner, told | _tells(own) | (named if own.lower() == "value" else frozenset()), kinds)
+            free = clean_name = _cleaned(own, frozenset(), kinds)
             while free in result:  # the names of two fields can become the same, and neither may be lost
                 number += 1
                 free = f"{clean_name} {number}"
             result[free] = clean
-            count += inside + in_name
-        return result, count
+        return result
     if isinstance(value, list | tuple):
-        return _list_cleaned(value, name)
+        return _list_cleaned(value, told, kinds)
     if value is None or isinstance(value, int | float):
-        return value, 0
+        return value
     raise TypeError(f"JSON has no {type(value).__name__}")
 
 
-def _list_cleaned(value: list[Any] | tuple[Any, ...], name: str) -> tuple[list[Any], int]:
-    """A list can be the lines of a text, with a private key in more than one of them, or the words of a command."""
+def _list_cleaned(value: list[Any] | tuple[Any, ...], told: frozenset[int], kinds: list[str]) -> list[Any]:
+    """A list can be the lines of a text, with a private key in more than one of them, or the words of a command, or a
+    header and its value."""
     result: list[Any] = []
     lines = [list(_KEY_LINE.finditer(inner)) if isinstance(inner, str) else [] for inner in value]
     last_end = max((at for at, marks in enumerate(lines) if any(mark[1] == "END" for mark in marks)), default=-1)
-    count, in_key, option = 0, False, ""
+    in_key, before = False, frozenset[int]()  # before is what the last item tells about this one
     for at, inner in enumerate(value):
         is_text = isinstance(inner, str)
         if in_key and is_text and (at <= last_end or _MORE_KEY.match(inner)):
             end = next((mark.end() for mark in lines[at] if mark[1] == "END"), len(inner))
-            clean, inside = cleaned(inner[end:], name)
-            clean = _left_out("a private key") + clean
+            clean = "[left out: a private key]" + _cleaned(inner[end:], told, kinds)
         else:
             in_key = in_key and not is_text
-            clean, inside = cleaned(
-                inner, name if is_text and inner.startswith("-") else max(name, option, key=_telling)
-            )
+            clean = _cleaned(inner, told if is_text and inner.startswith("-") else told | before, kinds)
         if lines[at]:
             in_key = lines[at][-1][1] == "BEGIN"
-        option = inner if is_text and _OPTION.fullmatch(inner) else ""
+        before = _tells(inner) if is_text and _TELLS_NEXT.fullmatch(inner) else frozenset()
         result.append(clean)
-        count += inside
-    return result, count
+    return result
 
 
-def _json_cleaned(text: str, name: str) -> tuple[str, int]:
-    """A text that is an object or a list in JSON, as many tools answer, is written anew if it held a secret."""
-    if not text.lstrip().startswith(("{", "[")):
-        return text, 0
-    try:
-        clean, count = cleaned(json.loads(text, object_pairs_hook=_Fields), name)
-    except (ValueError, RecursionError):
-        return text, 0
-    escaped = text.isascii() or "\\ud" in text.lower()  # half a character fits in no file unless it stays escaped
-    return (json.dumps(clean, ensure_ascii=escaped), count) if count else (text, 0)
+def _json_cleaned(text: str, told: frozenset[int], kinds: list[str]) -> str:
+    """A text that starts with JSON, as many tools answer, or with more than one, as in a log.  Only what held a secret
+    is written anew."""
+    parts: list[str] = []
+    at = 0
+    escaped = True
+    while start := _JSON.match(text, at):
+        if not at:  # half a character fits in no file unless it stays escaped
+            escaped = text.isascii() or "\\ud" in text.lower()
+        before = len(kinds)
+        try:
+            read, end = _READS.raw_decode(text, start.end())
+            clean = _cleaned(read, told, kinds)
+            anew = json.dumps(clean, ensure_ascii=escaped) if len(kinds) > before else text[start.end() : end]
+        except json.JSONDecodeError:
+            break
+        except (ValueError, RecursionError):  # nested too deep, or with a number that is too long for Python
+            kinds[before:] = [_TOO_LARGE]
+            return "".join([*parts, start.group(), f"[left out: {_TOO_LARGE}]"])
+        parts += [start.group(), anew]
+        at = end
+    return "".join([*parts, text[at:]])
 
 
-def _telling(name: str) -> list[bool]:
-    """How surely the name of a field tells that a password is in it, or at least a token."""
-    return [bool(known.search(name)) for known in (_CERTAIN, _PASS_NAME, _NAMED, _TOKEN_NAME)]
-
-
-def _kind(match: re.Match[str]) -> str:
-    return list(_FORMS)[(match.lastindex or 1) - 1]
-
-
-def _left_out(kind: str) -> str:
-    return f"[left out: {kind}]"
+def _tells(name: str) -> frozenset[int]:
+    """Which of `_FIELDS` a name is, so that what it holds has to be looked at as such."""
+    return frozenset(at for at, (known, _, _) in enumerate(_FIELDS) if known.search(name))
