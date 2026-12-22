@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** the settings and the command line are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
+**Status:** the settings, the command line and the MCP server are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 
@@ -77,16 +77,31 @@ agent-memory check shell "git push --force" --vendor anthropic
 }
 ```
 
-- `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `purge` and `problems`.
+- `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `purge`, `mcp` and `problems`.
 - Every command that reads needs `--vendor`, the vendor of the model that will see the answer, or `--here`, if only a person or a model on the same machine will. `problems` only takes `--here`, because it names files that nobody can read, and those may be local only.
-- What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only.
+- What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only. The MCP server doesn't do that.
 - `agent-memory standing --text` gives all that is confirmed and true now, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
 - **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
 - The question of `recall` is compared word by word. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels are kept, but not searched yet.
-- A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`.
+- A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`. A check that isn't named there can't settle anything, not even dispute an entry, because what a check says has more weight than what an agent says.
 - What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where they see first what it is about. An author (`--author`) is always a program, so `human:` is refused there. This prevents mistakes. It can't stop a program that means to lie.
+
+## Over MCP
+
+An agent that supports the [Model Context Protocol](https://modelcontextprotocol.io/) starts this command and talks to it over standard input and output:
+
+```sh
+agent-memory mcp --vendor anthropic --project /path/to/orchard
+```
+
+- **Who names the vendor.** Whoever sets up the agent, in the command. The model can't change it.
+- **What it offers.** `recall` and `explain`, `standing` and `get` if the part "decisions" or "rules" is on, and `check` if the part "rules" is on.
+- **Writing.** Off by default. With `--write --author example-agent/1.0`, the agent can also suggest an entry in that name if the part "decisions" or "rules" is on, dispute one that is only assumed, and say whether a memory helped. No tool confirms, withdraws or purges anything.
+- **If memory can't be used**, because a settings file has a mistake or `AGENT_MEMORY` is off, all tools for reading are there, and each says why.
+- **Settings count from its start.** The server reads `memory.toml` and `agent-policy.toml` once. After a change, such as a vendor that is taken out, start the agent again.
+- **Versions of the protocol.** 2026-07-28, and the older ones back to 2024-11-05, because agents don't all change at the same time.
 
 ## Keeping projects apart
 

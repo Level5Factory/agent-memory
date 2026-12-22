@@ -67,6 +67,9 @@ _SMALL = {
     *("no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the", "their", "them", "then"),
     *("there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when", "where", "which", "who"),
     *("why", "with", "would", "you", "your"),
+    # what is left of "don't" and "we'll", beside the "t" and the "we"
+    *("aren", "couldn", "didn", "doesn", "don", "hadn", "hasn", "haven", "isn", "ll", "shouldn", "ve", "wasn", "weren"),
+    *("won", "wouldn"),
 }
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
@@ -182,17 +185,17 @@ def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], 
             except UnicodeEncodeError:
                 return failed("half a character can't be looked up")
             except Exception as error:  # its text could hold what a reader may not see
-                return failed(f"memory itself failed, with {type(error).__name__} {_place(error)}")
+                return failed(failure(error))
 
         return safe
 
     return wrap
 
 
-def _place(error: Exception) -> str:
-    """Where it happened, which says nothing about what is in memory."""
+def failure(error: Exception) -> str:
+    """What failed and where, which says nothing about what is in memory."""
     last = traceback.extract_tb(error.__traceback__)[-1]
-    return f"in {Path(last.filename).name}, line {last.lineno}"
+    return f"memory itself failed, with {type(error).__name__} in {Path(last.filename).name}, line {last.lineno}"
 
 
 class Store:
@@ -529,7 +532,7 @@ class Store:
         if not by.strip():
             return "it doesn't say who settles it"
         if entry.status == "superseded":
-            return f"{entry.id} was replaced by {entry.replaced_by}"
+            return f"{entry.id} was replaced, and stays so"  # by what, only explain says, to those who may see it
         if entry.status not in HOLDS:  # or nobody could say any more when it was believed
             return f"{entry.id} is {entry.status}, and stays so: suggest a new entry that replaces it"
         if by.startswith(CHECK) and self.policy.checks is not None and by not in self.policy.checks:

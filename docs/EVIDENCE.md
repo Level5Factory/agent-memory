@@ -102,3 +102,9 @@ A trial wrote a decision, the decision it replaced and an episode in this form, 
 | [hermes-okf](https://pypi.org/project/hermes-okf/) | Memory for one particular agent, in Python | MIT, last release June 2026 | None: tied to that agent |
 
 None of them becomes a dependency of the core. The MCP server is still built here, because none of these pages describes a limit by vendor, a token budget or the two time ranges.
+
+## Model Context Protocol
+
+Read on 22 December 2026. [Version 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) dropped the handshake at the start, so every request stands alone. A server may speak the older versions as well, and this one does, because the official Python client 2.3.0 still opened with the handshake of 2025-11-25 by default.
+
+The server's answers were checked against the official schemas of both versions, and that client could list the tools, write a suggestion and recall it. No agent of any vendor has tried it yet.

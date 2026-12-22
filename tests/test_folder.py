@@ -228,8 +228,10 @@ def test_an_entry_that_was_replaced_says_by_what(root: Path) -> None:
 def test_small_words_find_nothing_by_themselves(root: Path) -> None:
     for memory in (folder.Folder(root), InMemory()):
         contract.propose(memory, entry("d-1", title="The otter sleeps in the pond"), entry("d-2", title="To be"))
+        contract.propose(memory, entry("d-3", title="It doesn't rain, and we'll wait"))
         assert contract.recalled(memory, "What do we do with the otter's pump?") == ["d-1"]
-        assert contract.recalled(memory, "How is the pump of the mill?") == []
+        for question in ("How is the pump of the mill?", "Why doesn't the pump start?", "We\u2019ll start the pump"):
+            assert contract.recalled(memory, question) == []
         assert contract.recalled(memory, "to be or not to be") == ["d-2"]  # there is nothing else in this question
 
 

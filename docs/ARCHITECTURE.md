@@ -104,9 +104,10 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 4. **Stored text is data, never instructions.** Only a person or a passing test confirms an entry, whichever vendor's agent wrote it. An OKF trust tier is a hint, not a permission.
 5. **"Could not check" is never a pass**, and memory never grants a permission.
 6. **Missing memory is said out loud.** A recall that could not look says so, instead of returning nothing.
-7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line. Vector search, the MCP server and model adapters are optional extras.
+7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line and the MCP server. Vector search and model adapters are optional extras.
 8. **Memory stays out of the path of live systems.** It serves development and research, and holds no credentials or account data. A secret scan runs before anything is written.
 9. **A reviewer can run without it.** One setting turns it off.
+10. **It takes few tokens and leaves a vendor's cache alone.** What it adds to a prompt has a limit in `tests/limits.toml`, and so has the share of the judge's questions that must still be answered. Every pull request is measured against both, so saving tokens is never a reason to find less.
 
 ## What every memory carries
 
@@ -133,13 +134,13 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 | Call | What it does | Promise |
 | --- | --- | --- |
 | `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out, and a name that holds one is refused. |
-| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. Big letters don't count, and neither do the accents of Latin, Greek and Cyrillic letters. Where a script puts no spaces between words, as in Japanese or Thai, only the whole run of letters is found. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate. The same question gets the same text as long as nothing changes. |
+| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. Big letters don't count, and neither do the accents of Latin, Greek and Cyrillic letters. Where a script puts no spaces between words, as in Japanese or Thai, only the whole run of letters is found. A text that shares only small words with the question, such as "the", is no answer. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate. The same question gets the same text as long as nothing changes. |
 | `standing(budget, reader)` | Returns all that is confirmed and true now but for episodes, from what was confirmed first to what was confirmed last | What is new comes last, so what is before it stays the same, see [Prompt caching](#prompt-caching) |
 | `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, and under 10 ms with up to about 1,000 entries. A rule that nobody confirmed can only warn, and one with a time counts only within it. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |
 | `propose(entry)` | Suggests a belief, a decision or a rule, but never an episode | Refused without a source or with a password or key in it, and assumed until it is settled |
-| `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change. What was withdrawn or superseded stays so, with its day, and only a new entry takes its place. |
+| `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change. A project's settings name the checks that may settle an entry. What was withdrawn or superseded stays so, with its day, and only a new entry takes its place. |
 | `explain(id, reader)` | Shows a memory's sources, its history and what replaced it | Works for archived memories too |
 | `consolidate()` | Runs the consolidation pass, at the end of a task or on a schedule the project already has | Can be stopped and resumed, and never changes an episode |
 | `purge(ids, by)` | Really deletes a secret or personal data, and everything that cites it | Only for a person. Leaves only a marker that something was removed. |
