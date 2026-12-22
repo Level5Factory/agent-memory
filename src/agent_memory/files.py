@@ -227,8 +227,10 @@ def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
 def _meant(name: str, names: tuple[str, ...]) -> str:
     """Which of our fields this seems to be, or nothing.  Only the letters count."""
     said, ours = _letters(name), {_letters(each): each for each in names}
+    if "local_only" in names:
+        ours["local"] = "local_only"
     before, end = said[:-9], said[-9:]
-    if "local_only" in names and difflib.get_close_matches(end, ["localonly"], cutoff=0.8):  # who may see the entry
+    if "local" in ours and difflib.get_close_matches(end, ["localonly"], cutoff=0.8):  # who may see the entry
         words = re.findall("[a-z]+", name.casefold())
         if before in ("", "x") or any(
             difflib.get_close_matches(each, words, cutoff=0.7) for each in ("agent", "memory")

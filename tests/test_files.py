@@ -160,6 +160,7 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ("x-agent-memory-local_only: true", "x-agent-memory-local_only has to be written x-agent-memory-local-only"),
         ("X-Agent-Memory-True-From: 2026-01-01", "has to be written x-agent-memory-true-from"),
         ("x-agent-memory-localonly: true", "has to be written x-agent-memory-local-only"),
+        ("x-agent-memory-local: true", "has to be written x-agent-memory-local-only"),
         ("x-agent-memory-local-onyl: true", "has to be written x-agent-memory-local-only"),
         ("x-agent-memroy-local-only: true", "has to be written x-agent-memory-local-only"),
         ("agent_memory_local_only: true", "has to be written x-agent-memory-local-only"),

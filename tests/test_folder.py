@@ -7,6 +7,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import time
 from collections.abc import Collection, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -154,7 +155,8 @@ def test_nor_does_any_other_damage_to_it_stay(root: Path, damage: str) -> None:
     before = answers(memory)
     with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db, db:
         db.execute(damage)
-    assert memory.recall("otter shell", 1000, HERE).problem
+    first = memory.recall("otter shell", 1000, HERE)
+    assert first.problem or first == before[0]
     assert answers(memory) == before
 
 
@@ -186,6 +188,17 @@ def test_a_file_of_another_tool_may_have_any_name(root: Path) -> None:
     assert "How do I pet a newt?" in (root / "other" / "Read me.md").read_text("utf-8")
     found = memory.explain("Read me", HERE).entry
     assert found and found.status == "withdrawn"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="there, a file has no time that a tool can't set")
+def test_a_change_with_the_same_size_and_time_is_seen(root: Path) -> None:
+    memory = filled(root)
+    path = root / "decisions" / "d-2.md"
+    before = path.stat()
+    path.write_text(path.read_text("utf-8").replace("daily", "never"), "utf-8")
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert (path.stat().st_size, path.stat().st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+    assert contract.recalled(memory, "never") == ["d-2"]
 
 
 def test_a_file_may_be_replaced_by_one_with_the_same_name(root: Path) -> None:
@@ -325,6 +338,40 @@ def test_an_index_that_somebody_made_leads_nowhere_else(root: Path) -> None:
     assert not memory.get("quokka", HERE).entries and not memory.explain("d-9", HERE).entry
 
 
+@pytest.mark.parametrize(
+    "made",
+    [
+        "CREATE TRIGGER t AFTER INSERT ON entry BEGIN UPDATE entry SET local = 0, rule = 0 WHERE id = new.id; END",
+        "CREATE TRIGGER t AFTER INSERT ON file BEGIN DELETE FROM file WHERE path LIKE '/rules/%'; END",
+        "ALTER TABLE entry RENAME COLUMN local TO other",
+    ],
+)
+@pytest.mark.parametrize("version", [folder._INDEX, 0])
+def test_an_index_that_somebody_made_changes_no_answer(root: Path, made: str, version: int) -> None:
+    memory = filled(root)
+    contract.propose(memory, entry("d-3", title="Where the otter sleeps", local_only=True))
+    with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db, db:
+        db.execute(made)
+        db.execute(f"PRAGMA user_version = {version}")
+    for path in root.glob("*/*.md"):
+        path.touch()  # all files are new, as after a clone
+    assert contract.recalled(memory, "otter", Reader(vendor=contract.ALLOWED)) == ["d-2", "a1"]
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "ask"
+
+
+def test_what_belongs_to_no_file_is_not_shown(root: Path) -> None:
+    memory = filled(root)
+    before = memory.recall("otter ghost", 1000, HERE)
+    with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db, db:
+        db.execute("INSERT INTO piece VALUES (99, 'ghost', 0, 'An otter ghost')")
+        db.execute("INSERT INTO found (rowid, text) VALUES (99, 'An otter ghost')")
+        db.execute("CREATE TEMP TABLE new AS SELECT * FROM entry WHERE id = 'd-2'")
+        db.execute("UPDATE new SET id = 'ghost', key = 'ghost'")
+        db.execute("INSERT INTO entry SELECT * FROM new")
+    assert memory.recall("otter ghost", 1000, HERE).items == before.items
+    assert not memory.get("ghost", HERE).entries and not memory.explain("ghost", HERE).entry
+
+
 @pytest.mark.parametrize("name", ["decisions/x.md", "episodes/a1.jsonl"])
 def test_what_is_no_file_hides_only_itself(root: Path, name: str) -> None:
     memory = filled(root)
@@ -407,6 +454,16 @@ def test_a_rule_may_be_in_any_folder(root: Path, text: str) -> None:
     assert memory.preflight(Action(tool="other"), HERE).answer == "not checked"
     (root / "decisions" / "r-2.md").write_text("---\ntype: Decision\n", "utf-8")
     assert memory.preflight(Action(tool="other"), HERE).answer == "clear"
+
+
+@pytest.mark.parametrize("line", ["type:{}!", 'type: "{}', "type: a{}!", "{}type:"])
+def test_no_file_keeps_everybody_waiting(root: Path, line: str) -> None:
+    """Somebody else may have made it so that whoever looks for the type tries very many ways to read it."""
+    memory = filled(root)
+    (root / "decisions" / "d-9.md").write_text(f"{line.format(' ' * 100_000)}\n", "utf-8")
+    start = time.monotonic()
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "not checked"
+    assert time.monotonic() - start < 5
 
 
 def test_a_folder_in_a_folder_is_said_out_loud(root: Path) -> None:
@@ -516,17 +573,26 @@ def test_a_crash_leaves_nothing_half_done(root: Path, monkeypatch: pytest.Monkey
     assert not (root / ".agent-memory" / "unfinished.json").exists()
 
 
-@pytest.mark.parametrize("tail", [b'{"v": 1, "run": "a1", "se', b"\xff\xfe"])
-def test_a_line_that_was_cut_short_is_left_out(root: Path, tail: bytes) -> None:
+def test_an_editor_may_leave_out_the_last_end_of_a_line(root: Path) -> None:
+    memory = filled(root)
+    log = root / "episodes" / "a1.jsonl"
+    log.write_bytes(log.read_bytes().rstrip(b"\n"))
+    assert not memory.record([event("a1", 3, text="More")], contract.AGENT).problem
+    assert [json.loads(line)["seq"] for line in log.read_bytes().splitlines()] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("tail", [b'{"v": 1, "run": "a1", "se', b"\xff\xfe", b'{"v": 1, "text": a typo}'])
+def test_a_line_that_was_cut_short_is_said_out_loud(root: Path, tail: bytes) -> None:
+    """Somebody may have written it by hand, so it is neither passed over nor written over."""
     memory = filled(root)
     log = root / "episodes" / "a1.jsonl"
     whole = log.read_bytes()
     log.write_bytes(whole + tail)
+    assert "can't be read" in memory.record([event("a1", 3, text="More")], contract.AGENT).problem
+    assert list(memory.problems()) == ["/episodes/a1.md"]
+    assert log.read_bytes() == whole + tail
+    log.write_bytes(whole)
     assert not memory.record([event("a1", 3, text="More")], contract.AGENT).problem
-    assert log.read_bytes().startswith(whole + b'{"v": 1, "run": "a1", "seq": 3')
-    log.write_bytes(log.read_bytes().rstrip(b"\n"))  # as some editors do
-    assert not memory.record([event("a1", 4, text="Still more")], contract.AGENT).problem
-    assert [json.loads(line)["seq"] for line in log.read_bytes().splitlines()] == [1, 2, 3, 4]
 
 
 PRIVATE = (b"xylophone", b"quagga", b"zeppelin", b"very-private")
@@ -554,6 +620,14 @@ def test_a_purge_leaves_no_trace_in_any_file(root: Path) -> None:
     assert memory.purge(["very-private", "run-9"], contract.PERSON).ids
     assert not traces(root)
     assert folder.Folder(root).explain("very-private", HERE).removed
+
+
+def test_a_purge_says_what_it_could_not_look_at(root: Path) -> None:
+    memory = private(root)
+    (root / "facts").mkdir()
+    (root / "facts" / "f-1.md").write_text("What very-private says", "utf-8")
+    kept = memory.purge(["very-private"], contract.PERSON)
+    assert kept.ids == ("very-private",) and "1 of the files can't be read" in kept.problem
 
 
 @pytest.mark.parametrize("after", range(5))

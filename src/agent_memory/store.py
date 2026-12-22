@@ -356,7 +356,7 @@ class Store:
                     each = replace(each, status="withdrawn", replaced_by="")
                 left.append(each)
         self.shelf.save(left, gone=gone)
-        return Kept(ids=tuple(sorted(gone)))
+        return Kept(ids=tuple(sorted(gone)), problem=self._missing())  # one that can't be read may cite them too
 
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:

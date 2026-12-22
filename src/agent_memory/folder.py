@@ -14,6 +14,7 @@ to a folder, nothing is read or changed in another place, and no new file is wri
 
 import base64
 import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -71,7 +72,8 @@ _FORGET = (
     "DELETE FROM tied WHERE id = ?",
     "DELETE FROM entry WHERE id = ?",
 )
-_TYPE = re.compile(r'^type: *"?[A-Za-z0-9 &_-]+"?\s*\n', re.MULTILINE)  # on a whole line, without anything to work out
+# On a whole line.  No part gives back what it has taken, so that no line, however long, takes more than a moment.
+_TYPE = re.compile(r'^type: *+"?+[A-Za-z0-9][A-Za-z0-9 &_-]*+"?+[ \t\r]*+\n', re.MULTILINE)
 _TOTAL = "SELECT count(*) FROM piece WHERE id NOT IN (SELECT value FROM json_each(:hidden))"
 _HAVING = """
     SELECT value, count(*)
@@ -88,7 +90,7 @@ _SEARCH = """
         GROUP BY piece.number
     )
     SELECT piece.id, place, piece.text
-    FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id
+    FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id JOIN file USING (path, id)
     ORDER BY worth DESC, entry.rank, age, piece.id, place DESC
 """
 
@@ -159,7 +161,7 @@ class Files:
 
     def get(self, id: str) -> Entry | None:
         row = self._db.execute(
-            "SELECT entry.path, problem, stamp FROM entry JOIN file ON file.path = entry.path WHERE entry.id = ?", (id,)
+            "SELECT path, problem, stamp FROM entry JOIN file USING (path, id) WHERE id = ?", (id,)
         ).fetchone()
         if not row:
             return None
@@ -175,7 +177,7 @@ class Files:
 
     def log(self, id: str) -> dict[int, Event]:
         try:
-            return _events(self._file(_log(id)).read_bytes())[0]
+            return _events(self._file(_log(id)).read_bytes())
         except FileNotFoundError:
             return {}
         except (RecursionError, ValueError) as error:
@@ -237,9 +239,9 @@ class Files:
                 at = self._file(_log(id)).read_bytes()
             except FileNotFoundError:
                 at = b""
-            _, end, more = _events(at)
-            data = more + b"".join(json.dumps(event).encode() + b"\n" for event in added)
-            steps.append({"do": "add", "path": _log(id), "from": end, "data": base64.b64encode(data).decode()})
+            data = b"" if at.endswith(b"\n") or not at else b"\n"  # an editor may leave out the end of the last line
+            data += b"".join(json.dumps(event).encode() + b"\n" for event in added)
+            steps.append({"do": "add", "path": _log(id), "from": len(at), "data": base64.b64encode(data).decode()})
         for entry in entries:
             row = self._db.execute("SELECT path FROM entry WHERE id = ?", (entry.id,)).fetchone()
             path = row[0] if row else files.path(entry.type, entry.id)
@@ -356,9 +358,9 @@ class Files:
             if db.execute("PRAGMA user_version").fetchone()[0] != _INDEX:
                 for name in ("found", "piece", "cites", "tied", "entry", "file"):
                     db.execute(f"DROP TABLE IF EXISTS {name}")
-                for table in f"{_TABLES}{_USES}".split(";"):
-                    db.execute(table)
-                db.execute(f"PRAGMA user_version = {_INDEX}")
+                _build(db)
+            if _schema(db) != _sound():  # with a trigger, for example, it could hide a rule or show what is local only
+                raise sqlite3.OperationalError("somebody else has made the index")
         except BaseException:
             db.close()
             raise
@@ -378,16 +380,15 @@ class Files:
                     with contextlib.suppress(FileNotFoundError):  # somebody has just deleted it
                         about = each.stat(follow_symlinks=False)
                         path = f"/{place}/{each.name}" if is_file else f"/{place}/{each.name}/"
-                        now[path] = f"{about.st_mtime_ns} {about.st_size}"
+                        now[path] = _stamp(about)
         before = dict(self._db.execute("SELECT path, stamp FROM file"))
         self._reread(dict.fromkeys(before.keys() - now.keys()) | dict(now.items() - before.items()))
 
     def _stamp(self, path: str) -> str | None:
         try:
-            about = self._at(path).lstat()
+            return _stamp(self._at(path).lstat())
         except FileNotFoundError:
             return None
-        return f"{about.st_mtime_ns} {about.st_size}"
 
     def _reread(self, changed: Mapping[str, str | None]) -> None:
         """Take changed files into the index.  Those that are gone have no stamp."""
@@ -436,7 +437,7 @@ class Files:
             entry = files.read(self._text(notes[0]), notes[0])
             if entry.id != id:
                 raise ValueError(f"the entry in it has the id {entry.id}")
-            texts = pieces(entry, _events(self._file(_log(id)).read_bytes())[0] if _log(id) in paths else {})
+            texts = pieces(entry, _events(self._file(_log(id)).read_bytes()) if _log(id) in paths else {})
             links = {(id, other) for source in entry.sources if (other := cited(source.resource)) and other != id}
             ties = {(id, other) for other in (*entry.replaces, successor(entry)) if other}
             "".join([entry.key, *texts.values(), *map("".join, links | ties)]).encode()  # half a character fits nowhere
@@ -512,36 +513,47 @@ def _look(root: Path) -> None:
         raise Refused(f"{root / 'index.md'} doesn't say that this is a memory with the layout {LAYOUT}")
 
 
+def _build(db: sqlite3.Connection) -> None:
+    for table in f"{_TABLES}{_USES}".split(";"):
+        db.execute(table)
+    db.execute(f"PRAGMA user_version = {_INDEX}")
+
+
+def _schema(db: sqlite3.Connection) -> list[Any]:
+    return db.execute("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name").fetchall()
+
+
+@functools.cache
+def _sound() -> list[Any]:
+    """The schema of an index that nobody else has made."""
+    with contextlib.closing(sqlite3.connect(":memory:")) as db:
+        _build(db)
+        return _schema(db)
+
+
 def _damaged(error: sqlite3.Error) -> bool:
     """The index is not sound.  In doubt it is so, because all but the counts can be built again from the files."""
     code = getattr(error, "sqlite_errorcode", None)
     if code is None:
-        return isinstance(error, sqlite3.OperationalError)  # a text in it is not UTF-8
+        return isinstance(error, sqlite3.OperationalError)  # a text in it is not UTF-8, or it is not ours
     return code & 0xFF not in _PASSING  # the rest of the code only says more about the same kind
 
 
-def _events(data: bytes) -> tuple[dict[int, Event], int, bytes]:
-    """The events of a log, where to add more, and what has to come before them."""
-    end = data.rfind(b"\n") + 1
-    lines = data[:end].splitlines()
-    more = b""
-    if data[end:].strip():
-        try:  # an editor may leave out the end of the last line, and so may a crash, which leaves half of it
-            json.loads(data[end:])
-        except ValueError:
-            pass
-        else:
-            lines.append(data[end:])
-            end, more = len(data), b"\n"
+def _stamp(about: os.stat_result) -> str:
+    """Another one, if the file was changed.  Its last part tells that even if a tool has kept the size and the time."""
+    return f"{about.st_mtime_ns} {about.st_size} {about.st_ctime_ns}"
+
+
+def _events(data: bytes) -> dict[int, Event]:
     found: dict[int, Event] = {}
-    for number, line in enumerate(lines, 1):
+    for number, line in enumerate(data.splitlines(), 1):
         if line.strip():
             event = json.loads(line)
             if event_problem(event):
                 raise ValueError(f"line {number} is no event")
             if found.setdefault(event["seq"], event) != event:
                 raise ValueError(f"line {number} is another event with the number {event['seq']}")
-    return found, end, more
+    return found
 
 
 def _put(path: Path, data: bytes, new: Path) -> None:
