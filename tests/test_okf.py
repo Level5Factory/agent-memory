@@ -68,12 +68,17 @@ def test_what_a_person_would_type() -> None:
         ("title: one\ntitle: two", "line 4: title is there twice"),
         ('sources: [{"resource": "/a", "resource": "/b"}]', "line 3"),
         ("x-other: [NaN]", "line 3"),
-        (f"x-other: {'[' * 100_000}", "line 3"),
+        ("x-other: [[", "line 3"),
     ],
 )
 def test_a_line_that_is_not_understood_is_named(line: str, said: str) -> None:
     with pytest.raises(okf.NotRead, match=said):
         okf.read(f"---\ntype: Decision\n{line}\n---\n")
+
+
+def test_a_line_that_nests_too_deep() -> None:
+    with pytest.raises(okf.NotRead, match="line 2"):
+        okf.read(f"---\ntype: {'[' * 100_000}\n---\n")
 
 
 @pytest.mark.parametrize("text", ["", "# Only text\n", "---\ntype: A\n", "---\n---\n"])
