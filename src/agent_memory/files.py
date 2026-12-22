@@ -5,6 +5,7 @@ x-agent-memory-, which OKF leaves to us and asks other tools to keep.  docs/ARCH
 """
 
 import posixpath
+import re
 from collections.abc import Mapping
 from dataclasses import fields, replace
 from typing import Any, cast, get_args
@@ -153,7 +154,7 @@ def _replaced_by(resource: str, type: str, at: str) -> str:
     """The id of the entry that replaced this one, or the whole path or address if that is no entry of its type."""
     resource = _from_top(resource, at)
     id = cited(resource)
-    return id if id and okf.file_of(resource) == path(type, id) else resource
+    return id if id and resource in (path(type, id), quote(path(type, id))) else resource
 
 
 def _status(found: Mapping[str, Any]) -> Status:
@@ -200,14 +201,14 @@ def _with(ours: Mapping[str, Any], other: Any) -> dict[str, Any]:
 
 def _from_top(resource: str, at: str) -> str:
     """The link from the top of the record.  In a file it may start at the folder of the file, which OKF allows."""
-    if not at or not resource or ":" in resource.partition("/")[0]:
+    if not at or not resource or okf.is_address(resource):
         return resource
-    file, mark, place = resource.partition("#")
+    file = re.split("[?#]", resource, maxsplit=1)[0]
     path = posixpath.join(quote(posixpath.dirname(at)), file or quote(posixpath.basename(at)))
     path = posixpath.normpath(path.lstrip("/"))
     if path.split("/")[0] == "..":
         raise ValueError(f"{resource} leads out of the record")
-    return f"/{path}{mark}{place}"
+    return f"/{path}{resource[len(file) :]}"
 
 
 def _source(source: Source) -> dict[str, Any]:

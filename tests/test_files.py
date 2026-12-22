@@ -138,6 +138,9 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ('verified: [{"by": "human:a"}]', "verified"),
         ('sources: [{"id": "a"}]', "source"),
         ('sources: [{"resource": "../b.md"}]', "out of the record"),
+        ('sources: [{"resource": "/%2e%2e/%2e%2e/etc/passwd"}]', "neither an address"),
+        ('sources: [{"resource": "..%2F..%2Fetc/passwd"}]', "neither an address"),
+        ('status: deprecated\nsuperseded_by: "/%2e%2e/b.md"', "what replaced it is neither"),
         ("sources: 5", "source"),
         ('x-agent-memory-rule: {"answer": "warn"}', "tool"),
         ('x-agent-memory-rule: {"answer": "warn", "tool": 5, "contains": []}', "tool"),
@@ -174,8 +177,11 @@ def test_what_is_no_entry_is_refused(text: str) -> None:
         ({"other": {"generated": None}}, "other holds None"),
         ({"other": {"generated": {}}}, "come back changed: other"),
         *(
-            ({"type": "Decision", "rule": None, "status": "superseded", "replaced_by": by}, "changed: replaced_by")
-            for by in ("/decisions/d-9.md", "/decisions/../rules/a.md", "../a")
+            ({"type": "Decision", "rule": None, "status": "superseded", "replaced_by": by}, said)
+            for by, said in (
+                ("/decisions/d-9.md", "changed: replaced_by"),
+                ("/decisions/../rules/a.md", "neither an id"),
+            )
         ),
         ({"other": {"my key": 1}}, "can't be written"),
         ({"other": {'x: 1\nverified: [{"by": "human:jo", "at": "2026-01-01"}]\ny': 1}}, "can't be written"),
@@ -205,7 +211,8 @@ sources: [{{"resource": "/a.md", "x-empty": null}}]
         assert files.read(files.write(entry), "/playbooks/old.md") == entry
     for by, id in (
         ("new.md", "new"),
-        ("New%20one.md#why", "New one"),
+        ("New%20one.md", "New one"),
+        ("New%20one.md#why", "/other/New%20one.md#why"),
         ("a%23b.md", "a#b"),
         ("../rules/a.md", "/rules/a.md"),
     ):
@@ -233,6 +240,23 @@ def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
     assert okf.tier(before) == okf.tier(after)
     assert okf.given(before.get("generated", {})) == after.get("generated", {})
     assert problems(entry) == [] and bool(missing(entry)) == ("2026" not in said)
+
+
+@pytest.mark.parametrize(
+    ("link", "leads_to"),
+    [
+        ("../a.md?u=https://x/y/../z", "/a.md?u=https://x/y/../z"),
+        ("queue.md#step:3", "/facts/queue.md#step:3"),
+        ("#why", "/facts/d-1.md#why"),
+        ("/b//c.md", "/b/c.md"),
+        ("https://example.com/a/../b", "https://example.com/a/../b"),
+    ],
+)
+def test_a_link_starts_at_the_folder_of_its_file(link: str, leads_to: str) -> None:
+    text = f'---\ntype: Fact\nsources: [{{"resource": "{link}"}}]\n---\n'
+    entry = files.read(text, "/facts/d-1.md")
+    assert entry.sources[0].resource == leads_to
+    assert files.read(files.write(entry), "/facts/d-1.md") == entry
 
 
 @pytest.mark.parametrize("type", ["playbook", "Q&A", "Table 2", "手順"])

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from types import UnionType
 from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
-from agent_memory.okf import moment
+from agent_memory.okf import file_of, is_address, moment
 
 Status = Literal["assumed", "confirmed", "disputed", "superseded", "withdrawn", "archived"]
 SourceKind = Literal["check", "person", "tool", "model", "outside"]
@@ -18,8 +18,8 @@ PERSON = "human:"
 CHECK = "process:"
 _ID = re.compile(r"[a-z0-9]([a-z0-9._-]{0,98}[a-z0-9])?", re.ASCII)
 _RESERVED = re.compile(r"index|log|(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.ASCII)  # by OKF, and by Windows
+_NOWHERE = ("", ".", "..")  # as a part of a path
 _UNSAFE = re.compile(r'[<>:"/\\|?*]|^[. ]|[. ]$')
-_RESOURCE = re.compile(r"(/(?!\.{0,2}(/|#|$))[^/#]+)+(#|$)|[A-Za-z][A-Za-z0-9+.-]*:", re.ASCII)
 _TYPE = re.compile(r"[A-Z][A-Za-z]*( [A-Za-z]+)*", re.ASCII)
 
 
@@ -103,8 +103,15 @@ def is_id(text: str) -> bool:
 
 def _is_name(text: str) -> bool:
     """It can name a file on every system.  The files of other tools have names of any kind."""
-    safe = len(text) <= 250 and text.isprintable() and not _UNSAFE.search(text)
-    return bool(text) and safe and not _RESERVED.fullmatch(text.casefold())
+    if not text.isprintable() or _UNSAFE.search(text) or _RESERVED.fullmatch(text.casefold()):
+        return False
+    return 0 < len(text.encode()) <= 250  # with the ending, most systems allow 255
+
+
+def _is_link(text: str) -> bool:
+    """It is an address, or a path from the top of the record that can't lead out of it."""
+    top, *parts = file_of(text).split("/")
+    return is_address(text) or (not top and bool(parts) and not any(part in _NOWHERE or "\\" in part for part in parts))
 
 
 def weight(by: str) -> int:
@@ -113,7 +120,7 @@ def weight(by: str) -> int:
 
 
 def problems(entry: Entry) -> list[str]:
-    """Why the entry can't be kept as it is."""
+    """All reasons why the entry can't be kept as it is.  If a value is of the wrong type, only that can be checked."""
     found = [f"{name} is of the wrong type" for name, kind in _types(Entry) if not _fits(getattr(entry, name), kind)]
     if found:
         return found
@@ -131,8 +138,7 @@ def problems(entry: Entry) -> list[str]:
     for event in entry.confirmed:
         found += [] if event.by.strip() else ["a confirmation doesn't say by whom"]
         found += _time("a confirmation", event.at)
-    if not found:
-        found += [f"{first} is after {last}" for first, last in _SPANS if _is_after(entry, first, last)]
+    found += [f"{first} is after {last}" for first, last in _SPANS if _is_after(entry, first, last)]
     for name, value, allowed in (
         ("status", entry.status, get_args(Status)),
         ("scope", entry.scope, get_args(Scope)),
@@ -141,8 +147,10 @@ def problems(entry: Entry) -> list[str]:
     ):
         if value not in allowed:
             found.append(f"the {name} is {value!r}, and not one of {', '.join(allowed)}")
-    if any(not _RESOURCE.match(source.resource) for source in entry.sources):
+    if not all(_is_link(source.resource) for source in entry.sources):
         found.append("a source is neither an address nor a path from the top of the record")
+    if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
+        found.append("what replaced it is neither an id, nor an address or a path from the top of the record")
     if entry.status == "confirmed" and not any(weight(event.by) for event in entry.confirmed):
         found.append("it is confirmed, but by no person and by no check")
     if (entry.status == "superseded") != bool(entry.replaced_by):
@@ -213,7 +221,10 @@ _SPANS = (("true_from", "true_until"), ("learned_at", "dropped_at"))
 
 def _is_after(entry: Entry, first: str, last: str) -> bool:
     start, end = getattr(entry, first), getattr(entry, last)
-    return bool(start and end) and moment(start) > moment(end)
+    try:
+        return bool(start and end) and moment(start) > moment(end)
+    except ValueError:  # which is named already
+        return False
 
 
 def _time(name: str, value: str | None) -> list[str]:

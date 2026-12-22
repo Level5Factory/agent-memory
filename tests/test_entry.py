@@ -22,11 +22,14 @@ RULE = Entry(
     [
         *(({"id": id}, "can't name a file") for id in ("../secrets", "", "a:b", "a.", " a", "NUL", "index", "a\nb")),
         ({"id": "a" * 251}, "can't name a file"),
+        ({"id": "手" * 84}, "can't name a file"),  # which are 252 bytes
         *(({"type": type}, "one line of text") for type in ("", " ", "Rule\n[d-1] Decision", "Rule\u2028")),
         ({"title": " "}, "title"),
         ({"author": Author(name="")}, "by whom"),
         ({"written_at": "yesterday"}, "written_at"),
         ({"true_from": "2026-02-01", "true_until": "2026-01-01"}, "true_from is after true_until"),
+        ({"title": "", "dropped_at": "?", "learned_at": "2026-01-01"}, "it has no title; dropped_at"),
+        ({"title": "", "true_from": "2026-02-01", "true_until": "2026-01-01"}, "no title; true_from is after"),
         ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
         ({"confirmed": (Confirmation(by="", at="2026-01-01"),)}, "by whom"),
         ({"status": "confirmed"}, "by no person"),
@@ -35,12 +38,25 @@ RULE = Entry(
         ({"scope": "world"}, "scope"),
         ({"status": "superseded"}, "replaced"),
         ({"replaced_by": "b"}, "replaced"),
+        *(({"replaced_by": to}, "what replaced it is neither") for to in ("/%2e%2e/a.md", "/../a.md", "a/b", "..")),
         ({"replaces": ("r-1",)}, "itself"),
         ({"confidence": 1.1}, "confidence"),
         ({"sources": (Source(resource="", kind="tool"),)}, "neither an address"),
         *(
             ({"sources": (Source(resource=to, kind="tool"),)}, "neither an address")
-            for to in ("/a/../b", "/a/..", "/a/")
+            for to in (
+                "/a/../b",
+                "/a/..",
+                "/a/",
+                "/",
+                "a.md",
+                "//a",
+                "/%2e%2e/a",
+                "/..%2Fa",
+                "/..?x",
+                "/..%5Ca",
+                "/.#x",
+            )
         ),
         ({"sources": (Source(resource="/a", kind="rumour"),)}, "kind"),  # type: ignore[arg-type]
         ({"rule": None}, "Rule"),

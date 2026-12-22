@@ -86,8 +86,8 @@ def problems(fields: Mapping[str, Any], files: Collection[str] | None = None) ->
     """What breaks a rule of the specification.
 
     With the paths of all files of a folder from its top, such as /notes/a.md, it also looks for the files to which
-    `sources` and `superseded_by` lead.  It looks neither for a place in a file, after the sign #, nor for links in the
-    text.
+    `sources` and `superseded_by` lead, as `file_of` reads these links.  It looks neither for a place in a file, after
+    the sign #, nor for links in the text.
     """
     fields = given(fields)
     found = []
@@ -153,14 +153,19 @@ def tier(fields: Mapping[str, Any]) -> str:
     return "machine-confirmed" if by else "unverified"
 
 
+def is_address(link: str) -> bool:
+    """It leads out of the folder, such as https://example.com."""
+    return bool(_ADDRESS.match(link))
+
+
 def file_of(link: str) -> str:
-    """The path of the file that a link leads to.  In a link, a space or a sign such as # is written as %20 or %23."""
+    """The path of the file that a link leads to: what stands before a ? or #, with a space for %20 and so on."""
     return unquote(re.split("[?#]", link, maxsplit=1)[0])
 
 
 def _link(what: str, link: str, files: Collection[str]) -> list[str]:
     """What is wrong with a link: that its file is not there, or was not looked for.  An address is always right."""
-    if _ADDRESS.match(link):
+    if is_address(link):
         return []
     if not link.startswith("/"):
         return [f"the {what} {link} was not looked for, because it doesn't start at the top with /"]
