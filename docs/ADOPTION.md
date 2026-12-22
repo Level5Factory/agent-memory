@@ -63,9 +63,9 @@ Skills and rules are measured per model, because one that helps one model can hu
 
 Whatever an agent recalls goes to the vendor of its model. So each project has a file, `agent-policy.toml`, that lists the vendors allowed to receive its memory. agent-cognition reads the same file.
 
-- If the list is missing, memory answers nobody and says why.
+- If the list is missing, memory answers no hosted model and says why. A person, or a model on the same machine, can still read it.
 - A caller that names a vendor not on the list is refused. Memory's own model calls follow the same list.
-- An entry marked "local only" never goes to a hosted model.
+- An entry marked "local only" never goes to a hosted model, and neither does one that cites it.
 - Other tools that read the Open Knowledge Format don't know this list. Give them an export made for one vendor, not the record.
 - The caller names its own vendor, so this prevents mistakes. It can't stop an agent that lies. Real protection is not giving that agent access to the repository.
 

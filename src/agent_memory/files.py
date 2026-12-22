@@ -6,7 +6,7 @@ x-agent-memory-, which OKF leaves to us and asks other tools to keep.  docs/ARCH
 
 import posixpath
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import fields, replace
 from typing import Any, cast, get_args
 from urllib.parse import quote
@@ -31,6 +31,8 @@ _OURS: dict[str, Any] = dict.fromkeys(
     ("id", "key", "scope", "settled_by", "words", "true_from", "true_until", "learned_at", "dropped_at"), str
 ) | {"confidence": int | float}
 
+_LISTED = ("status", "decided_by", "vendor", "model", "replaces", "labels", "local_only", "rule")
+
 
 def path(type: str, id: str) -> str:
     """Where an entry is kept, from the top of the record.  An entry and its replacement have the same type."""
@@ -45,7 +47,14 @@ def id_at(path: str) -> str:
 
 def cited(resource: str) -> str | None:
     """The id of the entry that a link leads to, whether it names the entry, its log, or a place in one of them."""
-    return id_at(okf.file_of(resource)) if resource.startswith("/") else None
+    return id_at(okf.file_of(resource)) or None if resource.startswith("/") else None
+
+
+def successor(entry: Entry) -> str:
+    """The id of the entry that replaced this one, also if that has another type.  It is empty if there is none."""
+    by = entry.replaced_by
+    id = (cited(by) or "") if "/" in by or ":" in by else by
+    return id if id != entry.id else ""  # that is a file outside of the memory, where each id is there only once
 
 
 def write(entry: Entry, at: str = "") -> str:
@@ -114,7 +123,7 @@ def _entry(found: dict[str, Any], body: str, at: str) -> Entry:
     rule = _rule(_take(rest, _own("rule"), dict)) if _own("rule") in rest else None
     for name in ("status", "verified", "sources", "tags", _own("status")):
         rest.pop(name, None)
-    return Entry(
+    entry = Entry(
         **values,
         body=body,
         status=_status(found),
@@ -135,6 +144,8 @@ def _entry(found: dict[str, Any], body: str, at: str) -> Entry:
         rule=rule,
         other=rest | ({"generated": generated} if generated else {}),
     )
+    _check_spelling(rest, (*_OURS, *_LISTED))  # of what nobody has taken
+    return entry
 
 
 def _rule(found: dict[str, Any]) -> Rule:
@@ -202,6 +213,14 @@ def _own(name: str) -> str:
     return OWN + name.replace("_", "-")
 
 
+def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
+    """If local_only were passed over because of its underscore, a hosted model could see the entry."""
+    ours = {_own(name) for name in names}
+    for name in rest:
+        if (meant := name.casefold().replace("_", "-")) in ours:
+            raise ValueError(f"{name} has to be written {meant}")
+
+
 def _with(ours: Mapping[str, Any], other: Any) -> dict[str, Any]:
     """Those of our fields that are not empty, and all that other tools wrote, which can't say anything about ours."""
     if not isinstance(other, Mapping):
@@ -213,14 +232,17 @@ def _with(ours: Mapping[str, Any], other: Any) -> dict[str, Any]:
 
 def _from_top(resource: str, at: str) -> str:
     """The link from the top of the record.  In a file it may start at the folder of the file, which OKF allows."""
-    if not at or not resource or okf.is_address(resource):
+    if not at or not resource or okf.is_address(resource) or resource.startswith("//"):  # which leads to a server
         return resource
     file = re.split("[?#]", resource, maxsplit=1)[0]
     path = posixpath.join(quote(posixpath.dirname(at)), file or quote(posixpath.basename(at)))
     path = posixpath.normpath(path.lstrip("/"))
     if path.split("/")[0] == "..":
         raise ValueError(f"{resource} leads out of the record")
-    return f"/{path}{resource[len(file) :]}"
+    if path == ".":  # the folder at the top
+        return f"/{resource[len(file) :]}"
+    is_folder = file.endswith("/") or file.rpartition("/")[2] in (".", "..")
+    return f"/{path}{'/' if is_folder else ''}{resource[len(file) :]}"
 
 
 def _source(source: Source) -> dict[str, Any]:
@@ -230,9 +252,11 @@ def _source(source: Source) -> dict[str, Any]:
 
 def _read_source(found: Mapping[str, Any], at: str) -> Source:
     rest = {name: value for name, value in found.items() if value is not None or name not in ("id", "title")}
+    resource, kind = rest.pop("resource"), rest.pop(_own("kind"), "outside")
+    _check_spelling(rest, ("kind",))
     return Source(
-        resource=_from_top(rest.pop("resource"), at),
-        kind=rest.pop(_own("kind"), "outside"),
+        resource=resource if okf.is_scope(resource) else _from_top(resource, at),
+        kind=kind,
         id=rest.pop("id", ""),
         title=rest.pop("title", ""),
         other=rest,

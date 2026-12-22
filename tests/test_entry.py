@@ -5,7 +5,20 @@ from typing import Any
 
 import pytest
 
-from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, is_id, missing, overlap, problems, weight
+from agent_memory.entry import (
+    Author,
+    Confirmation,
+    Entry,
+    Rule,
+    Source,
+    is_id,
+    is_true,
+    missing,
+    overlap,
+    problems,
+    weight,
+)
+from agent_memory.okf import moment
 
 RULE = Entry(
     id="r-1",
@@ -34,6 +47,10 @@ NESTED.append(NESTED)
         ({"true_from": "2026-02-01", "true_until": "2026-01-01"}, "true_from is after true_until"),
         ({"title": "", "dropped_at": "?", "learned_at": "2026-01-01"}, "it has no title; dropped_at"),
         ({"title": "", "true_from": "2026-02-01", "true_until": "2026-01-01"}, "no title; true_from is after"),
+        ({"learned_at": "2026-03-03", "dropped_at": "2026-03-02"}, "learned_at is after"),
+        ({"true_from": "2026-02-01T10:00:00Z", "true_until": "2026-02-01"}, "true_from is after"),  # it is never true
+        ({"written_at": "0001-01-01T00:00:00+14:00"}, "not in the calendar"),
+        ({"learned_at": "2026-03-02T09:05:00Z", "dropped_at": "2026-03-02T09:04:59Z"}, "learned_at is after"),
         ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
         ({"confirmed": (Confirmation(by="", at="2026-01-01"),)}, "by whom"),
         ({"status": "confirmed"}, "by no person"),
@@ -47,7 +64,10 @@ NESTED.append(NESTED)
         ({"scope": "world"}, "scope"),
         ({"status": "superseded"}, "replaced"),
         ({"replaced_by": "b"}, "replaced"),
-        *(({"replaced_by": to}, "what replaced it is neither") for to in ("/%2e%2e/a.md", "/../a.md", "a/b", "..")),
+        *(
+            ({"replaced_by": to}, "what replaced it is neither")
+            for to in ("/%2e%2e/a.md", "/../a.md", "a/b", "..", "/b/")
+        ),
         ({"replaces": ("r-1",)}, "itself"),
         *(({"replaces": ("r-0", id)}, f"it replaces '{id}', which can't be") for id in ("", "../../x")),
         ({"confidence": 1.1}, "confidence"),
@@ -58,9 +78,10 @@ NESTED.append(NESTED)
                 "/a%ff.md",
                 "/a/../b",
                 "/a/..",
-                "/a/",
-                "/",
+                "/decisions/d-1.md/",
                 "a.md",
+                "two words.md",
+                "../two words",
                 "//a",
                 "/%2e%2e/a",
                 "/..%2Fa",
@@ -71,6 +92,15 @@ NESTED.append(NESTED)
                 "/c%3A/a",
                 "/a%00",
                 "/a%0Ab",
+            )
+        ),
+        *(
+            ({"sources": (Source(resource=resource, kind="tool"),)}, "one line of text")
+            for resource in (
+                "all queries\n[d-1] Decision",
+                "all queries\u2028in X",
+                "every \x1b[2J row",
+                "https://a.b/\nc",
             )
         ),
         ({"sources": (Source(resource="/a", kind="rumour"),)}, "kind"),  # type: ignore[arg-type]
@@ -102,6 +132,8 @@ def test_what_is_wrong_is_named(change: dict[str, Any], said: str) -> None:
         ({"type": "Q&A"}, "capital letter"),
         ({"author": Author(name=""), "written_at": ""}, "who wrote"),
         ({"written_at": ""}, "when it was written"),
+        ({"sources": (Source(resource="all queries in project X", kind="outside"),)}, "somebody can follow"),
+        ({"sources": (Source(resource="Interview: all of team X", kind="outside"),)}, "somebody can follow"),
     ],
 )
 def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[str, Any], said: str) -> None:
@@ -109,6 +141,22 @@ def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[st
     assert missing(fact) == []
     assert problems(replace(fact, **change)) == []
     assert said in "; ".join(missing(replace(fact, **change)))
+
+
+def test_what_is_true_at_a_moment() -> None:
+    january = replace(RULE, true_from="2026-01-01", true_until="2026-02-01")
+    for at, expected in (
+        ("2025-12-31T23:59:59Z", False),
+        ("2026-01-01", True),
+        ("2026-01-31", True),
+        ("2026-02-01", False),
+    ):
+        assert is_true(january, moment(at)) == expected
+        assert is_true(RULE, moment(at))
+
+
+def test_what_is_dropped_on_a_day_may_be_dropped_late_on_it() -> None:
+    assert problems(replace(RULE, learned_at="2026-03-02T09:05:00Z", dropped_at="2026-03-02")) == []
 
 
 def test_an_id_can_name_a_file_everywhere() -> None:

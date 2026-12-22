@@ -21,7 +21,7 @@ _NAME = re.compile(rf"[A-Za-z_][\w.-]{{0,{_LONGEST - 1}}}")
 _LINE = re.compile(rf"({_NAME.pattern}): +(\S.*)")
 _PLAIN = re.compile(r"[A-Za-z/]([\w /.()-]*[\w/.()-])?", re.ASCII)
 _NOT_WORDS = {"true", "false", "null", "yes", "no", "on", "off", "y", "n"}  # YAML versions disagree about these
-_ADDRESS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
+_ADDRESS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:(?=\S)")  # "Interview: all of team X" is none
 _MOMENT = re.compile(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d))?", re.ASCII)
 # JSON allows these in a string as they are, but YAML takes some for the end of a line and forbids the others.
 _ESCAPED = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
@@ -32,11 +32,14 @@ class NotRead(ValueError):
 
 
 def moment(text: str) -> datetime:
-    """The time that a date, or a date and time with its offset, stands for.  A date is the start of that day in UTC."""
+    """The time in UTC that a date, or a date and time with its offset, stands for.  A date is the start of that day."""
     if not _MOMENT.fullmatch(text):
         raise ValueError(f"{text!r} is neither a date nor a date and time with an offset")
     if "T" in text:
-        return datetime.fromisoformat(text)
+        try:
+            return datetime.fromisoformat(text).astimezone(UTC)
+        except OverflowError:
+            raise ValueError(f"{text!r} is not in the calendar in UTC") from None
     day = date.fromisoformat(text)
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
@@ -100,7 +103,7 @@ def problems(fields: Mapping[str, Any], files: Collection[str] | None = None) ->
     for source in listed(fields, "sources"):
         if not isinstance(source, dict) or not _says(source.get("resource")):
             found.append("a source has no resource")
-        elif files is not None:
+        elif files is not None and not is_scope(source["resource"]):
             found += _link("source", source["resource"], files)
     if "stale_after" in fields and not _is_moment(fields["stale_after"]):
         found.append("stale_after is no time")
@@ -160,6 +163,17 @@ def is_address(link: str) -> bool:
     return bool(_ADDRESS.match(link))
 
 
+def is_scope(source: str) -> bool:
+    """It is no link, but says in words where something comes from, such as "all queries in project X".
+
+    The specification doesn't say how to tell.  A link can't hold a space, which has to be written %20, so words do.
+    But what looks like the path of a file is one, or nobody would see that it leads to an entry.
+    """
+    path = re.split("[?#]", source, maxsplit=1)[0]
+    is_path = source.startswith(("/", "./", "../")) or path.endswith((".md", ".jsonl"))
+    return not is_path and not is_address(source) and len(source.split()) > 1
+
+
 def file_of(link: str) -> str:
     """The path of the file that a link leads to: what stands before a ? or #, with a space for %20 and so on.
 
@@ -178,9 +192,14 @@ def _link(what: str, link: str, files: Collection[str]) -> list[str]:
     if not link.startswith("/"):
         return [f"the {what} {link} was not looked for, because it doesn't start at the top with /"]
     try:
-        return [] if file_of(link) in files else [f"the {what} {link} is not there"]
+        path = file_of(link)
     except ValueError as error:
         return [str(error)]
+    if what == "source" and path.endswith("/"):  # what replaced an entry is a file, never a folder
+        is_there = any(file.startswith(path) for file in files)
+    else:
+        is_there = path in files
+    return [] if is_there else [f"the {what} {link} is not there"]
 
 
 def _json(value: Any, depth: int = 0) -> str:

@@ -4,10 +4,11 @@ import functools
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
+from datetime import datetime, timedelta
 from types import UnionType
 from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
-from agent_memory.okf import file_of, is_address, is_after, moment
+from agent_memory.okf import file_of, is_address, is_after, is_scope, moment
 
 Status = Literal["assumed", "confirmed", "disputed", "superseded", "withdrawn", "archived"]
 SourceKind = Literal["check", "person", "tool", "model", "outside"]
@@ -20,6 +21,8 @@ _ID = re.compile(r"[a-z0-9]([a-z0-9._-]{0,98}[a-z0-9])?", re.ASCII)
 _RESERVED = re.compile(r"index|log|(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.ASCII)  # by OKF, and by Windows
 _NOWHERE = ("", ".", "..")  # as a part of a path
 _UNSAFE = re.compile(r'[<>:"/\\|?*]|^[. ]|[. ]$')
+_BREAKS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")  # what ends a line, or controls a terminal
+_HALF = re.compile("[\ud800-\udfff]")  # of a character, which Python allows and no file can hold
 _TYPE = re.compile(r"[A-Z][A-Za-z]*( [A-Za-z]+)*", re.ASCII)
 
 
@@ -34,7 +37,7 @@ class Author:
 
 @dataclass(frozen=True, kw_only=True)
 class Source:
-    resource: str  # the path of another entry, such as /episodes/a1.md, or an address
+    resource: str  # the path of another entry, such as /episodes/a1.md, or an address; other tools also use words
     kind: SourceKind
     id: str = ""
     title: str = ""
@@ -77,7 +80,7 @@ class Entry:
     decided_by: str = ""  # an agent's own decision is a suggestion until a person confirms it
     words: str = ""  # exactly what the person said
     true_from: str | None = None
-    true_until: str | None = None
+    true_until: str | None = None  # the first moment at which it is no longer true, so a date is not part of it
     learned_at: str | None = None
     dropped_at: str | None = None
     confidence: float | None = None
@@ -108,14 +111,23 @@ def _is_name(text: str) -> bool:
     return 0 < len(text.encode()) <= 250  # with the ending, most systems allow 255
 
 
-def _is_link(text: str) -> bool:
-    """It is an address, or a path from the top of the record that can't lead out of it, on Windows too."""
+def _is_link(text: str, *, folder: bool = True) -> bool:
+    """It is an address, or a path from the top of the record that can't lead out of it, on Windows too.
+
+    With a / at the end, it is the path of a folder, and so no entry can be meant.  Only a source may be one.
+    """
     if is_address(text):
         return True
     try:
         top, *parts = file_of(text).split("/")
     except ValueError:
         return False
+    if parts == [""]:  # the folder at the top
+        return folder and not top
+    if len(parts) > 1 and not parts[-1]:
+        parts.pop()
+        if not folder or parts[-1].endswith((".md", ".jsonl")):
+            return False
     safe = all(part.isprintable() and part not in _NOWHERE and not set(part) & {"\\", ":"} for part in parts)
     return not top and bool(parts) and safe
 
@@ -144,7 +156,9 @@ def problems(entry: Entry) -> list[str]:
     for event in entry.confirmed:
         found += [] if event.by.strip() else ["a confirmation doesn't say by whom"]
         found += _time("a confirmation", event.at)
-    found += [f"{first} is after {last}" for first, last in _SPANS if _is_after(entry, first, last)]
+    found += [
+        f"{first} is after {last}" for first, last, late in _SPANS if _is_after(entry, first, last, late_on_a_day=late)
+    ]
     for name, value, allowed in (
         ("status", entry.status, get_args(Status)),
         ("scope", entry.scope, get_args(Scope)),
@@ -153,10 +167,12 @@ def problems(entry: Entry) -> list[str]:
     ):
         if value not in allowed:
             found.append(f"the {name} is {value!r}, and not one of {', '.join(allowed)}")
-    if not all(_is_link(source.resource) for source in entry.sources):
+    if not all(_is_link(source.resource) or is_scope(source.resource) for source in entry.sources):
         found.append("a source is neither an address nor a path from the top of the record")
+    if any(_BREAKS.search(source.resource) for source in entry.sources):
+        found.append("a source has to be one line of text")
     found += [f"it replaces {id!r}, which can't be the id of an entry" for id in entry.replaces if not _is_name(id)]
-    if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
+    if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by, folder=False):
         found.append("what replaced it is neither an id, nor an address or a path from the top of the record")
     if entry.status == "confirmed" and not any(
         weight(event.by) and _is_current(entry, event) for event in entry.confirmed
@@ -173,7 +189,7 @@ def problems(entry: Entry) -> list[str]:
     if entry.rule and not entry.rule.tool and not any(entry.rule.contains):
         found.append("the rule would match every action")
     try:
-        if any("\ud800" <= sign <= "\udfff" for text in _texts(entry) for sign in text):
+        if any(_HALF.search(text) for text in texts(entry)):
             found.append("it holds half a character, which can't be written to a file")
     except RecursionError:
         found.append("a value in it holds itself, or nests too deep")
@@ -191,6 +207,8 @@ def missing(entry: Entry) -> list[str]:
         found.append("it doesn't say who wrote it")
     if not entry.written_at:
         found.append("it doesn't say when it was written")
+    if any(is_scope(source.resource) for source in entry.sources):
+        found.append("a source is only described, and has to be an address or a path that somebody can follow")
     return found
 
 
@@ -199,6 +217,12 @@ def overlap(one: Entry, two: Entry) -> bool:
     starts = [moment(each.true_from) for each in (one, two) if each.true_from]
     ends = [moment(each.true_until) for each in (one, two) if each.true_until]
     return not starts or not ends or max(starts) < min(ends)
+
+
+def is_true(entry: Entry, at: datetime) -> bool:
+    """What it says is true at this moment, as far as the entry gives a time."""
+    started = not entry.true_from or moment(entry.true_from) <= at
+    return started and (not entry.true_until or at < moment(entry.true_until))
 
 
 @functools.cache
@@ -226,7 +250,7 @@ def _fits(value: Any, kind: Any) -> bool:
     return kind is Any or isinstance(value, str if of is Literal else kind)
 
 
-_SPANS = (("true_from", "true_until"), ("learned_at", "dropped_at"))
+_SPANS = (("true_from", "true_until", False), ("learned_at", "dropped_at", True))
 
 
 def _is_current(entry: Entry, event: Confirmation) -> bool:
@@ -237,10 +261,14 @@ def _is_current(entry: Entry, event: Confirmation) -> bool:
         return True
 
 
-def _is_after(entry: Entry, first: str, last: str) -> bool:
+def _is_after(entry: Entry, first: str, last: str, *, late_on_a_day: bool) -> bool:
+    """The start certainly comes after the end.  An end that is a date may stand for any time of that day."""
     start, end = getattr(entry, first), getattr(entry, last)
     try:
-        return bool(start and end) and moment(start) > moment(end)
+        if not start or not end:
+            return False
+        rest = timedelta(days=1) if late_on_a_day and "T" not in end else timedelta.resolution
+        return moment(start) - moment(end) >= rest
     except ValueError:  # which is named already
         return False
 
@@ -255,16 +283,17 @@ def _time(name: str, value: str | None) -> list[str]:
     return []
 
 
-def _texts(value: Any) -> Iterator[str]:
+def texts(value: Any) -> Iterator[str]:
+    """Every text in it, also the names of the fields that other tools wrote."""
     if isinstance(value, str):
         yield value
     elif is_dataclass(value):
         for each in fields(value):
-            yield from _texts(getattr(value, each.name))
+            yield from texts(getattr(value, each.name))
     elif isinstance(value, Mapping):
         for name, inner in value.items():
-            yield from _texts(name)
-            yield from _texts(inner)
+            yield from texts(name)
+            yield from texts(inner)
     elif isinstance(value, tuple | list):
         for inner in value:
-            yield from _texts(inner)
+            yield from texts(inner)

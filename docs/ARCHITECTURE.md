@@ -73,8 +73,8 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 
 - **Our keys start with `x-agent-memory-`.** OKF promises never to define an `x-` key, and tells tools to keep keys they don't know. Version 0.3 puts off time ranges to a later version. Once OKF has them, memory uses its fields.
 - **Only a person's real confirmation writes `human:`** in `verified`, because OKF tools show such an entry as reviewed by a person.
-- **A file of another tool may have any type, and any name that is safe on every system.** What it doesn't say, such as when it was last changed, stays unknown and is never made up. A new entry has to say it.
-- **An episode is two files.** The raw events are JSON Lines, which OKF calls an asset. The entry beside them is written when the session closes, and points to them.
+- **A file of another tool may have any type, and any name that is safe on every system.** What it doesn't say, such as when it was last changed, stays unknown and is never made up. A new entry has to say it. The same holds for a source that is only described in words, such as "all queries in project X": it is kept, and a new entry needs one that can be followed.
+- **An episode is two files.** The raw events are JSON Lines, which OKF calls an asset. The entry beside them says who wrote them, from when to when the run lasted, and whether it is local only.
 - **There is one `index.md`, written once.** OKF also allows an index in every folder and a `log.md`. Every session would change those and merges would clash, so only an export has them.
 - **The core needs no YAML library.** It writes each value as JSON, which is valid YAML, and reads that and plain words. It reports any other line as not read, and never guesses. An optional extra reads all of YAML.
 - **Skills stay in the Agent Skills format.** OKF tools pass over a `SKILL.md`, because it has no `type`. An OKF entry beside it holds its status and sources.
@@ -112,21 +112,29 @@ The two pairs of dates answer both "what was true in March?" and "what did the a
 
 ## The calls
 
-They are published as typed definitions with contract tests, in `agent_memory.api`, so that any project can check that it uses memory correctly.
+They are published as typed definitions in `agent_memory.api`, with a version of their own. `agent_memory.contract`, which comes with the first store, tests each promise on any store that is given to it.
 
 | Call | What it does | Promise |
 | --- | --- | --- |
-| `record(events)` | Appends a batch to the episode log. A `task_closed` event marks a task boundary. | Never blocks a run |
-| `recall(query, budget)` | Returns ranked memories with sources, status, confidence and size, limited to what the named reader's vendor may see | Never exceeds the budget by its own estimate |
-| `preflight(action)` | Returns the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms |
+| `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out, and a name that holds one is refused. |
+| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. | Never exceeds the budget by its own estimate |
+| `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms. A rule that nobody confirmed can only warn, and one with a time counts only within it. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
-| `get(key)` | Returns the current decision or fact for an exact key, or the results recorded for a vendor and model | Always the same order, and withdrawn entries are marked |
-| `propose(fact)` | Suggests a belief or a decision, with its evidence | Refused without a source |
-| `explain(id)` | Shows a memory's sources, its history and what replaced it | Works for archived memories too |
-| `consolidate()` | Runs the consolidation pass, at the end of a task or on a schedule the project already has | Can be stopped and resumed |
-| `purge(ids)` | Really deletes a secret or personal data, and everything derived from it | Leaves only a marker that something was removed |
+| `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |
+| `propose(entry)` | Suggests a belief, a decision or a rule, but never an episode | Refused without a source or with a password or key in it, and assumed until it is settled |
+| `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change. What was withdrawn or superseded stays so, with its day, and only a new entry takes its place. |
+| `explain(id, reader)` | Shows a memory's sources, its history and what replaced it | Works for archived memories too |
+| `consolidate()` | Runs the consolidation pass, at the end of a task or on a schedule the project already has | Can be stopped and resumed, and never changes an episode |
+| `purge(ids, by)` | Really deletes a secret or personal data, and everything that cites it | Only for a person. Leaves only a marker that something was removed. |
 
-The scratchpad has its own `get` and `set`, for one session only.
+Two things hold for every call:
+
+- **Each answer has a `problem`**, which is empty if all went well. So "it is not there" and "nobody could look" are never the same answer. "It was withdrawn" is a third one: the entry comes with its status.
+- **The reader is whoever gets to see the answer**, named by the vendor of its model. A vendor that is not on the project's list gets nothing. A hosted model never gets an entry that is marked local only, or one that cites such an entry. It is told only that the answer may be partial.
+
+Who settles an entry has a weight: a person has more than a check that passed, and a check more than an agent. Less weight never changes what more weight settled. An agent can only dispute what is still assumed. Memory can't prove who calls, so whoever gives an agent `settle` or `purge` has to see to that.
+
+The scratchpad has its own `get`, `set` and `clear`, for one session only.
 
 ## Layers
 
@@ -153,7 +161,7 @@ Each part of the package imports only the parts above it, and a test checks that
 
 ## The border with agent-cognition
 
-Memory never imports the engine. The engine uses the first five calls, and keeps running if memory is slow, fails or is switched off.
+Memory never imports the engine. The engine uses `record`, `recall`, `preflight`, `feedback` and `get`, and keeps running if memory is slow, fails or is switched off.
 
 | Topic | Memory | The engine |
 | --- | --- | --- |
@@ -164,6 +172,16 @@ Memory never imports the engine. The engine uses the first five calls, and keeps
 | Current state | Holds what was believed, and when | Trusts what it observes live, and sends that back as evidence |
 | Handing work over | Returns only what the receiver's vendor may see, with ids that lead to the source | Names the receiver's vendor, and copies the facts in so that the handoff stands alone |
 | OKF | Writes it, and publishes the sample files that test both readers | Reads any OKF folder that a project names, by type, tag and status |
+
+## What belongs somewhere else
+
+Memory holds what stays true after a task is over. Three other things have a place of their own:
+
+| What | Where it belongs |
+| --- | --- |
+| Messages between agents, and who works on which task right now | [agent-coordinator](https://github.com/Level5Factory/agent-coordinator), or whatever a project uses for it |
+| How the code works | The repository itself: its documents and its wiki |
+| Records that a process requires, such as a log of approvals | The process that requires them. Memory can point to one as a source, and never replaces it. |
 
 ## Why it is built this way
 

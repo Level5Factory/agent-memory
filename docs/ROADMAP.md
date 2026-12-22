@@ -40,7 +40,7 @@ Three is a starting value, to be tuned on recorded runs.
 
 ## First issues
 
-These cover phases 0 and 1. Each becomes one pull request of about 300 changed lines or fewer.
+These cover phases 0 and 1. Each becomes a pull request that can be reviewed in one go.
 
 1. Package skeleton for Python 3.11 to 3.13 on Linux and Windows, with checks that every dependency has a permissive licence and that the core imports no vendor's package.
 2. Types for the calls and the memory record, with an interface version.
@@ -57,6 +57,26 @@ These cover phases 0 and 1. Each becomes one pull request of about 300 changed l
 13. MCP server over the same calls, tools only and read-only by default, tried with agents from two vendors.
 14. OKF export for one vendor or for the shared shelf, with tests that nothing hidden gets out.
 15. Saving to and loading from the Git branch, then release v0.1.0.
+
+## Right after v0.1.0
+
+These are small additions that other projects asked for, the first one first. None of them may hold v0.1.0 up.
+
+**Recall for one place in the work.** An agent that reviews needs other memories than one that builds.
+
+- `recall` takes a context as well, such as `{"stage": "2.3", "role": "reviewer"}`. An entry says in its labels what it is for.
+- The words are those of [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so that one context serves both. Its example has `stage`, `role`, `task` and `situation`. Each project chooses its own names and values, so memory has no fixed list either.
+- As there, a value also stands for everything below it: what is for stage 2.3 fits stage 2.3.1, and what is for 2.1 doesn't fit 2.10. Several values are written with commas, as in `builder,reviewer`, and with several names all have to fit.
+- An entry without such a label fits everywhere. Without a context, `recall` answers as before.
+- It narrows what is found and protects nothing. Who may see an entry is up to the vendor list and "local only".
+
+It stays only if the recall is better with it than without, at the same token budget.
+
+**A check of the project's own before a write.** A line in `memory.toml` names a command that sees what is about to be written and may refuse it. Every write can be refused with a reason already, so no call has to change.
+
+**A list of all that holds**, for a type, a scope or a label, always in the same order. `recall` leaves out what doesn't fit the budget, and `get` needs the exact key.
+
+**Taking over many decisions at once**, for example from a board, each with the person, their exact words and a link. Until then, `propose` takes them one by one.
 
 ## How it is measured
 
