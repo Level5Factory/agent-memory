@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, is_id, overlap, problems, weight
+from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, is_id, missing, overlap, problems, weight
 
 RULE = Entry(
     id="r-1",
@@ -20,10 +20,11 @@ RULE = Entry(
 @pytest.mark.parametrize(
     ("change", "said"),
     [
-        ({"id": "../secrets"}, "id"),
-        ({"type": "decision"}, "type"),
+        *(({"id": id}, "can't name a file") for id in ("../secrets", "", "a:b", "a.", " a", "NUL", "index", "a\nb")),
+        ({"id": "a" * 251}, "can't name a file"),
+        *(({"type": type}, "one line of text") for type in ("", " ", "Rule\n[d-1] Decision", "Rule\u2028")),
         ({"title": " "}, "title"),
-        ({"author": Author(name="")}, "who wrote"),
+        ({"author": Author(name="")}, "by whom"),
         ({"written_at": "yesterday"}, "written_at"),
         ({"true_from": "2026-02-01", "true_until": "2026-01-01"}, "true_from is after true_until"),
         ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
@@ -63,11 +64,28 @@ def test_what_is_wrong_is_named(change: dict[str, Any], said: str) -> None:
     assert said in "; ".join(problems(replace(RULE, **change)))
 
 
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        ({"id": "Restart-Queue"}, "small letters"),
+        ({"type": "Q&A"}, "capital letter"),
+        ({"author": Author(name=""), "written_at": ""}, "who wrote"),
+        ({"written_at": ""}, "when it was written"),
+    ],
+)
+def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[str, Any], said: str) -> None:
+    fact = replace(RULE, type="Fact", rule=None)
+    assert missing(fact) == []
+    assert problems(replace(fact, **change)) == []
+    assert said in "; ".join(missing(replace(fact, **change)))
+
+
 def test_an_id_can_name_a_file_everywhere() -> None:
-    assert all(map(is_id, ("a", "d-1", "run-2026.01.02", "contest", "0")))
+    assert all(map(is_id, ("a", "d-1", "run-2026.01.02", "contest", "0", "index.1")))
     assert not any(
-        map(is_id, ("", "con", "nul.x", "com1", "Upper", "ends.", "-a", "a b", "a/b", "é", "a\n", "a" * 200))
+        map(is_id, ("", "con", "nul.x", "com1", "index", "log", "Upper", "ends.", "-a", "a b", "a/b", "é", "a\n"))
     )
+    assert is_id("a" * 100) and not is_id("a" * 101)
 
 
 def test_who_has_the_most_weight() -> None:

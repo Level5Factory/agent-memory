@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from agent_memory import files, okf
-from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, problems
+from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, missing, problems
 
 KIND = "x-agent-memory-kind"
 PERSON = Confirmation(by="human:jo.example", at="2026-03-02T09:05:00Z")
@@ -143,8 +143,10 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ('x-agent-memory-rule: {"answer": "warn", "tool": 5, "contains": []}', "tool"),
         ('x-agent-memory-rule: {"answer": "warn", "tool": "a", "contains": [], "unless": "b"}', "unless"),
         ('x-agent-memory-labels: {"a": 1}', "labels"),
-        ("status: deprecated\nsuperseded_by: /rules/b.md", "no entry of the same type"),
         ("status: deprecated\nsuperseded_by: 5", "superseded_by"),
+        ('status: deprecated\nx-agent-memory-status: "archvied"', "'archvied', and not one of"),
+        ("x-agent-memory-status: 5", "5, and not one of"),
+        ('x-agent-memory-id: "../../b"', "can't name a file"),
     ],
 )
 def test_what_can_not_be_read_is_said(line: str, said: str) -> None:
@@ -169,6 +171,12 @@ def test_what_is_no_entry_is_refused(text: str) -> None:
         ({"sources": (Source(resource="/a.md", kind="model", other={"title": "x"}),)}, "says what title is"),
         ({"other": {"verified": [{"by": "human:jo", "at": "2026-01-01"}]}}, "says what verified is"),
         ({"other": {"x-agent-memory-words": "x"}}, "says what x-agent-memory-words is"),
+        ({"other": {"generated": None}}, "other holds None"),
+        ({"other": {"generated": {}}}, "come back changed: other"),
+        *(
+            ({"type": "Decision", "rule": None, "status": "superseded", "replaced_by": by}, "changed: replaced_by")
+            for by in ("/decisions/d-9.md", "/decisions/../rules/a.md", "../a")
+        ),
         ({"other": {"my key": 1}}, "can't be written"),
         ({"other": {'x: 1\nverified: [{"by": "human:jo", "at": "2026-01-01"}]\ny': 1}}, "can't be written"),
     ],
@@ -195,8 +203,50 @@ sources: [{{"resource": "/a.md", "x-empty": null}}]
         assert fields["x-empty"] is None and fields["sources"][0]["x-empty"] is None
         assert "tags" not in fields
         assert files.read(files.write(entry), "/playbooks/old.md") == entry
-    near = files.read(text.format(by="new.md"), "/other/old.md")
-    assert near.replaced_by == "new"
+    for by, id in (
+        ("new.md", "new"),
+        ("New%20one.md#why", "New one"),
+        ("a%23b.md", "a#b"),
+        ("../rules/a.md", "/rules/a.md"),
+    ):
+        near = files.read(text.format(by=json.dumps(by)), "/other/old.md")
+        assert near.replaced_by == id
+        assert files.read(files.write(near), "/other/old.md") == near
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "",
+        'generated: {"by": "a"}\n',
+        'generated: {"by": "a", "at": null}\n',
+        'generated: {"by": "a", "at": "2026-01-02"}\n',
+        'generated: {"by": "a", "at": "2026-01-02T12:00:00Z"}\n',
+        'generated: {"by": "a", "at": "2026-01-04"}\n',
+    ],
+)
+def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
+    """If a time were made up, a person's confirmation could count for a change that they never saw."""
+    text = f'---\ntype: Fact\n{said}verified: [{{"by": "human:jo", "at": "2026-01-03"}}]\n---\n'
+    entry = files.read(text, "/facts/a.md")
+    before, after = okf.read(text)[0], okf.read(files.write(entry))[0]
+    assert okf.tier(before) == okf.tier(after)
+    assert okf.given(before.get("generated", {})) == after.get("generated", {})
+    assert problems(entry) == [] and bool(missing(entry)) == ("2026" not in said)
+
+
+@pytest.mark.parametrize("type", ["playbook", "Q&A", "Table 2", "手順"])
+@pytest.mark.parametrize("name", ["Restart-Queue", "README", "two words", "100%", "手順", ".hidden"])
+def test_other_tools_name_things_as_they_like(type: str, name: str) -> None:
+    text = f'---\ntype: "{type}"\nsources: [{{"resource": "b%20c.md", "id": null, "title": null}}]\n---\n'
+    at = f"/play books/{name}.md"
+    if name.startswith("."):
+        with pytest.raises(okf.NotRead, match="can't name a file"):
+            files.read(text, at)
+        return
+    entry = files.read(text, at)
+    assert (entry.id, entry.type, entry.sources[0].resource) == (name, type, "/play%20books/b%20c.md")
+    assert files.read(files.write(entry), at) == entry
 
 
 def test_the_id_in_a_link() -> None:
@@ -208,3 +258,9 @@ def test_the_id_in_a_link() -> None:
     }.items():
         assert files.cited(path) == id
     assert files.cited("https://example.com/a.md") is None
+    assert [files.cited(link) for link in ("/facts/%61.md", "/facts/a.md?x#b", "/facts/100%25%23.md")] == [
+        "a",
+        "a",
+        "100%#",
+    ]
+    assert files.id_at("/facts/100%25#.md") == "100%25#"  # a path is no link

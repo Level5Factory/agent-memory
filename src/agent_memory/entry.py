@@ -17,7 +17,8 @@ RuleAnswer = Literal["warn", "ask", "deny"]
 PERSON = "human:"
 CHECK = "process:"
 _ID = re.compile(r"[a-z0-9]([a-z0-9._-]{0,98}[a-z0-9])?", re.ASCII)
-_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.ASCII)
+_RESERVED = re.compile(r"index|log|(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.ASCII)  # by OKF, and by Windows
+_UNSAFE = re.compile(r'[<>:"/\\|?*]|^[. ]|[. ]$')
 _RESOURCE = re.compile(r"(/(?!\.{0,2}(/|#|$))[^/#]+)+(#|$)|[A-Za-z][A-Za-z0-9+.-]*:", re.ASCII)
 _TYPE = re.compile(r"[A-Z][A-Za-z]*( [A-Za-z]+)*", re.ASCII)
 
@@ -64,7 +65,7 @@ class Entry:
     type: str  # Decision, Episode, Summary, Fact, Rule, or a type of the project's own
     title: str
     author: Author
-    written_at: str
+    written_at: str  # empty if a file from another tool doesn't say it, and then its author may have no name
     body: str = ""
     description: str = ""
     key: str = ""  # an exact name to look it up by; at most one confirmed entry answers to it at a time
@@ -81,7 +82,7 @@ class Entry:
     dropped_at: str | None = None
     confidence: float | None = None
     replaces: tuple[str, ...] = ()
-    replaced_by: str = ""
+    replaced_by: str = ""  # an id, or the path or address of something that is no entry of the same type
     check_again: str | None = None
     tags: tuple[str, ...] = ()
     labels: Mapping[str, str] = field(default_factory=dict)
@@ -96,8 +97,14 @@ class Entry:
 
 
 def is_id(text: str) -> bool:
-    """It can name an entry and its file, on Windows too."""
-    return bool(_ID.fullmatch(text)) and not _RESERVED.fullmatch(text)
+    """It can name a new entry and its file, also on Windows, where big and small letters are the same."""
+    return bool(_ID.fullmatch(text)) and _is_name(text)
+
+
+def _is_name(text: str) -> bool:
+    """It can name a file on every system.  The files of other tools have names of any kind."""
+    safe = len(text) <= 250 and text.isprintable() and not _UNSAFE.search(text)
+    return bool(text) and safe and not _RESERVED.fullmatch(text.casefold())
 
 
 def weight(by: str) -> int:
@@ -110,15 +117,16 @@ def problems(entry: Entry) -> list[str]:
     found = [f"{name} is of the wrong type" for name, kind in _types(Entry) if not _fits(getattr(entry, name), kind)]
     if found:
         return found
-    if not is_id(entry.id):
-        found.append(f"the id {entry.id!r} has to be small letters, digits, dots and dashes, and safe as a file name")
-    if not _TYPE.fullmatch(entry.type):
-        found.append(f"the type {entry.type!r} has to be words that start with a capital letter")
+    if not _is_name(entry.id):
+        found.append(f"the id {entry.id!r} can't name a file on every system")
+    if not entry.type.strip() or entry.type.splitlines() != [entry.type]:
+        found.append(f"the type {entry.type!r} has to be one line of text")
     if not entry.title.strip():
         found.append("it has no title")
-    if not entry.author.name.strip():
-        found.append("it doesn't say who wrote it")
-    for name in ("written_at", "true_from", "true_until", "learned_at", "dropped_at", "check_again"):
+    if entry.written_at and not entry.author.name.strip():
+        found.append("it says when it was written, but not by whom")
+    found += _time("written_at", entry.written_at or None)
+    for name in ("true_from", "true_until", "learned_at", "dropped_at", "check_again"):
         found += _time(name, getattr(entry, name))
     for event in entry.confirmed:
         found += [] if event.by.strip() else ["a confirmation doesn't say by whom"]
@@ -149,6 +157,20 @@ def problems(entry: Entry) -> list[str]:
         found.append("the rule would match every action")
     if any("\ud800" <= sign <= "\udfff" for text in _texts(entry) for sign in text):
         found.append("it holds half a character, which can't be written to a file")
+    return found
+
+
+def missing(entry: Entry) -> list[str]:
+    """What a new entry has to say as well.  A file that another tool wrote is kept without it."""
+    found = []
+    if not is_id(entry.id):
+        found.append(f"the id {entry.id!r} has to be small letters, digits, dots and dashes, and safe as a file name")
+    if not _TYPE.fullmatch(entry.type):
+        found.append(f"the type {entry.type!r} has to be words that start with a capital letter")
+    if not entry.author.name.strip():
+        found.append("it doesn't say who wrote it")
+    if not entry.written_at:
+        found.append("it doesn't say when it was written")
     return found
 
 

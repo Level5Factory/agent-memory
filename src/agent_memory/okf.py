@@ -10,6 +10,7 @@ import re
 from collections.abc import Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import unquote
 
 VERSION = "0.3"
 STATUSES = ("draft", "stable", "deprecated")
@@ -85,8 +86,8 @@ def problems(fields: Mapping[str, Any], files: Collection[str] | None = None) ->
     """What breaks a rule of the specification.
 
     With the paths of all files of a folder from its top, such as /notes/a.md, it also looks for the files to which
-    `sources` and `superseded_by` lead.  It compares them as they are written, and looks neither for a place in a file,
-    after the sign #, nor for links in the text.
+    `sources` and `superseded_by` lead.  It looks neither for a place in a file, after the sign #, nor for links in the
+    text.
     """
     fields = given(fields)
     found = []
@@ -152,13 +153,18 @@ def tier(fields: Mapping[str, Any]) -> str:
     return "machine-confirmed" if by else "unverified"
 
 
+def file_of(link: str) -> str:
+    """The path of the file that a link leads to.  In a link, a space or a sign such as # is written as %20 or %23."""
+    return unquote(re.split("[?#]", link, maxsplit=1)[0])
+
+
 def _link(what: str, link: str, files: Collection[str]) -> list[str]:
     """What is wrong with a link: that its file is not there, or was not looked for.  An address is always right."""
     if _ADDRESS.match(link):
         return []
     if not link.startswith("/"):
         return [f"the {what} {link} was not looked for, because it doesn't start at the top with /"]
-    return [] if link.partition("#")[0] in files else [f"the {what} {link} is not there"]
+    return [] if file_of(link) in files else [f"the {what} {link} is not there"]
 
 
 def _json(value: Any, depth: int = 0) -> str:
