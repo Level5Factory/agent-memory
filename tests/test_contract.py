@@ -347,13 +347,35 @@ def takes_anybody_for_a_person(memory: InMemory) -> None:
     memory.settle = lambda id, status, by, *, at: original(id, status, "human:x", at=at)  # type: ignore[method-assign]
 
 
-@breaks("an_agent_confirms_nothing")
-def leaves_the_day_on_which_it_was_dropped(memory: InMemory) -> None:
-    def dropped(kept: Any, id: str, *args: Any, **more: Any) -> Any:
-        memory.shelf.entries[id] = replace(memory.shelf.entries[id], dropped_at=contract.AT)
+@breaks("what_was_dropped_stays_as_it_was")
+def drops_it_a_second_time(memory: InMemory) -> None:
+    def drop(kept: Any, id: str, *args: Any, at: str) -> Any:
+        for each in memory.shelf.entries[id].replaces if kept.ids else ():
+            memory.shelf.entries[each] = replace(memory.shelf.entries[each], dropped_at=at)
         return kept
 
-    after(memory, "settle", dropped)
+    after(memory, "settle", drop)
+
+
+@breaks("what_was_dropped_stays_as_it_was")
+def takes_up_what_was_withdrawn(memory: InMemory) -> None:
+    original = memory._unsettled
+
+    def eager(entry: Entry, *args: Any) -> str:
+        return original(replace(entry, status="assumed") if entry.status == "withdrawn" else entry, *args)
+
+    memory._unsettled = eager  # type: ignore[assignment, method-assign]
+
+
+@breaks("a_run_names_all_who_wrote_in_it")
+def names_only_who_began(memory: InMemory) -> None:
+    original = memory._episode
+
+    def first(id: str, log: Any, added: Any, author: Author, local_only: bool) -> Entry:
+        old = memory.shelf.get(id)
+        return original(id, log, added, old.author if old else author, local_only)
+
+    memory._episode = first  # type: ignore[method-assign]
 
 
 @breaks("consolidating_never_changes_an_episode")

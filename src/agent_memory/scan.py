@@ -12,6 +12,7 @@ _NAME = r"(?i:pass(?:word|wd|phrase)|pwd|secret|(?:api|access|private)[ _-]?key|
 # A value counts only with a letter and a digit in it, so that "password: required" is not one.
 _SIGN = r"[^\s\"',;<>${}()\[\]\\]"
 _VALUE = rf"(?={_SIGN}{{0,200}}\d)(?={_SIGN}{{0,200}}[A-Za-z]){_SIGN}{{8,500}}"
+_IS = r"\\?[\"']?\s{0,5}(?:[:=]|=>|\bis\b)\s{0,5}\\?[\"']?"
 # Where a key can start: at the start of a word, or after an escaped line break or another sign, as in JSON in a text.
 _START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
 _FORMS = {
@@ -23,16 +24,16 @@ _FORMS = {
     "a Slack token": rf"{_START}xox[a-z]-[A-Za-z0-9-]{{10,300}}",
     "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,500}}",
     "a signed token": rf"{_START}eyJ[A-Za-z0-9_-]{{8,2000}}\.eyJ[A-Za-z0-9_-]{{8,8000}}\.[A-Za-z0-9_-]{{0,2000}}",
-    "a password in an address": r"(?<=://)[^\s/:@]{1,200}:[^\s/@]{1,500}(?=@)",
+    "a password in an address": r"(?<=://)[^\s/:@]{0,200}:[^\s/@]{1,500}(?=@)",
     "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,4000}}",
-    "a password": rf"{_NAME}[\w-]{{0,30}}\\?[\"']?\s{{0,5}}(?:[:=]|=>|\bis\b)\s{{0,5}}\\?[\"']?{_VALUE}",
+    "a password": rf"{_NAME}(?:[\w-]{{0,30}}{_IS}{_VALUE}|{_IS}\d{{6,500}}\b)",
 }
 _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
 _VALUED = re.compile(_VALUE)
-# A field with exactly such a name, as in db_password, holds one with any signs, unless it is a word or a placeholder.
+# A field with exactly such a name, as in db_password, holds one, unless that is short, one word or a placeholder.
 _CERTAIN = re.compile(rf"{_NAME}s?\Z")
-_ANY_VALUE = re.compile(r"(?!\$\w+\Z|\$?\{.*\}\Z|<.*>\Z)(?=\S*[^\W\d_])(?=\S*[\W\d_])\S{6,}")
+_ANY_VALUE = re.compile(r"(?![^\W\d_]+\Z|\$\w+\Z|\$?\{.*\}\Z|<.*>\Z|\[left out: .*\]\Z).{6,}", re.DOTALL)
 
 
 def found(text: str) -> list[str]:
@@ -42,6 +43,8 @@ def found(text: str) -> list[str]:
 
 def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
     """JSON data without its secrets, and how many were left out.  The name of its field can tell that it is one."""
+    if isinstance(value, int) and _CERTAIN.search(name) and _ANY_VALUE.fullmatch(str(value)):
+        return _left_out("a password"), 1
     if isinstance(value, str):
         if (_CERTAIN.search(name) and _ANY_VALUE.fullmatch(value)) or (
             _NAMED.search(name) and _VALUED.fullmatch(value)

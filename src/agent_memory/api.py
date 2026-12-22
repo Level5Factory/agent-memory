@@ -208,6 +208,8 @@ class Memory(Protocol):
     def settle(self, id: str, status: Settled, by: str, *, at: str) -> Kept:
         """Confirm, dispute or withdraw an entry.  Confirming one that replaces others makes those superseded.
 
+        What was withdrawn or superseded stays so, with the day on which that happened.  A new entry can replace it.
+
         `by` is `human:` and a name for a person, `process:` and a name for a check that passed, or the name of an
         agent.  What a person settled, only a person can change, and what a check settled, only a check or a person.  An
         agent can dispute what is only assumed, and for the rest it proposes a better entry.  Memory can't prove who

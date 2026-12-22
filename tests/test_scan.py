@@ -24,6 +24,8 @@ SECRETS = {
     "-----BEGIN RSA " + "PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----": "a private key",
     "password: " + "hunter2hunter": "a password",
     "my password is " + "hunter2hunter": "a password",
+    "PASSWORD=" + "84736251": "a password",
+    "redis://:" + "hunter2@db/x": "a password in an address",
     "DB_PASSWORD_PROD='" + "x9x9x9x9'": "a password",
     "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCY": "a password",
     '{\\"api_key\\": \\"' + 'zz11yy22xx\\"}': "a password",
@@ -68,9 +70,9 @@ def test_other_text_is_left_alone(text: str) -> None:
 
 
 def test_the_name_of_a_field_tells_a_password() -> None:
-    clean, count = scan.cleaned({"db_password": "x9" * 5, "password": "ask Jo", "ghp_" + "a1" * 20: None})
+    clean, count = scan.cleaned({"db_password": "x9" * 5, "password": "unknown", "ghp_" + "a1" * 20: None})
     assert (clean, count) == (
-        {"db_password": "[left out: a password]", "password": "ask Jo", "[left out: a GitHub token]": None},
+        {"db_password": "[left out: a password]", "password": "unknown", "[left out: a GitHub token]": None},
         2,
     )
 
@@ -81,6 +83,11 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("password", "Tr0ub4dor$3xyz", True),
         ("password", "correct-horse(battery)", True),
         ("api_keys", ["x9$x9;x9"], True),
+        ("password", "84736251", True),
+        ("password", 84736251, True),
+        ("passphrase", "correct horse battery staple", True),
+        ("password", True, False),
+        ("password", "[left out: an API key]", False),
         ("password", "required", False),
         ("password", "${DB_PASSWORD}", False),
         ("password", "$DB_PASSWORD", False),

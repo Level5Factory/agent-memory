@@ -122,7 +122,7 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |
 | `propose(entry)` | Suggests a belief, a decision or a rule, but never an episode | Refused without a source or with a password or key in it, and assumed until it is settled |
-| `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change |
+| `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change. What was withdrawn or superseded stays so, with its day, and only a new entry takes its place. |
 | `explain(id, reader)` | Shows a memory's sources, its history and what replaced it | Works for archived memories too |
 | `consolidate()` | Runs the consolidation pass, at the end of a task or on a schedule the project already has | Can be stopped and resumed, and never changes an episode |
 | `purge(ids, by)` | Really deletes a secret or personal data, and everything that cites it | Only for a person. Leaves only a marker that something was removed. |

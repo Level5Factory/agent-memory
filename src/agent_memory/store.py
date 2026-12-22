@@ -300,8 +300,9 @@ class Store:
         if status == "confirmed":
             changed = [replace(changed[0], confirmed=(*entry.confirmed, Confirmation(by=by, at=at)))]
             for each in old:
-                ended = replace(each, replaced_by=id, dropped_at=at, settled_by=by)
-                changed.append(replace(ended, status="superseded"))
+                if each.status in HOLDS:  # what was dropped before keeps its day, and who dropped it
+                    ended = replace(each, replaced_by=id, dropped_at=at, settled_by=by)
+                    changed.append(replace(ended, status="superseded"))
         self._keep(changed)
         return Kept(ids=tuple(each.id for each in changed))
 
@@ -386,12 +387,18 @@ class Store:
             written_at=times[-1],
             sources=(Source(resource=f"/episodes/{id}.jsonl", kind="tool"),),
         )
+        if wrong := problems(replace(entry, author=author)):
+            raise Refused("; ".join(wrong))
         entry = replace(entry, local_only=entry.local_only or local_only)
         if added.keys() <= log.keys():
             return entry
+        more = entry.body.split("\n")[1:]  # who else wrote in it, and what a person may have added
+        also = f"* Also written by {' '.join(f'{author.name} {author.vendor} {author.model}'.split())}"
+        if author != entry.author and also not in more:
+            more += [also] if more else ["", also]
         return replace(
             entry,
-            body=f"Events: {len(events)}. Tasks closed: {tasks}.",
+            body="\n".join([f"Events: {len(events)}. Tasks closed: {tasks}.", *more]),
             # What somebody settled stays, but nobody has confirmed what is new.
             status="assumed" if entry.status == "confirmed" else entry.status,
             written_at=times[-1],
@@ -412,6 +419,8 @@ class Store:
             return "it doesn't say who settles it"
         if entry.status == "superseded":
             return f"{entry.id} was replaced by {entry.replaced_by}"
+        if entry.status not in HOLDS:  # or nobody could say any more when it was believed
+            return f"{entry.id} is {entry.status}, and stays so: suggest a new entry that replaces it"
         if status != "disputed" and not weight(by):
             return "only a person or a check that passed can confirm or withdraw"
         for each in (entry, *old) if status == "confirmed" else (entry,):
@@ -420,7 +429,7 @@ class Store:
         if status != "confirmed":
             return ""
         for each in old:
-            if each.replaced_by not in ("", entry.id):
+            if each.replaced_by and successor(each) != entry.id:
                 return f"{each.id} was replaced by {each.replaced_by} already"
         for other in self.shelf.with_key(entry.key) if entry.key else ():
             if other.status == "confirmed" and other.id not in (entry.id, *entry.replaces) and overlap(entry, other):
@@ -495,7 +504,8 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
     if entry.words:
         lines.append(f'{_line(entry.decided_by)} said: "{_line(entry.words)}"')
     lines += [f"> {line}" for line in entry.body.strip().splitlines()]  # so that it can't look like another entry
-    lines.append("Sources: " + ", ".join(f"{_line(source.resource)} ({source.kind})" for source in entry.sources))
+    sources = ", ".join(f"{_line(source.resource)} ({source.kind})" for source in entry.sources)
+    lines.append(f"Sources: {sources or 'none'}")
     return "\n".join(lines)
 
 

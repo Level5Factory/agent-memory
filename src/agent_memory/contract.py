@@ -15,7 +15,7 @@ import json
 import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
+from typing import Any, Protocol, get_args
 
 from agent_memory import files
 from agent_memory.api import (
@@ -28,6 +28,7 @@ from agent_memory.api import (
     Memory,
     Reader,
     Rule,
+    Settled,
     Source,
 )
 
@@ -38,6 +39,7 @@ CHECK = "process:tests"
 HOSTED = Reader(vendor=ALLOWED)
 AT = "2026-03-02T09:00:00Z"
 LATER = "2026-03-09T09:00:00Z"
+LAST = "2026-06-01T09:00:00Z"
 
 
 class Make(Protocol):
@@ -164,14 +166,27 @@ def record_never_stops_a_run(make: Make) -> None:
 
 
 @promise
+def a_run_names_all_who_wrote_in_it(make: Make) -> None:
+    """Another agent, or a new version of the same one, may go on with a run, and the entry of the run says so."""
+    memory = make(None)
+    other = Author(name="other-agent/2.0", vendor="other-labs", model="other-2")
+    for place, author in enumerate((AGENT, other, AGENT, other), 1):
+        must(not memory.record([event("a1", place)], author).problem, "somebody else could not go on")
+    run = memory.explain(memory.record([event("a1", 1)], other).ids[0], HERE).entry
+    must(run and run.author == AGENT, "it doesn't say who began")
+    must(run and run.body.count(" ".join((other.name, other.vendor, other.model))) == 1, f"nor who went on: {run}")
+
+
+@promise
 def a_name_that_fits_in_no_file_is_refused(make: Make) -> None:
     """Whoever gives no name, or one with half a character in it, gets an answer with a problem, and not an error."""
     memory = make(None)
     propose(memory, entry("d-1"))
+    memory.record([event("a2", 1, "task-closed")], AGENT)
     half = "\ud800"
     for name in ("", half):
-        batch = [event("a1", 1, "task-closed", text="walrus")]
-        must(memory.record(batch, Author(name=name)).problem, f"{name!r} could write")
+        for batch in ([event("a1", 1, "task-closed", text="walrus")], [event("a2", 2, text="walrus")]):
+            must(memory.record(batch, Author(name=name)).problem, f"{name!r} could write")
         must(memory.settle("d-1", "disputed", name, at=AT).problem, f"{name!r} could dispute")
     must(memory.settle("d-1", "confirmed", f"human:{half}", at=AT).problem, "somebody without a name could confirm")
     must(not recalled(memory, "walrus") and _status(memory, "d-1") == "assumed", "a refused call changed something")
@@ -474,10 +489,23 @@ def an_agent_confirms_nothing(make: Make) -> None:
     must(_status(memory, "d-1") == "assumed", "a refused call changed it")
     must(not memory.settle("d-1", "disputed", AGENT.name, at=AT).problem, "an agent could not dispute it")
     must(_status(memory, "d-1") == "disputed", "it is not disputed")
-    memory.settle("d-1", "withdrawn", PERSON, at=AT)
-    must(_dropped(memory, "d-1") == AT, "it doesn't say when it was withdrawn")
-    memory.settle("d-1", "disputed", PERSON, at=LATER)
-    must(_dropped(memory, "d-1") is None, "it holds again, and still says that it was dropped")
+
+
+@promise
+def what_was_dropped_stays_as_it_was(make: Make) -> None:
+    """Whatever comes later, the record says when memory stopped believing something, and who saw to that."""
+    memory = make(None)
+    propose(memory, entry("d-1"), entry("d-2"), entry("d-3", replaces=("d-1", "d-2")))
+    memory.settle("d-1", "withdrawn", CHECK, at=AT)
+    confirm(memory, "d-3", at=LATER)
+    before = [memory.explain(id, HERE).entry for id in ("d-1", "d-2")]
+    said = [each and (each.status, each.dropped_at, each.settled_by) for each in before]
+    must(said == [("withdrawn", AT, CHECK), ("superseded", LATER, PERSON)], f"it doesn't say when or by whom: {said}")
+    confirm(memory, "d-3", at=LAST)
+    for id in ("d-1", "d-2"):
+        for status in get_args(Settled):
+            must(memory.settle(id, status, PERSON, at=LAST).problem, f"{id} could be made {status} again")
+    must(before == [memory.explain(id, HERE).entry for id in ("d-1", "d-2")], "what was dropped has changed")
 
 
 @promise
@@ -624,11 +652,6 @@ def the_scratchpad_ends_with_the_session(make: Make) -> None:
     must(not recalled(memory, "marmot"), "a working value was recalled")
     pad.clear("one")
     must(pad.get("one", "guess") is None, "a value outlived its session")
-
-
-def _dropped(memory: Memory, id: str) -> str | None:
-    found = memory.explain(id, HERE).entry
-    return found.dropped_at if found else "gone"
 
 
 def _status(memory: Memory, id: str) -> str:
