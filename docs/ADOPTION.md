@@ -1,0 +1,77 @@
+# Using memory in a project
+
+**Status:** a plan. Nothing here can be installed yet. See the [roadmap](ROADMAP.md).
+
+Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
+
+| Part | What goes wrong without it | How the work improves | From phase |
+| --- | --- | --- | --- |
+| Decisions | An agent asks again, or undoes something a person decided | Work follows the current decisions, in the person's words | 1 |
+| Lessons from past runs | A new session tries the approach that failed last week | Dead ends are visible before the work starts | 1 |
+| Shared shelf | Two projects follow different rules or do the same work twice | One approved rule reaches every project that opted in | 1 |
+| Facts | An agent works from something that was true last month | Answers are correct for the date in question | 2 |
+| Search by meaning | The right memory exists but uses other words | More of what is known gets found | 3 |
+| Rules before an action | The same mistake is made and fixed again and again | The mistake is caught before it happens | 4 |
+| Skills | Each session works out the same steps from nothing | A proven procedure is reused, and costs fewer tokens | 4 |
+
+## How a project decides
+
+1. **Look back.** Count how often the problem happened in the last 30 days, from Git and pull requests. If it hardly happened, don't take the part.
+2. **Pick one part and one measure** before starting.
+3. **Alternate.** Run sessions with the part on and off, at least ten of each. Ten is a starting value.
+4. **Decide.** Keep the part if its measure improves by more than the normal variation and nothing else gets worse. Otherwise change it or switch it off. The files stay readable either way.
+
+A project checks again when it changes to a different model.
+
+agent-cognition uses the same measures: review rounds before merge, fixes or reverts after merge, the same failure happening again, a decision broken or asked about again, a person's corrections, and tokens and cost per finished task.
+
+## Installing it
+
+- **Three ways in.** A Python library, a command line that speaks JSON, and an MCP server. The last two run in an environment of their own, so a project in any language can use them. The MCP server is read-only until a project turns writing on.
+- **Requirements.** Python 3.11 or later, on Linux or Windows. Every dependency has a permissive licence.
+- **Versions.** Semantic versioning from v0.1.0, from a pinned Git tag first and from PyPI later. Until 1.0 a minor version may break things, so pin it.
+- **Settings.** One file per project. Nothing about a particular project goes into the package.
+
+## Keeping projects apart
+
+Each project chooses one setting. Private is the default.
+
+| Setting | Can its memories leave? | Can it read the shared shelf? |
+| --- | --- | --- |
+| Private | No | No |
+| Shared shelf | Only single entries that a person approves | Yes, in its own organization |
+| Sealed | Never. Promotion is refused, even if someone asks for it. | No |
+
+An entry on the shelf keeps its source and the name of whoever approved it. Taking it off removes it for every project that reads it.
+
+## Working with any vendor's AI
+
+An agent that can read a file, run a command or call an MCP tool can use the same memories, and agents from different vendors can share one project's memory.
+
+| Part of memory | Vendor-neutral choice |
+| --- | --- |
+| The record | Plain text files in Git, in a documented format |
+| Access for agents | Command line and MCP. The server offers tools only, because [GitHub's Copilot cloud agent](https://docs.github.com/en/enterprise-cloud@latest/copilot/concepts/agents/coding-agent/mcp-and-coding-agent) doesn't support the other MCP features. [OpenAI's Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) supports MCP servers too. |
+| Skills | The open Agent Skills format, [run by the Agentic AI Foundation](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation) |
+| Telling an agent to use memory | A few lines in [AGENTS.md](https://agents.md/), which many coding agents read |
+| Model calls inside memory | One small adapter per vendor: plain text in, JSON or Markdown out, no vendor's memory or tool-calling features. A local model or no model are valid settings, and phase 1 never calls one. |
+| Token counts | Estimates, because vendors count differently. The caller makes the final cut. |
+
+Skills and rules are measured per model, because one that helps one model can hurt another.
+
+## What private memory may go to which vendor
+
+Whatever an agent recalls goes to the vendor of its model. So each project has a file, `agent-policy.toml`, that lists the vendors allowed to receive its memory. agent-cognition reads the same file.
+
+- If the list is missing, memory answers nobody and says why.
+- A caller that names a vendor not on the list is refused. Memory's own model calls follow the same list.
+- An entry marked "local only" never goes to a hosted model.
+- The caller names its own vendor, so this prevents mistakes. It can't stop an agent that lies. Real protection is not giving that agent access to the repository.
+
+The account matters as much as the vendor, so a person checks its terms before the vendor goes on the list, and the list records the date. These are the terms as read on 22 December 2026:
+
+| Vendor | Does not train on your content | May train on it |
+| --- | --- | --- |
+| [Anthropic](https://code.claude.com/docs/en/data-usage) | Team, Enterprise and API. Personal plans with the improvement setting off. Usually kept for 30 days. | Personal plans with the setting on, kept for 5 years |
+| [OpenAI](https://developers.openai.com/api/docs/guides/your-data) | API, unless you opt in. Abuse logs are kept for up to 30 days. | Other products were not checked for this plan |
+| [Google](https://ai.google.dev/gemini-api/terms) | Paid Gemini API | Unpaid Gemini API and unpaid AI Studio, where people may also read it |
