@@ -268,6 +268,9 @@ def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
         ("/tables/", "/tables/"),
         ("all queries in BigQuery project X", "all queries in BigQuery project X"),  # it describes, and is no link
         ("every file in ../a/b", "every file in ../a/b"),
+        ("two words.md", "/facts/two words.md"),  # the space should be %20, but it is plain what is meant
+        ("two words.md#why not", "/facts/two words.md#why not"),
+        ("../tables/two words", "/tables/two words"),
     ],
 )
 def test_a_link_starts_at_the_folder_of_its_file(link: str, leads_to: str) -> None:
@@ -324,3 +327,19 @@ def test_the_id_in_a_link() -> None:
         "100%#",
     ]
     assert files.id_at("/facts/100%25#.md") == "100%25#"  # a path is no link
+
+
+@pytest.mark.parametrize(
+    ("replaced_by", "id"),
+    [
+        ("", ""),
+        ("d-2", "d-2"),
+        ("/facts/d-2.md", "d-2"),
+        ("/notes/two%20words.md#why", "two words"),
+        ("https://example.com/facts/d-2.md", ""),  # that is no entry of this memory
+        ("/other/d-1.md", ""),  # and neither is a second one with the same id
+    ],
+)
+def test_the_id_of_what_replaced_an_entry(replaced_by: str, id: str) -> None:
+    entry = files.read("---\ntype: Fact\n---\n", "/facts/d-1.md")
+    assert files.successor(replace(entry, replaced_by=replaced_by)) == id

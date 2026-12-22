@@ -18,7 +18,8 @@ class Policy:
             return ""
         if self.vendors is None:
             return "this project has no list of the AI vendors that may receive its memory, so none does"
-        if reader.vendor.casefold() not in {vendor.casefold() for vendor in self.vendors}:
-            vendor = reader.vendor or "a vendor without a name"
+        name = reader.vendor.strip().casefold()
+        if not name or name not in {vendor.strip().casefold() for vendor in self.vendors}:
+            vendor = reader.vendor.strip() or "a vendor without a name"
             return f"{vendor} is not on this project's list of AI vendors that may receive its memory"
         return ""

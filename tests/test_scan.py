@@ -1,5 +1,7 @@
 """The scan finds the common forms of passwords and keys, leaves other text alone, and is quick with any text."""
 
+import json
+import string
 import time
 from typing import Any
 
@@ -43,8 +45,14 @@ HARMLESS = [
     "risk-based-approach-to-everything-2026-planning",
     "Bearer of bad news number 12345678901",
     "token budget is 20000",
+    "password = sha_of(user1, salt2)",
+    "api_key: keys[provider1]",
+    "password: '%(password1)s'",
+    'password: "", "b1cdefgh"',
+    "password: required\\nby 2 of us",
 ]
 SLOW = ["a", "password ", "a-", "sk-", "eyJ", "eyJ.eyJaaaaaaaaaa.", "a:", "://a:", "-----BEGIN ", "secret:", "bearer "]
+SLOW += ["secret=a1", "secret='a1", 'secret=\\"', "secret=a1b2c3d4 ", "password=a.", "://a:b@", "secret is \\", "x'"]
 
 
 @pytest.mark.parametrize(("text", "kind"), SECRETS.items(), ids=lambda text: text[:12])
@@ -63,10 +71,52 @@ def test_a_secret_is_found_wherever_it_starts(text: str, before: str) -> None:
     assert scan.found(f"It says{before}{text}") == [SECRETS[text]]
 
 
+@pytest.mark.parametrize("sign", string.punctuation)
+def test_nothing_of_a_password_is_left(sign: str) -> None:
+    for secret in (f"Tr0ub4dor{sign}3xyz", f"x{sign}9abc12def", f"84736251{sign}3xyz", f"Tr0ub4dor{sign}" * 200):
+        texts = [f"password={secret}", f"the api key is {secret}"]
+        texts += [json.dumps({"db_password_prod": f"{secret} 3xyz"}), json.dumps(json.dumps({"password": secret}))]
+        if sign not in "'\\":
+            texts.append(f"password: '{secret} 3xyz'")
+        for text in texts:
+            if secret.startswith("x") and (sign in "([" or not scan.found(text)):
+                continue  # that could be a call, and so on, and a form that isn't known is not left in part
+            clean, count = scan.cleaned(f"{text} there")
+            assert count == 1 and "3xyz" not in clean and "dor" not in clean, text
+            assert clean.endswith(" there") or sign == "\\", text  # with this one, the quote may not end it
+
+
+@pytest.mark.parametrize("text", [text for text, kind in SECRETS.items() if kind != "a private key"])
+def test_nothing_of_a_long_secret_is_left(text: str) -> None:
+    end = "@db/x" if text.endswith("@db/x") else ""
+    long = text.removesuffix(end).rstrip("'\\\"}") + "Zq9" * (100 if end else 3000) + end
+    if SECRETS[text] not in ("an AWS key", "a Google key"):  # these have a fixed length
+        assert "Zq9" not in scan.cleaned(long)[0]
+
+
+def test_an_address_can_have_an_at_in_its_password() -> None:
+    assert scan.cleaned("redis://bob:" + "hunt@er2@db/x")[0] == "redis://[left out: a password in an address]@db/x"
+
+
 @pytest.mark.parametrize("text", HARMLESS)
 def test_other_text_is_left_alone(text: str) -> None:
     assert scan.found(text) == []
     assert scan.cleaned([text]) == ([text], 0)
+
+
+def test_a_tuple_is_a_list_and_what_json_has_not_is_refused() -> None:
+    secret = "password: " + "hunter2hunter"
+    assert scan.cleaned({"a": (secret, (1, None))}) == ({"a": ["[left out: a password]", [1, None]]}, 1)
+    for value in ({"x"}, secret.encode(), object()):
+        with pytest.raises(TypeError, match="JSON has no"):
+            scan.cleaned([value])
+
+
+def test_no_field_is_lost_with_its_name() -> None:
+    names = ["AKIA" + "ABCDEFGH1234567" + end for end in "1234"]
+    clean, count = scan.cleaned({name: at for at, name in enumerate(names)})
+    assert count == 4 and list(clean.values()) == [0, 1, 2, 3]
+    assert not scan.found(str(clean))
 
 
 def test_the_name_of_a_field_tells_a_password() -> None:
@@ -86,6 +136,8 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("password", "84736251", True),
         ("password", 84736251, True),
         ("passphrase", "correct horse battery staple", True),
+        ("db_password_prod", "Tr0ub4dor$3xyz", True),
+        ("db_password_prod", "Tr0ub4dor 3xyz", True),
         ("password", True, False),
         ("password", "[left out: an API key]", False),
         ("password", "required", False),

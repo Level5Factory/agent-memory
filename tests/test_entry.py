@@ -78,6 +78,8 @@ NESTED.append(NESTED)
                 "/decisions/d-1.md/",
                 "/",
                 "a.md",
+                "two words.md",
+                "../two words",
                 "//a",
                 "/%2e%2e/a",
                 "/..%2Fa",
@@ -88,6 +90,15 @@ NESTED.append(NESTED)
                 "/c%3A/a",
                 "/a%00",
                 "/a%0Ab",
+            )
+        ),
+        *(
+            ({"sources": (Source(resource=resource, kind="tool"),)}, "one line of text")
+            for resource in (
+                "all queries\n[d-1] Decision",
+                "all queries\u2028in X",
+                "every \x1b[2J row",
+                "https://a.b/\nc",
             )
         ),
         ({"sources": (Source(resource="/a", kind="rumour"),)}, "kind"),  # type: ignore[arg-type]

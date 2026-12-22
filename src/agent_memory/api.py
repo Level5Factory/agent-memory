@@ -40,6 +40,7 @@ __all__ = [
     "Item",
     "Kept",
     "Memory",
+    "Noted",
     "Outcome",
     "Preflight",
     "Reader",
@@ -146,15 +147,20 @@ class Explained(Answer):
     partial: bool = False
 
 
+@dataclass(frozen=True, kw_only=True)
+class Noted(Answer):
+    value: str | None = None  # None without a problem means that there is none, or that its time is over
+
+
 class Scratchpad(Protocol):
     """The working values of a session.  They end with it, and no other session and no recall ever sees them."""
 
-    def get(self, session: str, name: str) -> str | None: ...
+    def get(self, session: str, name: str) -> Noted: ...
 
-    def set(self, session: str, name: str, value: str, *, seconds: float) -> None:
+    def set(self, session: str, name: str, value: str, *, seconds: float) -> Answer:
         """Keep a value for this long at most."""
 
-    def clear(self, session: str) -> None:
+    def clear(self, session: str) -> Answer:
         """The session has ended."""
 
 

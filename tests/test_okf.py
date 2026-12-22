@@ -185,6 +185,9 @@ def test_links_are_checked_against_the_files() -> None:
     ]
     words = {"sources": {"resource": "all queries in BigQuery project X"}, "superseded_by": None}
     assert okf.problems(FIELDS | words, set()) == []  # nobody can follow these
+    assert okf.problems(FIELDS | {"sources": {"resource": "two words.md"}, "superseded_by": None}, set()) == [
+        "the source two words.md was not looked for, because it doesn't start at the top with /"
+    ]
     assert okf.problems(FIELDS | {"superseded_by": "/b%ff.md"}, {"/notes/a.md", "/b\ufffd.md"}) == [
         "the link /b%ff.md is not in UTF-8"
     ]

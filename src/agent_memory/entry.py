@@ -21,6 +21,7 @@ _ID = re.compile(r"[a-z0-9]([a-z0-9._-]{0,98}[a-z0-9])?", re.ASCII)
 _RESERVED = re.compile(r"index|log|(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.ASCII)  # by OKF, and by Windows
 _NOWHERE = ("", ".", "..")  # as a part of a path
 _UNSAFE = re.compile(r'[<>:"/\\|?*]|^[. ]|[. ]$')
+_BREAKS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")  # what ends a line, or controls a terminal
 _HALF = re.compile("[\ud800-\udfff]")  # of a character, which Python allows and no file can hold
 _TYPE = re.compile(r"[A-Z][A-Za-z]*( [A-Za-z]+)*", re.ASCII)
 
@@ -166,6 +167,8 @@ def problems(entry: Entry) -> list[str]:
             found.append(f"the {name} is {value!r}, and not one of {', '.join(allowed)}")
     if not all(_is_link(source.resource) or is_scope(source.resource) for source in entry.sources):
         found.append("a source is neither an address nor a path from the top of the record")
+    if any(_BREAKS.search(source.resource) for source in entry.sources):
+        found.append("a source has to be one line of text")
     found += [f"it replaces {id!r}, which can't be the id of an entry" for id in entry.replaces if not _is_name(id)]
     if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
         found.append("what replaced it is neither an id, nor an address or a path from the top of the record")
