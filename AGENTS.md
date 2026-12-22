@@ -13,3 +13,9 @@ What memory must do is in [`docs/SPEC.md`](docs/SPEC.md), the design in [`docs/A
 - **Licences.** Permissive ones only, such as MIT, BSD, Apache-2.0 or ISC. Code without a licence is not used.
 - **Changes.** Each pull request closes its issue. The main branch is never rewritten.
 - **Before you say that work is done:** `mypy src tests`, `ruff check .` and `pytest` pass. They need `pip install -e . pytest mypy ruff`.
+
+## Review and merge
+
+Mark a pull request ready when it is finished. Claude then reviews it, and it merges by itself once every check has passed. If it stays open after that, or if the workflow could give no review, use [these commands](https://github.com/Level5Factory/agent-infrastructure-operations#review-and-merge). They merge only what a fresh reviewer has approved and what has passed every check. Merge in no other way.
+
+Every review costs money. So keep the description short and true, mend everything that a review names in one push, and don't push for remarks that are not in the way.
