@@ -1,0 +1,361 @@
+"""What one session saves to the branch, the next one has, and nothing is lost or sent by mistake."""
+
+import errno
+import json
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from agent_memory import cli, contract, folder, project, sync
+from agent_memory.api import HERE
+from agent_memory.contract import AGENT, AT, LATER, PERSON, confirm, entry, event, propose
+from agent_memory.folder import Folder
+from agent_memory.standin import InMemory
+
+BRANCH = "agent-memory"
+ME = ("-c", "user.name=a", "-c", "user.email=a@example.com")
+
+
+def git(where: Path, *command: str) -> str:
+    done = subprocess.run(["git", *command], cwd=where, capture_output=True, encoding="utf-8", check=False)
+    assert not done.returncode, done.stderr
+    return done.stdout
+
+
+def trouble(memory: Folder, *names: str) -> str:
+    """The problem as every agent gets it.  These names are only for somebody on this machine."""
+    said, here = (sync.sync(memory, here=here).problem for here in (False, True))
+    assert here.startswith(said) and all(name in here and name not in said for name in names), (said, here)
+    assert str(memory.shelf.root.parent) not in said
+    return said
+
+
+@pytest.fixture(autouse=True)
+def only_our_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "none"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "none"))  # as in a hook of another repository
+    monkeypatch.delenv(project.SWITCH, raising=False)
+
+
+@pytest.fixture
+def remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.delenv("GIT_DIR")
+    git(tmp_path, "init", "--quiet", "--bare", "remote.git")
+    return tmp_path / "remote.git"
+
+
+@pytest.fixture
+def first(tmp_path: Path, remote: Path) -> Folder:
+    """A new memory, with its first entry saved."""
+    folder.create(tmp_path / "first")
+    git(tmp_path / "first", "init", "--quiet", "-b", BRANCH)
+    git(tmp_path / "first", "remote", "add", "origin", remote.as_uri())
+    memory = Folder(tmp_path / "first")
+    propose(memory, entry("d-1", key="newt"))
+    done = sync.sync(memory)
+    assert (done.saved, done.loaded, done.problem) == (3, 0, "")
+    return memory
+
+
+def clone(remote: Path, name: str, *more: str) -> Folder:
+    git(remote.parent, "clone", "--quiet", "--branch", BRANCH, *more, remote.as_uri(), name)
+    return Folder(remote.parent / name)
+
+
+def the_memory(memory: Folder) -> list[Path]:
+    root = memory.shelf.root
+    return sorted(path for path in root.rglob("*") if ".git" not in path.relative_to(root).parts)
+
+
+def synced(memory: Folder) -> tuple[int, int]:
+    done = sync.sync(memory)
+    assert not done.problem, done.problem
+    return done.saved, done.loaded
+
+
+def test_the_next_session_has_what_was_saved(first: Folder, remote: Path) -> None:
+    first.record([event("a1", 1, text="Saw a newt"), event("a1", 2, "task-closed")], AGENT)
+    assert synced(first) == (2, 0)
+    assert synced(first) == (0, 0)
+    second = clone(remote, "second")
+    assert set(contract.recalled(second, "newt")) == {"a1", "d-1"}
+    assert sorted(git(remote, "ls-tree", "-r", "--name-only", BRANCH).split()) == [
+        *(".gitattributes", "decisions/d-1.md", "episodes/a1.jsonl", "episodes/a1.md", "index.md"),
+    ]
+
+
+@pytest.mark.parametrize("more", [(), ("--depth", "1")])
+def test_two_sessions_at_the_same_time(first: Folder, remote: Path, more: tuple[str, ...]) -> None:
+    propose(first, entry("d-2"))
+    synced(first)
+    second = clone(remote, "second", *more)
+    propose(first, entry("d-3"))
+    propose(second, entry("d-4"))
+    confirm(second, "d-1")
+    assert synced(first) == (1, 0)
+    assert synced(second) == (2, 1)
+    assert synced(first) == (0, 2)
+    for memory in (first, second):
+        assert sorted(memory.shelf.root.glob("decisions/*.md"))[-1].name == "d-4.md"
+        assert memory.get("newt", HERE).entries[0].status == "confirmed"
+
+
+def test_someone_else_saves_in_the_same_moment(first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    second = clone(remote, "second")
+    propose(first, entry("d-2"))
+    propose(second, entry("d-3"))
+    there, once = sync._Branch._there, [True]
+
+    def late(branch: sync._Branch) -> str:
+        found = there(branch)
+        if once:
+            once.clear()
+            synced(second)
+        return found
+
+    monkeypatch.setattr(sync._Branch, "_there", late)
+    assert synced(first) == (1, 1)
+    assert (first.shelf.root / "decisions" / "d-3.md").exists()
+
+
+def test_the_same_entry_changed_on_both_sides(first: Folder, remote: Path) -> None:
+    second = clone(remote, "second")
+    first.settle("d-1", "confirmed", PERSON, at=AT)
+    second.settle("d-1", "withdrawn", PERSON, at=LATER)
+    propose(second, entry("d-2"))
+    synced(first)
+    for _ in range(2):  # nothing is half done, so it can be tried again
+        assert "a file was changed here and elsewhere" in trouble(second, "decisions/d-1.md")
+        explained = second.explain("d-1", HERE)
+        assert explained.entry and explained.entry.status == "withdrawn"
+        assert not git(second.shelf.root, "status", "--porcelain")
+    git(second.shelf.root, *ME, "merge", "--quiet", "-X", "ours", f"origin/{BRANCH}")
+    assert synced(second) == (2, 0)
+
+
+def test_two_changes_of_one_entry_are_never_put_together(first: Folder, remote: Path) -> None:
+    """A person would have confirmed a text that they never saw."""
+    second = clone(remote, "second")
+    propose(first, entry("d-2", body="\n".join(f"Line {n}." for n in range(20))))
+    synced(first)
+    synced(second)
+    confirm(second, "d-2")
+    synced(second)
+    path = first.shelf.root / "decisions" / "d-2.md"
+    path.write_text(path.read_text("utf-8").replace("Line 19.", "Line 19 is new."), "utf-8")
+    assert "a file was changed here and elsewhere" in trouble(first, "decisions/d-2.md")
+    explained = first.explain("d-2", HERE)
+    assert explained.entry and "is new" in explained.entry.body and explained.entry.status == "assumed"
+
+
+def test_a_change_never_ends_up_in_another_entry(first: Folder, remote: Path) -> None:
+    """Git's usual way to merge takes a new file that is like one that is gone for the same file."""
+    second = clone(remote, "second")
+    body = "\n".join(f"Line {n}." for n in range(20))
+    propose(first, entry("d-2", body=body))
+    synced(first)
+    synced(second)
+    confirm(second, "d-2")
+    synced(second)
+    assert not first.purge(["d-2"], PERSON).problem
+    propose(first, entry("d-3", body=body))
+    assert "a file was changed here and elsewhere" in trouble(first, "decisions/d-2.md")
+    explained = first.explain("d-3", HERE)
+    assert explained.entry and explained.entry.status == "assumed" and not explained.entry.confirmed
+
+
+def test_a_new_file_never_takes_the_place_of_one_that_moved(first: Folder, remote: Path) -> None:
+    """The same with a move that sync can't see as a change of the same file: only one side has touched each path."""
+    second = clone(remote, "second")
+    root = first.shelf.root
+    git(root, "mv", "decisions", "facts")
+    (second.shelf.root / "decisions" / "d-9.md").write_text("new", "utf-8")
+    synced(first)
+    assert "need a look" in sync.sync(second).problem
+    assert sorted(path.name for path in (second.shelf.root / "decisions").iterdir()) == ["d-9.md"]
+
+
+def test_two_decisions_for_the_same_key_are_noticed(first: Folder, remote: Path) -> None:
+    second = clone(remote, "second")
+    for memory, id in ((first, "d-2"), (second, "d-3")):
+        propose(memory, entry(id, key="pond"))
+        confirm(memory, id)
+    synced(first)
+    done = sync.sync(second)
+    assert (done.saved, done.loaded) == (1, 1)
+    assert done.problem == "it is saved and loaded, but 1 of the files need a look"
+    assert trouble(first, "/decisions/d-3.md: d-2 is confirmed for the key pond too") == done.problem
+    assert not second.settle("d-3", "withdrawn", PERSON, at=LATER).problem
+    assert synced(second) == (1, 0)
+
+
+def test_what_was_purged_is_gone_for_all(first: Folder, remote: Path) -> None:
+    second = clone(remote, "second")
+    assert not first.purge(["d-1"], PERSON).problem
+    assert synced(first) == (2, 0)
+    assert synced(second) == (0, 2)
+    assert second.explain("d-1", HERE).removed
+    assert "is taken" in second.propose(entry("d-1")).problem
+
+
+def test_a_secret_that_someone_wrote_by_hand_is_not_sent(first: Folder, remote: Path) -> None:
+    before = git(remote, "rev-parse", BRANCH)
+    path = first.shelf.root / "decisions" / "d-1.md"
+    clean = path.read_text("utf-8")
+    path.write_text(f"{clean}\nLog in with ghp_{'a1B2' * 9}\n", "utf-8")
+    assert "a file seems to hold a GitHub token" in trouble(first, "decisions/d-1.md")
+    assert "ghp_" not in sync.sync(first, here=True).problem
+    assert git(remote, "rev-parse", BRANCH) == before == git(first.shelf.root, "rev-parse", "HEAD")
+    path.write_text(clean, "utf-8")
+    assert synced(first) == (0, 0)
+
+
+@pytest.mark.parametrize("where", ["in a file", "in a file that is right again", "in the message"])
+def test_a_secret_that_someone_committed_by_hand_is_not_sent(first: Folder, remote: Path, where: str) -> None:
+    before = git(remote, "rev-parse", BRANCH)
+    root, secret = first.shelf.root, f"ghp_{'a1B2' * 9}"
+    path = root / "decisions" / "d-1.md"
+    clean = path.read_text("utf-8")
+    path.write_text(f"{clean}\nLog in{f' with {secret}' if where != 'in the message' else ''}\n", "utf-8")
+    git(root, *ME, "commit", "--quiet", "--all", "-m", f"With {secret}" if where == "in the message" else "x")
+    if where == "in a file that is right again":
+        path.write_text(clean, "utf-8")
+    assert "a commit seems to hold a GitHub token" in trouble(first, *(["d-1.md"] if "file" in where else []))
+    assert git(remote, "rev-parse", BRANCH) == before
+    git(root, "reset", "--quiet", "--hard", f"origin/{BRANCH}")
+    assert synced(first) == (0, 0)
+
+
+def test_a_file_that_git_ignores_is_not_forgotten(first: Folder, remote: Path, tmp_path: Path) -> None:
+    """A person may have told Git so, for all of their projects."""
+    (tmp_path / "ignored").write_text("*.jsonl\n", "utf-8")
+    git(first.shelf.root, "config", "core.excludesFile", str(tmp_path / "ignored"))
+    first.record([event("a1", 1)], AGENT)
+    assert "Git was told to ignore a file" in trouble(first, "episodes/a1.jsonl")
+    git(first.shelf.root, "config", "--unset", "core.excludesFile")
+    assert synced(first) == (2, 0)
+
+
+def test_secrets_that_were_left_out_of_events_do_not_stop_it(first: Folder) -> None:
+    data = {"password": "hunter2hunter2", "text": "password: hunter2hunter2", "more": ["a", {"api-key": "k9k9k9k9"}]}
+    assert first.record([event("a1", 1, "step", **data)], AGENT).secrets == 3
+    assert synced(first) == (2, 0)
+
+
+def test_only_the_memory_is_sent(first: Folder, remote: Path) -> None:
+    root = first.shelf.root
+    (root / "notes.txt").write_text("mine", "utf-8")
+    (root / "decisions" / ".d-9.md.swp").write_text("half", "utf-8")
+    propose(first, entry("d-2"))
+    assert synced(first) == (1, 0)
+    assert "notes" not in git(remote, "ls-tree", "-r", "--name-only", BRANCH)
+    git(root, "add", "notes.txt")
+    git(root, *ME, "commit", "--quiet", "-m", "x")
+    assert "holds more than a memory" in trouble(first, "notes.txt")
+
+
+@pytest.mark.parametrize("path", ["facts/x.md", ".agent-memory/unfinished.json", "removed"])
+def test_nothing_is_loaded_that_leads_elsewhere(first: Folder, remote: Path, path: str) -> None:
+    """Whoever can write to the branch could otherwise have any file read or changed, on every machine that loads it."""
+    second = clone(remote, "second").shelf.root
+    hash = git(second, "hash-object", "-w", "index.md").strip()
+    mode = "100644" if path.startswith(".agent") else "120000"
+    git(second, "update-index", "--add", "--cacheinfo", f"{mode},{hash},{path}")
+    git(second, *ME, "commit", "--quiet", "-m", "x")
+    git(second, "push", "--quiet")
+    before = the_memory(first)
+    assert "nothing was loaded" in trouble(first, path)
+    assert the_memory(first) == before
+
+
+def test_no_link_is_saved(first: Folder, remote: Path) -> None:
+    (first.shelf.root / "facts").mkdir()
+    try:
+        (first.shelf.root / "facts" / "x.md").symlink_to(remote / "HEAD")
+    except OSError:
+        pytest.skip("this system allows no links here")
+    assert "a file is a link" in trouble(first, "facts/x.md")
+    assert git(first.shelf.root, "diff", "--cached", "--name-only") == ""
+
+
+def test_nobody_is_named_in_the_history(first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for setting in ("user.email", "author.email", "committer.name"):
+        git(first.shelf.root, "config", setting, "ada@private.example")
+    git(first.shelf.root, "config", "commit.gpgSign", "true")
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "ada")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "ada@private.example")
+    propose(first, entry("d-2"))
+    synced(first)
+    assert set(git(remote, "log", "--format=%an %ae %cn %ce", BRANCH).split()) == {
+        "agent-memory",
+        "agent-memory@example.invalid",
+    }
+
+
+def test_the_ends_of_lines_stay_as_they_are(first: Folder, remote: Path) -> None:
+    git(first.shelf.root, "config", "core.autocrlf", "true")
+    second = clone(remote, "second", "-c", "core.autocrlf=true")
+    ours, theirs = ((memory.shelf.root / "decisions" / "d-1.md").read_bytes() for memory in (first, second))
+    assert ours == theirs
+
+
+def test_where_it_cannot_work(first: Folder, remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "only a memory in a folder" in sync.sync(InMemory()).problem
+    assert "there is no memory in" in trouble(Folder(tmp_path / "nowhere"), str(tmp_path))
+    folder.create(tmp_path / "plain")
+    plain = Folder(tmp_path / "plain")
+    assert "is in no Git repository" in trouble(plain)
+    git(tmp_path / "plain", "init", "--quiet", "-b", BRANCH)
+    assert "has no remote" in trouble(plain)
+    git(tmp_path / "plain", "remote", "add", "origin", remote.as_uri())
+    assert "is another memory" in trouble(plain)
+    folder.create(first.shelf.root / "deep")
+    assert "needs a Git repository of its own" in trouble(Folder(first.shelf.root / "deep"), str(tmp_path))
+    git(first.shelf.root, "checkout", "--quiet", "--detach")
+    assert "is on no branch" in trouble(first)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert "Git is not installed" in sync.sync(first).problem
+
+
+def test_a_failure_of_the_machine_is_an_answer(first: Folder, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*args: object, **more: object) -> None:
+        raise PermissionError(errno.EACCES, "nobody may start this", str(first.shelf.root))
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    assert sync.sync(first).problem == "nobody may start this"
+    assert str(first.shelf.root) in sync.sync(first, here=True).problem
+
+
+def test_a_remote_that_is_away(first: Folder, remote: Path) -> None:
+    remote.rename(remote.with_name("away.git"))
+    propose(first, entry("d-2"))
+    assert "it is kept here, but origin can't be reached" in trouble(first, "fatal: ")
+    remote.with_name("away.git").rename(remote)
+    assert synced(first) == (1, 0)
+
+
+def test_a_login_in_an_address_is_not_shown() -> None:
+    done = subprocess.CompletedProcess(
+        ["git"], 128, "", "fatal: unable to access 'https://ada:pw1@example.com/x.git/'\n"
+    )
+    assert sync._said(done) == "fatal: unable to access 'https://example.com/x.git/'"
+
+
+def test_the_command(first: Folder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    propose(first, entry("d-2"))
+    (first.shelf.root.parent / "home").mkdir()
+    monkeypatch.chdir(first.shelf.root.parent / "home")
+    Path(project.SETTINGS).write_text('folder = "../first"\n', "utf-8")
+    assert cli.main(["sync"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"saved": 1}
+    (first.shelf.root / "decisions" / "d-3.md").write_text("---\ntype: [\n---\n", "utf-8")
+    for more in ([], ["--here"]):
+        assert cli.main(["sync", *more]) == 2
+        problem = json.loads(capsys.readouterr().out)["problem"]
+        assert "1 of the files" in problem and ("d-3" in problem) == bool(more)
+    Path(project.SETTINGS).write_text('folder = "../none"\n', "utf-8")
+    assert cli.main(["sync"]) == 2
+    assert os.listdir() == [project.SETTINGS]

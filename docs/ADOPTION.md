@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** the settings, the command line, the MCP server and the copies for other tools are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
+**Status:** the parts "decisions" and "runs", saving to Git, copies for other tools, the command line and the MCP server are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 
@@ -77,7 +77,7 @@ agent-memory check shell "git push --force" --vendor anthropic
 }
 ```
 
-- `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `export`, `purge`, `mcp` and `problems`.
+- `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `sync`, `export`, `purge`, `mcp` and `problems`.
 - Every command that reads needs `--vendor`, the vendor of the model that will see the answer, or `--here`, if only a person or a model on the same machine will. `problems` only takes `--here`, because it names files that nobody can read, and those may be local only.
 - What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only. The MCP server doesn't do that.
 - `agent-memory standing --text` gives all that is confirmed and true now, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
@@ -102,6 +102,28 @@ agent-memory mcp --vendor anthropic --project /path/to/orchard
 - **If memory can't be used**, because a settings file has a mistake or `AGENT_MEMORY` is off, all tools for reading are there, and each says why.
 - **Settings count from its start.** The server reads `memory.toml` and `agent-policy.toml` once. After a change, such as a vendor that is taken out, start the agent again.
 - **Versions of the protocol.** 2026-07-28, and the older ones back to 2024-11-05, because agents don't all change at the same time.
+
+## Saving to Git
+
+The memory's folder can be a Git repository of its own, on a branch that holds nothing else. That keeps it for the next session, also when each session starts on a new machine. The repository has to be private, and the package can't check that.
+
+```sh
+cd ../orchard-memory                          # which init has made
+git init -b agent-memory
+git remote add origin https://example.com/orchard-memory.git
+cd ../orchard
+agent-memory sync                             # saves, and loads what others saved
+```
+
+A new machine starts with `git clone --branch agent-memory --single-branch https://example.com/orchard-memory.git` in the place that `memory.toml` names. After that, a session runs `agent-memory sync` before its work, and again each time a task is done.
+
+- **All of the memory is saved**, also what is local only, because that is kept from hosted models and not from the service that has the repository. A sealed project can be saved like this too, because the repository is the place of its memory and no copy for others.
+- **Whoever may push to the repository can change any entry**, also one that a person has confirmed. So only those get this right who may decide for the project.
+- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody merges the branch by hand. If both confirm an entry for the same key, `sync` says so. It names the files only with `--here`, for somebody on this machine, because a hosted model may have no right to know them.
+- **Nothing is sent that looks like a password or a key**, also if a person wrote it into a file or committed it by hand.
+- **The commits that `sync` makes name nobody.** Their author is always `agent-memory`, and they are not signed.
+- **Nothing is left out in silence.** If Git was told to ignore a file of the memory, `sync` stops and says so.
+- **A purge does not reach the history.** Older commits still hold what was purged. To remove it there as well, a person has to replace the branch by one without a history, and a leaked password or key always has to be replaced.
 
 ## A copy for other tools
 

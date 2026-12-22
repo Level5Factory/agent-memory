@@ -40,6 +40,7 @@ LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
 PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
+KEPT = ("index.md", ".gitattributes", *PLACES, REMOVED)  # all that Git has to keep
 WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
 _INDEX = 2  # changes with the tables below, and then the index is built again
 _TABLES = """
@@ -135,6 +136,9 @@ def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     if not (root / "index.md").exists():
+        if not (root / ".gitattributes").exists():
+            # Git leaves the ends of the lines as they are, on Windows too.
+            _put(root / ".gitattributes", b"* -text\n", root / f".gitattributes.{os.getpid()}.new")
         about = "Written by agent-memory. Each file is an entry in the Open Knowledge Format.\n"
         text = okf.write({"okf_version": okf.VERSION, "title": title, MARK: LAYOUT}, about)
         _put(root / "index.md", text.encode(), root / f".index.md.{os.getpid()}.new")

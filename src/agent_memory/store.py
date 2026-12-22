@@ -3,6 +3,7 @@
 A shelf only keeps and finds things.  All rules are here, so that they are written once.
 """
 
+import contextlib
 import functools
 import hashlib
 import json
@@ -447,9 +448,21 @@ class Store:
             return [self._entry(id) for id in sorted({*ids, *self.shelf.citing(ids)})]
 
     def problems(self) -> dict[str, str]:
-        """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
+        """The files that can't be read, and entries that contradict each other, as after two people's work was merged.
+
+        This is for whoever puts them right, and not for a hosted model.
+        """
         with self.shelf.use():
-            return dict(self.shelf.unread())
+            found = dict(self.shelf.unread())
+            confirmed: dict[str, list[Entry]] = {}
+            for id in sorted(self.shelf.ids()):
+                with contextlib.suppress(Refused):  # it is among the files that can't be read
+                    entry = self._entry(id)
+                    others = confirmed.setdefault(entry.key, []) if entry.key and entry.status == "confirmed" else []
+                    if both := [other.id for other in others if overlap(entry, other)]:
+                        found[files.path(entry.type, id)] = f"{both[0]} is confirmed for the key {entry.key} too"
+                    others.append(entry)
+            return found
 
     def everything(self, reader: Reader) -> list[tuple[Entry, list[Event]]]:
         """All that this reader may see, with the events of each run, for a copy that leaves the memory.

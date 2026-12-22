@@ -79,8 +79,8 @@ def record_of(root: Path) -> dict[str, bytes]:
 
 def test_the_files_are_where_the_documents_say(root: Path) -> None:
     filled(root)
-    names = ["decisions/d-1.md", "decisions/d-2.md", "episodes/a1.jsonl", "episodes/a1.md", "index.md", "rules/r-1.md"]
-    assert sorted(record_of(root)) == names
+    entries = ["decisions/d-1.md", "decisions/d-2.md", "episodes/a1.jsonl", "episodes/a1.md", "rules/r-1.md"]
+    assert sorted(record_of(root)) == sorted([".gitattributes", "index.md", *entries])
     assert (root / ".agent-memory" / ".gitignore").read_text() == "*\n"
 
 

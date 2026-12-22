@@ -101,7 +101,7 @@ Every pull request runs the tests that need no model. Tests that call a model ru
 | Consolidation slowly makes memory worse | Episodes are never edited, and summaries have to match raw episodes on the tests |
 | A learned rule blocks good work | New rules start as warnings, are tested against recorded successes, and retire if they keep misfiring |
 | Cloud sessions are wiped and take their memory with them | Each session saves its files to Git as it goes. Phase 1 also has to show that such sessions may push to the memory branch. |
-| A purged secret lives on in a derived memory or a copy | Every derived memory lists its sources, so a purge follows them. It also rewrites the memory branch, which holds no code. A leaked credential is replaced as well. |
+| A purged secret lives on in a derived memory or a copy | Every derived memory lists its sources, so a purge follows them. A person also replaces the memory branch, which holds no code, by one without a history. A leaked credential is replaced as well. |
 | Extraction runs up model costs | It runs only when a task closes, under a spending cap set per project |
 | OKF changes, or is given up | It is below version 1.0 and one company started it. Everything about it is in one module, each record names its version, and the files stay readable Markdown without it. |
 | Private memory reaches a vendor that may train on it | A vendor list for each project, terms checked by account, and entries marked local only |

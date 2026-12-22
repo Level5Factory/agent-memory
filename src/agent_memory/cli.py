@@ -17,6 +17,7 @@ from agent_memory.export import export
 from agent_memory.policy import PARTS
 from agent_memory.server import Server
 from agent_memory.store import EPISODE, Refused, Store, plain
+from agent_memory.sync import sync
 
 DONE, STOP, NOT_DONE = 0, 1, 2
 CODES = f"""\
@@ -120,7 +121,7 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("folder", type=Path, help="that is not there yet, outside of a public repository")
     read(command)
 
-    command = add("purge", _purge, "really delete entries and all that cites them, for a secret or personal data")
+    command = add("purge", _purge, "really delete entries and all that cites them; older versions in Git stay")
     command.add_argument("ids", nargs="+", metavar="ID")
     command.add_argument("--by", required=True, help=f"{PERSON} and a name")
 
@@ -129,9 +130,14 @@ def _parser() -> argparse.ArgumentParser:
     write(command, always=False)
     read(command, text=False)
 
-    command = add("problems", _problems, "list the files that can't be read, and why, for whoever repairs them")
-    # Nobody knows what is in them, so no hosted model may get their names.
-    command.add_argument("--here", action="store_true", required=True, help="only somebody on this machine sees it")
+    here = "only somebody on this machine sees it"
+    command = add("sync", _sync, "save to and load from the branch of a private Git repository that the memory is on")
+    command.add_argument("--here", action="store_true", help=f"name the files that make trouble, because {here}")
+
+    more = "list the files that can't be read, and the entries that contradict each other, for whoever puts them right"
+    command = add("problems", _problems, more)
+    # Nobody knows what is in a file that can't be read, so no hosted model may get its name.
+    command.add_argument("--here", action="store_true", required=True, help=here)
     return parser
 
 
@@ -231,6 +237,10 @@ def _mcp(arguments: argparse.Namespace) -> int:
     author = _author(arguments) if arguments.write else None
     Server(_memory(arguments), _reader(arguments), author, now).serve(sys.stdin, sys.stdout)
     return DONE
+
+
+def _sync(arguments: argparse.Namespace) -> int:
+    return _answer(sync(_memory(arguments), here=arguments.here))
 
 
 def _problems(arguments: argparse.Namespace) -> int:
