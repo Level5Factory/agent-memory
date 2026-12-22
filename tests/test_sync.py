@@ -204,12 +204,12 @@ def test_what_was_purged_is_gone_for_all(first: Folder, remote: Path) -> None:
 def test_a_secret_that_someone_wrote_by_hand_is_not_sent(first: Folder, remote: Path) -> None:
     before = git(remote, "rev-parse", BRANCH)
     path = first.shelf.root / "decisions" / "d-1.md"
-    clean = path.read_text("utf-8")
-    path.write_text(f"{clean}\nLog in with ghp_{'a1B2' * 9}\n", "utf-8")
+    clean = path.read_bytes()
+    path.write_bytes(clean + f"\nLog in with ghp_{'a1B2' * 9}\n".encode())
     assert "a file seems to hold a GitHub token" in trouble(first, "decisions/d-1.md")
     assert "ghp_" not in sync.sync(first, here=True).problem
     assert git(remote, "rev-parse", BRANCH) == before == git(first.shelf.root, "rev-parse", "HEAD")
-    path.write_text(clean, "utf-8")
+    path.write_bytes(clean)  # as text, Windows would end each line in another way
     assert synced(first) == (0, 0)
 
 
@@ -326,7 +326,7 @@ def test_a_failure_of_the_machine_is_an_answer(first: Folder, monkeypatch: pytes
 
     monkeypatch.setattr(subprocess, "run", fail)
     assert sync.sync(first).problem == "nobody may start this"
-    assert str(first.shelf.root) in sync.sync(first, here=True).problem
+    assert repr(str(first.shelf.root)) in sync.sync(first, here=True).problem
 
 
 def test_a_remote_that_is_away(first: Folder, remote: Path) -> None:
