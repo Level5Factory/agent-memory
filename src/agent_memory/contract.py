@@ -432,12 +432,16 @@ def get_puts_first_what_is_true_now(make: Make) -> None:
 
 @promise
 def propose_needs_a_source(make: Make) -> None:
-    """A suggestion is refused and not kept if it lacks a source, a time or a sound name, or calls itself confirmed."""
+    """A suggestion is refused and not kept if it lacks a source, a time or a sound name, or calls itself confirmed.  So
+    is one that cites or replaces what is not there."""
     memory = make(None)
     sure = entry("d-2")
     for wrong in (
         entry("d-1", sources=()),
-        entry("d-1", sources=(Source(resource="../decisions/d-9.md", kind="tool"),)),
+        *(
+            entry("d-1", sources=(Source(resource=path, kind="tool"),))
+            for path in ("../decisions/d-9.md", "/decisions/d-9.md", "/decisions/", "/")
+        ),
         replace(sure, status="confirmed", confirmed=(Confirmation(by=PERSON, at=AT),)),
         replace(sure, settled_by=PERSON),
         replace(sure, dropped_at=LATER),

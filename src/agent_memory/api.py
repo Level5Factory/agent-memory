@@ -185,7 +185,8 @@ class Memory(Protocol):
         Each text shows the entry's status, dates and sources, and nothing that it says can look like another entry.
 
         This holds for every call with a reader: a hosted one gets nothing at all if its vendor is not on the project's
-        list, and never an entry that is marked local only or cites one that is, nor its id.
+        list, and never an entry that is marked local only or cites one that is, nor its id.  The same holds for what is
+        named and can't be read, for example because its file is gone.
         """
 
     def preflight(self, action: Action, reader: Reader) -> Preflight:
@@ -207,6 +208,7 @@ class Memory(Protocol):
 
     def propose(self, entry: Entry) -> Kept:
         """Suggest an entry.  It has to name a source and hold no password or key, and stays assumed until `settle`.
+        A source that is a path has to lead to another entry of this memory.
 
         It can't be an episode, because only `record` makes one.
         """

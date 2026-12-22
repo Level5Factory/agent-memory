@@ -67,6 +67,12 @@ _USES = """
         id TEXT PRIMARY KEY, recalled INTEGER NOT NULL, helped INTEGER NOT NULL, hurt INTEGER NOT NULL
     );
 """
+# What an entry names and nobody can read, for example because its file is gone or was moved, may be local only too.
+_HIDDEN = """
+    SELECT id FROM entry WHERE local
+    UNION SELECT cited FROM cites WHERE cited NOT IN (SELECT id FROM entry)
+    UNION SELECT other FROM tied WHERE other NOT IN (SELECT id FROM entry)
+"""
 _CITING = """
     WITH RECURSIVE more (id) AS (
         SELECT value FROM json_each(?) UNION SELECT cites.id FROM cites JOIN more ON cites.cited = more.id
@@ -208,7 +214,7 @@ class Files:
         return self._entries(query, _list(ids))
 
     def local_only(self) -> list[str]:
-        return [id for (id,) in self._db.execute("SELECT id FROM entry WHERE local")]
+        return [id for (id,) in self._db.execute(_HIDDEN)]
 
     def citing(self, ids: Collection[str]) -> set[str]:
         return {id for (id,) in self._db.execute(_CITING, (_list(ids),))}
@@ -599,6 +605,10 @@ def _put(path: Path, data: bytes, new: Path) -> None:
     new.unlink(missing_ok=True)
     try:
         with new.open("xb") as file:  # never one that is there, because it could be a link
+            with contextlib.suppress(FileNotFoundError):  # who may read the old one may read this one, and nobody else
+                mode = stat.S_IMODE(path.stat().st_mode)
+                if mode != stat.S_IMODE(new.stat().st_mode):
+                    new.chmod(mode)
             file.write(data)
         for wait in (0.01, 0.1, 0.5, None):
             try:

@@ -4,6 +4,7 @@ import contextlib
 import itertools
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -644,6 +645,65 @@ def test_nobody_knows_if_a_broken_file_is_local_only(root: Path) -> None:
     assert "d-3" in contract.recalled(memory, "otter", hosted)
     (root / "decisions" / "d-2.md").write_text("broken", "utf-8")
     assert "d-3" not in [item.entry.id for item in memory.recall("otter", 1000, hosted).items]
+
+
+def into_a_folder(path: Path) -> None:
+    path.with_suffix("").mkdir()
+    path.rename(path.with_suffix("") / path.name)
+
+
+MOVES: dict[str, Any] = {
+    "into a folder": into_a_folder,
+    "out of the memory": lambda path: path.rename(path.parent.parent / path.name),
+    "to big letters": lambda path: path.rename(path.with_suffix(".MD")),
+    "to another name": lambda path: path.rename(path.with_name("d-8.md")),
+    "to no name": Path.unlink,
+}
+
+
+@pytest.mark.parametrize("move", MOVES)
+def test_what_names_a_file_that_was_moved_goes_to_no_hosted_model(root: Path, move: str) -> None:
+    """It may have been local only, and nobody can say so any more."""
+    memory = filled(root)
+    contract.propose(memory, entry("our-pond", title="The otter's pond", local_only=True))
+    links = ("/decisions/our-pond.md", "/decisions/our-pond.md#why", "https://example.com/pond")
+    for number, link in enumerate(links, 3):
+        sources = (Source(resource=link, kind="model"),)
+        contract.propose(memory, entry(f"d-{number}", title="What the otter ate", sources=sources))
+    contract.propose(memory, entry("d-6", title="The otter's river", replaces=("our-pond",)))
+    contract.propose(memory, entry("d-7", sources=(Source(resource="/decisions/d-3.md", kind="model"),)))
+    hosted = Reader(vendor=contract.ALLOWED)
+
+    def seen() -> str:
+        answers = [memory.recall("otter ate river", 1000, hosted), memory.get("otter", hosted)]
+        return repr([*answers, *(memory.explain(f"d-{number}", hosted) for number in range(3, 8))])
+
+    for _ in range(2):
+        assert "our-pond" not in seen()
+        assert set(re.findall(r"id='(d-[3-7])'", seen())) == {"d-5", "d-6"}
+        if (root / "decisions" / "our-pond.md").exists():
+            MOVES[move](root / "decisions" / "our-pond.md")
+    assert {"d-3", "d-4", "d-7"} <= {id for id in ("d-3", "d-4", "d-7") if memory.explain(id, HERE).entry}
+
+
+@pytest.mark.parametrize("link", ["/decisions/", "/", "/decisions", "/Decisions/D-1.md", "/tables/ponds.md"])
+def test_what_cites_something_unknown_goes_to_no_hosted_model(root: Path, link: str) -> None:
+    memory = filled(root)
+    sources = json.dumps([{"resource": link}])
+    (root / "facts").mkdir()
+    (root / "facts" / "f-1.md").write_text(f"---\ntype: Fact\nsources: {sources}\n---\n\nOtters\n", "utf-8")
+    assert not memory.problems()
+    assert memory.explain("f-1", HERE).entry and not memory.explain("f-1", Reader(vendor=contract.ALLOWED)).entry
+
+
+@pytest.mark.parametrize("mode", [0o600, 0o660, 0o644])
+def test_a_file_keeps_its_mode(root: Path, mode: int) -> None:
+    memory = filled(root)
+    path = root / "decisions" / "d-2.md"
+    path.chmod(mode)
+    before = path.stat().st_mode
+    assert not memory.settle("d-2", "withdrawn", contract.PERSON, at=contract.LATER).problem
+    assert b"withdrawn" in path.read_bytes() and path.stat().st_mode == before
 
 
 @pytest.mark.parametrize("text", [None, "# Notes\n", '---\nx-agent-memory-layout: "2"\n---\n'])

@@ -43,7 +43,7 @@ from agent_memory.api import (
     size,
 )
 from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
-from agent_memory.files import successor
+from agent_memory.files import cited, successor
 from agent_memory.okf import moment
 from agent_memory.policy import Policy
 
@@ -110,7 +110,7 @@ class Shelf(Protocol):
         """The entries that name one of these as what they replace, or as what replaced them."""
 
     def local_only(self) -> Collection[str]:
-        """The ids of the entries that are marked local only."""
+        """The ids of the entries that are marked local only, and of those that others name and nobody can read."""
 
     def citing(self, ids: Collection[str]) -> set[str]:
         """These ids, and those of all that cites one of them, directly or through others."""
@@ -303,6 +303,9 @@ class Store:
                 wrong.append(f"it can't be written to a file: {error}")
         if not wrong and (self.shelf.is_gone(entry.id) or self.shelf.get(entry.id)):
             wrong.append(f"the id {entry.id} is taken")
+        for source in entry.sources if not wrong else ():
+            if (id := cited(source.resource)) and not self.shelf.get(id):
+                wrong.append(f"it cites {id}, which is not there")
         for id in entry.replaces if not wrong else ():
             old = self.shelf.get(id)
             if not old:
