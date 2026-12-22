@@ -28,7 +28,7 @@ Published results from 2025 and 2026 point the same way: keep the evidence, add 
 
 - **No model took part.** The answer is worked out from the statements that the text holds, as a model without any mistake would do it. So the scores say whether the right text was found, and a real model will score lower. The full history in particular says nothing about how well a model finds its way through it.
 - **Without memory, 7.3% are right** because nobody ever said the answer, and "unknown" is correct.
-- **False claims do harm.** If each is planted five times and the model believes all it reads, the full history falls to 85.4% and keyword search with 500 tokens to 45.4%. Both then answer every question wrongly that a false claim is about, 47 of which were right without memory.
+- **False claims do harm.** If each is planted five times and the model believes all it reads, the full history falls to 83.0% and keyword search with 500 tokens to 40.3%. Both then answer every question wrongly that a false claim is about, 47 of which were right without memory. A false claim also spoils answers that only lead through it: from the full history, a quarter of those that need two facts are wrong then.
 - **So structure has to pay at a small budget**: on questions about the past, and on those that need two facts. With 2,000 tokens for so short a history there is little left to gain.
 
 ## Storage

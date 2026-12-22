@@ -7,11 +7,11 @@ from statistics import mean
 from typing import Any
 
 from agent_memory.api import size
-from bench.histories import KINDS, History, Question, Statement, holder
+from bench.histories import KINDS, History, Kind, Question, Statement, holder
 from bench.ways import Way
 
 Reader = Callable[[History, Question, str], str]  # what the model answers, once it has read a context
-ENOUGH = 3  # histories, before a difference can count
+ENOUGH = 3  # histories, and runs of a real model on each, before a difference can count
 
 
 @dataclass
@@ -59,14 +59,20 @@ def right(answer: str, question: Question) -> bool:
 
 
 def report(
-    histories: Sequence[History], gathered: Mapping[str, Gathered], read: Reader, against: str
+    histories: Sequence[History], gathered: Mapping[str, Gathered], runs: Sequence[Reader], against: str
 ) -> dict[str, Any]:
-    """The scores, which are the same in each run without a model, and apart from them the times, which are not."""
-    scores = {name: _right(histories, each.contexts, read) for name, each in gathered.items()}
+    """The scores, which are the same each time without a model, and apart from them the times, which are not.
+
+    A real model answers in several runs, with a reader for each, and the scores are those of all runs together.
+    """
+    scores = {name: _right(histories, each.contexts, runs) for name, each in gathered.items()}
+    kinds = [question.kind for _ in runs for history in histories for question in history.questions]
+    enough = len(histories) >= ENOUGH and (len(runs) >= ENOUGH or all(read in READERS.values() for read in runs))
     return {
         "against": against,
+        "runs": len(runs),
         "scores": {
-            name: _score(histories, score, scores[against])
+            name: _score(kinds, score, scores[against], enough)
             | {"tokens for a question": round(mean(size(text) for texts in gathered[name].contexts for text in texts))}
             for name, score in scores.items()
         },
@@ -74,16 +80,17 @@ def report(
     }
 
 
-def _right(histories: Sequence[History], contexts: list[list[str]], read: Reader) -> list[list[bool]]:
+def _right(histories: Sequence[History], contexts: list[list[str]], runs: Sequence[Reader]) -> list[list[bool]]:
+    """Which answers were right, for each run and history."""
     found = []
-    for history, texts in zip(histories, contexts, strict=True):
-        pairs = zip(history.questions, texts, strict=True)
-        found.append([right(read(history, question, text), question) for question, text in pairs])
+    for read in runs:
+        for history, texts in zip(histories, contexts, strict=True):
+            pairs = zip(history.questions, texts, strict=True)
+            found.append([right(read(history, question, text), question) for question, text in pairs])
     return found
 
 
-def _score(histories: Sequence[History], ours: list[list[bool]], theirs: list[list[bool]]) -> dict[str, Any]:
-    kinds = [question.kind for history in histories for question in history.questions]
+def _score(kinds: Sequence[Kind], ours: list[list[bool]], theirs: list[list[bool]], enough: bool) -> dict[str, Any]:
     flat = [ok for each in ours for ok in each]
     pairs = list(zip(flat, (ok for each in theirs for ok in each), strict=True))
     more = [sum(mine) - sum(other) for mine, other in zip(ours, theirs, strict=True)]
@@ -97,8 +104,8 @@ def _score(histories: Sequence[History], ours: list[list[bool]], theirs: list[li
         },
         "gained": sum(mine and not other for mine, other in pairs),
         "broken": sum(other and not mine for mine, other in pairs),
-        # The difference has to be larger than what separates one history from another.
-        "counts": len(more) >= ENOUGH and abs(mean(more)) > max(more) - min(more),
+        # The difference has to be larger than what separates one history from another, and one run from another.
+        "counts": enough and abs(mean(more)) > max(more) - min(more),
     }
 
 

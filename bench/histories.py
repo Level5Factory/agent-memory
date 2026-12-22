@@ -181,7 +181,7 @@ def _questions(
     found: list[Question] = []
 
     def ask(kind: Kind, path: tuple[str, ...], at: date, known: date) -> None:
-        what = path[0] if path[0][0].islower() else f"the {path[0]}"
+        what = f"the {path[0]}"
         for role in path[1:]:
             what = f"the {role} of {what}"
         when = "today" if at == end else f"on {at}"
@@ -194,7 +194,9 @@ def _questions(
         if (subject, role) in silent:
             ask("never told", (subject, role), end, end)
             continue
-        ask("claimed" if claimed and number % 4 == 1 else "now", (subject, role), end, end)
+        # One role of each subject, and the next one of the next subject, so that all of them get their turn.
+        turn = (number + number // len(_ROLES)) % len(_ROLES)
+        ask("claimed" if claimed and turn == 1 else "now", (subject, role), end, end)
         days = [START + timedelta(days=day) for day in range(10, (end - START).days)]
         own = [each for each in truth if (each.subject, each.role) == (subject, role)]
         was = {day: holder(own, (subject, role), day, end) for day in days}

@@ -1,9 +1,11 @@
 """python -m bench: does a memory help, and compared with what?"""
 
 import argparse
+import hashlib
 import importlib
 import json
 import sys
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -24,17 +26,19 @@ def main(arguments: Sequence[str]) -> int:
         return _stop(str(error))
     if given.against not in ways:
         return _stop(f"--against has to be one of: {', '.join(ways)}")
+    if len(set(given.seeds)) < len(given.seeds):
+        return _stop("--seeds names one twice, and the same history again proves nothing more")
     if given.questions:
         made = [replace(each, questions=_some(each.questions, given.questions)) for each in made]
     try:
         gathered = run.gather(made, ways, given.budget)
     except RuntimeError as error:
         return _stop(str(error))
-    read = run.READERS[given.reader]
+    runs = [run.READERS[given.reader]]
     if given.command:
         if given.price is None:
             return _stop("a model needs --price, in dollars for a million tokens in and a million tokens out")
-        model = Model(given.command, given.answers)
+        model = Model(given.command, given.answers, given.runs)
         prompts = [
             prompt(question, text)
             for each in gathered.values()
@@ -50,8 +54,8 @@ def main(arguments: Sequence[str]) -> int:
             model.ask(prompts)
         except RuntimeError as error:
             return _stop(f"the run stopped, and the answers so far are in {given.answers}: {error}")
-        read = model
-    found = run.report(made, gathered, read, given.against)
+        runs = model.readers()
+    found = run.report(made, gathered, runs, given.against)
     print(json.dumps(found, indent=2) if given.json else table(found))
     return 0
 
@@ -77,27 +81,32 @@ def _parser() -> argparse.ArgumentParser:
     add = parser.add_argument
     add("--store", action="append", default=[], metavar="MODULE:NAME", help="a memory to judge, made by calling this")
     add("--against", default="no memory", metavar="WAY", help="what gained and broken are counted against")
-    add("--budget", type=_count, default=500, help="the tokens that may be read for a question (default: 500)")
+    add("--budget", type=_at_least(0), default=500, help="the tokens that may be read for a question (default: 500)")
     add("--reader", choices=run.READERS, default="careful", help="what stands for the model (default: careful)")
     add("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5], help="one history for each (default: 1 to 5)")
     add("--places", type=int, default=12, help="how much a history is about (default: 12)")
     add("--days", type=int, default=360, help="how long a history is (default: 360)")
-    add("--claims", type=_count, default=0, help="how often each false claim comes back (default: 0, so none)")
-    add("--questions", type=_count, default=0, help="ask only so many for each history (default: 0, so all)")
+    add("--claims", type=_at_least(0), default=0, help="how often each false claim comes back (default: 0, so none)")
+    add("--questions", type=_at_least(1), help="ask only so many for each history (default: all)")
     add("--json", action="store_true", help="print all numbers as JSON")
     why = "It costs money. Without --spend-up-to, you only see the estimate."
     model = parser.add_argument_group("a real model", why)
     model.add_argument("--price", type=float, nargs=2, metavar=("IN", "OUT"), help="dollars for a million tokens")
-    model.add_argument("--answer-tokens", type=_count, default=1000, help="for one answer, thinking included (1000)")
+    model.add_argument("--answer-tokens", type=_at_least(1), default=1000, help="for one answer with thinking (1000)")
+    about = f"how often to ask each question (default: {run.ENOUGH}, and with less no difference counts)"
+    model.add_argument("--runs", type=_at_least(1), default=run.ENOUGH, help=about)
     model.add_argument("--spend-up-to", type=float, metavar="DOLLARS", help="start if the estimate is not above this")
     model.add_argument("--answers", type=Path, default=Path("bench-answers.jsonl"), help="where the answers are saved")
     add("command", nargs="*", help="after --, a program that reads a prompt from its input and prints the answer")
     return parser
 
 
-def _count(text: str) -> int:
-    if (number := int(text)) < 0:
-        raise argparse.ArgumentTypeError("it can't be less than 0")
+def _at_least(least: int) -> Callable[[str], int]:
+    def number(text: str) -> int:
+        if (given := int(text)) < least:
+            raise argparse.ArgumentTypeError(f"it can't be less than {least}")
+        return given
+
     return number
 
 
@@ -110,8 +119,15 @@ def _store(name: str) -> Callable[[], Way]:
 
 
 def _some(questions: Sequence[histories.Question], count: int) -> tuple[histories.Question, ...]:
-    """Questions from all over the history, so that every kind is among them."""
-    return tuple(questions[place * len(questions) // count] for place in range(min(count, len(questions))))
+    """Questions from all over the history, and of each kind as many as of any other, as long as there are more."""
+    mixed = sorted(questions, key=lambda question: hashlib.sha256(question.text.encode()).digest())
+    before = Counter[str]()
+    turns = []
+    for question in mixed:
+        turns.append((before[question.kind], question))
+        before[question.kind] += 1
+    turns.sort(key=lambda turn: turn[0])
+    return tuple(question for _, question in turns[:count])
 
 
 def _stop(why: str) -> int:

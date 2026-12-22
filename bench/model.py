@@ -1,7 +1,8 @@
 """Puts the questions to a real model, through any program that reads a prompt and prints the answer.
 
-That costs money, so nothing is sent before somebody has seen the estimate and set a limit.  Every answer is saved, and
-no question is paid for twice.
+That costs money, so nothing is sent before somebody has seen the estimate and set a limit.  A model can answer the same
+question in another way each time, so each is asked in several runs.  Every answer is saved as soon as it is there, and
+none is paid for twice.
 """
 
 import contextlib
@@ -9,12 +10,13 @@ import hashlib
 import json
 import subprocess
 from collections.abc import Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
 from agent_memory.api import size
 from bench.histories import History, Question
+from bench.run import Reader
 
 PROMPT = """Answer the question from the notes alone. Reply with one name and nothing else.
 Reply with the word unknown if the notes don't say it.
@@ -44,8 +46,9 @@ class Estimate:
 
 
 class Model:
-    def __init__(self, command: Sequence[str], saved: Path) -> None:
+    def __init__(self, command: Sequence[str], saved: Path, runs: int = 1) -> None:
         self._command = list(command)
+        self._runs = runs
         self._file = saved
         self._answers: dict[str, str] = {}
         for line in saved.read_text("utf-8").split("\n") if saved.exists() else []:
@@ -53,13 +56,20 @@ class Model:
                 each = json.loads(line)
                 self._answers[each["key"]] = each["answer"]
 
-    def __call__(self, history: History, question: Question, context: str) -> str:
-        return self._answers[self._key(prompt(question, context))]
+    def readers(self) -> list[Reader]:
+        """What the model answered, in each run."""
+        return [self._reader(run) for run in range(self._runs)]
+
+    def _reader(self, run: int) -> Reader:
+        def read(history: History, question: Question, context: str) -> str:
+            return self._answers[self._key(run, prompt(question, context))]
+
+        return read
 
     def estimate(self, prompts: Iterable[str], *, price_in: float, price_out: float, answer: int) -> Estimate:
         """With prices in dollars for a million tokens, and the tokens that an answer may take, thinking included."""
         waiting = self._waiting(prompts)
-        tokens_in, tokens_out = sum(map(size, waiting)), answer * len(waiting)
+        tokens_in, tokens_out = sum(size(text) for _, text in waiting), answer * len(waiting)
         dollars = (tokens_in * price_in + tokens_out * price_out) / 1_000_000
         return Estimate(questions=len(waiting), tokens_in=tokens_in, tokens_out=tokens_out, dollars=dollars)
 
@@ -68,22 +78,23 @@ class Model:
         waiting = self._waiting(prompts)
         with self._file.open("a", encoding="utf-8", newline="\n") as file, ThreadPoolExecutor(at_once) as pool:
             for start in range(0, len(waiting), at_once):  # so that no more is sent once something fails
-                asked = {text: pool.submit(self._run, text) for text in waiting[start : start + at_once]}
-                failed: Exception | None = None
-                for text, answer in asked.items():
-                    try:
-                        self._answers[self._key(text)] = answer.result()
-                    except RuntimeError as error:
+                batch = waiting[start : start + at_once]
+                asked = {pool.submit(self._run, text): self._key(run, text) for run, text in batch}
+                failed: BaseException | None = None
+                for answer in as_completed(asked):
+                    if error := answer.exception():
                         failed = error
-                    else:
-                        # On a new line, whatever a run that was killed has left there.
-                        file.write("\n" + json.dumps({"key": self._key(text), "answer": answer.result()}))
-                        file.flush()
+                        continue
+                    self._answers[asked[answer]] = answer.result()
+                    # On a new line, whatever a run that was killed has left there.
+                    file.write("\n" + json.dumps({"key": asked[answer], "answer": answer.result()}))
+                    file.flush()
                 if failed:
                     raise failed
 
-    def _waiting(self, prompts: Iterable[str]) -> list[str]:
-        return [text for text in dict.fromkeys(prompts) if self._key(text) not in self._answers]
+    def _waiting(self, prompts: Iterable[str]) -> list[tuple[int, str]]:
+        asked = [(run, text) for text in dict.fromkeys(prompts) for run in range(self._runs)]
+        return [(run, text) for run, text in asked if self._key(run, text) not in self._answers]
 
     def _run(self, text: str) -> str:
         try:
@@ -96,8 +107,8 @@ class Model:
             raise RuntimeError(f"the program ended with {done.returncode}: {done.stderr.strip()[-500:]}")
         return done.stdout.strip()
 
-    def _key(self, text: str) -> str:
-        return hashlib.sha256(json.dumps([self._command, text]).encode()).hexdigest()
+    def _key(self, run: int, text: str) -> str:
+        return hashlib.sha256(json.dumps([self._command, run, text]).encode()).hexdigest()
 
 
 def prompt(question: Question, context: str) -> str:

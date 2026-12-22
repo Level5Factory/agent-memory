@@ -10,6 +10,7 @@ from agent_memory.api import HERE, Author, Event, Memory, size
 from bench.histories import History, Said, Statement
 
 AUTHOR = Author(name="bench/1")
+STEPS = 1000  # of consolidating after one session, before a store counts as one that never ends
 
 
 class Way(Protocol):
@@ -83,9 +84,13 @@ class Store:
             batch = [event(f"session-{number}", place, each) for place, each in enumerate(session, 1)]
             batch.append(batch[-1] | {"seq": len(batch) + 1, "kind": "task-closed", "data": {}})
             _done(self._memory.record(batch, AUTHOR).problem)
-            while (kept := self._memory.consolidate()).ids:
-                pass
-            _done(kept.problem)
+            for _ in range(STEPS):
+                kept = self._memory.consolidate()
+                _done(kept.problem)
+                if not kept.ids:
+                    break
+            else:
+                _done("it never stops consolidating")
 
     def context(self, question: str, budget: int) -> str:
         answer = self._memory.recall(question, budget, HERE)
