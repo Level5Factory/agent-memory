@@ -60,6 +60,7 @@ DAY = len("2026-12-22")
 WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
+_LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 
 P = ParamSpec("P")
@@ -69,8 +70,8 @@ A = TypeVar("A", bound=Answer)
 class Refused(Exception):
     """Why a call could not be done.
 
-    `about` says more, such as the name of a file.  No answer has it, because the name can say a lot, and nobody knows
-    who may see a file that can't be read.
+    `about` says more, such as the name of a file, or where the memory is.  No answer has it, because a name can say a
+    lot: about an entry that a reader may not see, about a person, or about another project.
     """
 
     def __init__(self, why: str, about: str = "") -> None:
@@ -514,13 +515,19 @@ def newest_first(entries: Iterable[Entry]) -> list[Entry]:
 
 def words(text: str) -> list[str]:
     """The words of a question, or of a text that is searched.  Big letters don't count, and neither do the accents of
-    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.
+    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.  But a
+    mark is no word by itself, such as the one that many emoji end with.
     """
     if text.isascii():
         return sorted(set(re.findall("[a-z0-9]+", text.lower())))
-    signs = [sign for sign in unicodedata.normalize("NFKD", text) if not "\u0300" <= sign <= "\u036f"]
-    parts = [sign if sign.isalnum() or unicodedata.category(sign).startswith("M") else " " for sign in signs]
-    return sorted(set("".join(parts).casefold().split()))
+    signs = _LEFT_OUT.sub("", unicodedata.normalize("NFKD", text))
+    parts = [sign if sign.isalnum() or unicodedata.category(sign) in ("Mn", "Mc") else " " for sign in signs]
+    found = "".join(parts).casefold().split()
+    return sorted({part[start:] for part in found if (start := _first_letter(part)) is not None})
+
+
+def _first_letter(part: str) -> int | None:
+    return next((place for place, sign in enumerate(part) if sign.isalnum()), None)
 
 
 def rarity(having: int, total: int) -> int:

@@ -40,7 +40,7 @@ LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
 PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
-WAIT = 5.0  # seconds for another process that is using the folder
+WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
 _INDEX = 1  # changes with the tables below, and then the index is built again
 _TABLES = """
     CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
@@ -169,20 +169,20 @@ class Files:
                     self._db.execute("BEGIN IMMEDIATE")
                     yield
             except OSError as error:
-                raise Refused(f"the memory in {self.root} can't be used: {_reason(error)}", str(error)) from error
+                raise Refused(f"the memory can't be used: {_reason(error)}", str(error)) from error
             except sqlite3.Error as error:
                 why = str(error) if hasattr(error, "sqlite_errorcode") else "its index is damaged"
-                raise Refused(f"the memory in {self.root} can't be used: {why}", str(error)) from error
+                raise Refused(f"the memory can't be used: {why}", f"{self.root}: {error}") from error
 
     # What is asked of the files
 
     def get(self, id: str) -> Entry | None:
         row = self._db.execute(
-            "SELECT path, problem, stamp FROM entry JOIN file USING (path, id) WHERE id = ?", (id,)
+            "SELECT path, problem, stamp, local FROM entry JOIN file USING (path, id) WHERE id = ?", (id,)
         ).fetchone()
         if not row:
             return None
-        path, problem, stamp = row
+        path, problem, stamp, local = row
         if problem:
             raise Refused(_UNREAD, path)
         if self._read.get(path, ("",))[0] != stamp:
@@ -190,6 +190,8 @@ class Files:
                 self._read[path] = (stamp, files.read(self._text(path), path))
             except (OSError, ValueError) as error:  # it was changed a moment ago
                 raise Refused(_UNREAD, f"{path}: {error}") from error
+        if self._read[path][1].local_only and not local:  # so was this, and the index doesn't know it yet
+            raise Refused("an entry was changed a moment ago, so ask again", path)
         return self._read[path][1]
 
     def log(self, id: str) -> dict[int, Event]:
@@ -292,13 +294,14 @@ class Files:
         except FileNotFoundError:
             return
         except (RecursionError, TypeError, ValueError) as error:
-            raise Refused(f"{plan} can't be carried out, so look at it and then delete it", str(error)) from error
+            why = f"{_name(plan)} can't be carried out, so look at it and then delete it"
+            raise Refused(why, f"{plan}: {error}") from error
         try:
             for path, start, data in steps:
                 self._do(path, start, data)
             plan.unlink()
         except OSError as error:  # `save` looks before, but this can change in a moment
-            why = f"{plan} says what still has to be done, and that is not possible now: {_reason(error)}"
+            why = f"{_name(plan)} says what still has to be done, and that is not possible now: {_reason(error)}"
             raise Refused(why, str(error)) from error
 
     def _do(self, path: Path, start: int | None, data: bytes | None) -> None:
@@ -343,7 +346,7 @@ class Files:
                 lock.execute("BEGIN EXCLUSIVE")
             except sqlite3.DatabaseError as error:
                 if _damaged(error):
-                    raise Refused(f"{at} has to be empty, so delete it") from error
+                    raise Refused(f"{_name(at)} has to be empty, so delete it", str(at)) from error
                 raise
             yield
 
@@ -452,7 +455,10 @@ class Files:
         notes = [path for path in paths if path.endswith(".md")]
         try:
             if id.endswith("/"):
-                raise ValueError("it is a folder, and nothing in it is read")
+                is_link = (self.root / id.strip("/")).is_symlink()
+                raise ValueError(
+                    f"it is a {'link, and none is followed' if is_link else 'folder, and nothing in it is read'}"
+                )
             if not all(path.endswith((".md", ".jsonl")) for path in paths):
                 raise ValueError("its name has to end in small letters, in .md or .jsonl")
             if self.is_gone(id):
@@ -522,23 +528,28 @@ def _look(root: Path) -> None:
     """Refused if the folder is no memory, because an empty answer would hide that."""
     for at in [root / name for name in ("index.md", ".agent-memory", *PLACES, REMOVED)]:
         if at.is_symlink():
-            raise Refused(f"{at} is a link, and none is followed")
+            raise Refused(f"{at.name} is a link, and none is followed", str(at))
     try:
         for at in (root / ".agent-memory").iterdir():
             if wrong := _not_a_file(at):
-                raise Refused(f"{at} is {wrong}")
+                raise Refused(f"{_name(at)} is {wrong}", str(at))
     except FileNotFoundError:
         pass
     try:
         if wrong := _not_a_file(root / "index.md"):
-            raise Refused(f"{root / 'index.md'} is {wrong}")
+            raise Refused(f"index.md is {wrong}", str(root))
         fields, _ = okf.read((root / "index.md").read_text("utf-8"))
     except (FileNotFoundError, NotADirectoryError):
-        raise Refused(f"there is no memory in {root}") from None
+        raise Refused("there is no memory in its folder", str(root)) from None
     except ValueError as error:
-        raise Refused(f"{root / 'index.md'} can't be read: {error}") from None
+        raise Refused(f"index.md can't be read: {error}", str(root)) from None
     if fields.get(MARK) != LAYOUT:
-        raise Refused(f"{root / 'index.md'} doesn't say that this is a memory with the layout {LAYOUT}")
+        raise Refused(f"index.md doesn't say that this is a memory with the layout {LAYOUT}", str(root))
+
+
+def _name(at: Path) -> str:
+    """The name of one of our own files, without the folder of the memory."""
+    return f"{at.parent.name}/{at.name}"
 
 
 def _build(db: sqlite3.Connection) -> None:
@@ -625,8 +636,11 @@ def _put(path: Path, data: bytes, new: Path) -> None:
 
 
 def _is_folder(found: os.DirEntry[str]) -> bool:
-    """One that a person may have made to put entries in order.  Programs hide theirs with a dot."""
-    return not found.name.startswith(".") and found.is_dir()
+    """One that a person may have made to put entries in order.  Programs hide theirs with a dot.
+
+    A link counts as one too, because it may lead to a folder, and nobody follows it to find out.
+    """
+    return not found.name.startswith(".") and (found.is_symlink() or found.is_dir(follow_symlinks=False))
 
 
 def _not_a_file(at: Path) -> str:
