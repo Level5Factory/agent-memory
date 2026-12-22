@@ -37,6 +37,41 @@ SECRETS = {
     "DB_PASSWORD_PROD='" + "x9x9x9x9'": "a password",
     "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCY": "a password",
     '{\\"api_key\\": \\"' + 'zz11yy22xx\\"}': "a password",
+    "**Password:** " + "Tr0ub4dor3": "a password",
+    "**Password**: " + "Tr0ub4dor3": "a password",
+    "`password`: `" + "Tr0ub4dor3`": "a password",
+    "the password is: " + "Tr0ub4dor3": "a password",
+    "the password is: " + "Tr0ub4dor3=": "a password",
+    "the password was " + "Tr0ub4dor3": "a password",
+    'password := "' + 'Tr0ub4dor3"': "a password",
+    'password == "' + 'Tr0ub4dor3"': "a password",
+    "password" + " " * 30 + '= "' + 'Tr0ub4dor3"': "a password",
+    'password: str | None = "' + 'Tr0ub4dor3"': "a password",
+    "password -> " + "Tr0ub4dor3": "a password",
+    "config['db_password'] = '" + "Tr0ub4dor3'": "a password",
+    "password:\n\n```\n" + "Tr0ub4dor3\n```": "a password",
+    "| DB password | " + "Tr0ub4dor3 |": "a password",
+    "<password>" + "Tr0ub4dor3</password>": "a password",
+    "login --user bob --db-password " + "Tr0ub4dor3": "a password",
+    "the password for the test database is " + "Tr0ub4dor3": "a password",
+    "API key (test): " + "zz11yy22xx": "a password",
+    "**Token:** `" + "4f9a8b7c6d5e4f3a2b1c`": "a token",
+    "--token " + "4f9a8b7c6d5e4f3a2b1c": "a token",
+    "password - " + "Tr0ub4dor3": "a password",
+    "password is now " + "Tr0ub4dor3": "a password",
+    "password must be " + "Tr0ub4dor3": "a password",
+    "password changed to " + "Tr0ub4dor3": "a password",
+    'password "' + 'Tr0ub4dor3"': "a password",
+    'set_password("' + 'Tr0ub4dor3")': "a password",
+    "'password'=>'" + "Tr0ub4dor3'": "a password",
+    "PASSWORD ?= " + "Tr0ub4dor3": "a password",
+    "password: |\n  " + "Tr0ub4dor3": "a password",
+    "password: >-\n  " + "Tr0ub4dor3": "a password",
+    'password = """' + 'Tr0ub4dor3"""': "a password",
+    "<b>Password:</b><br>" + "Tr0ub4dor3": "a password",
+    "password%3D" + "Tr0ub4dor3": "a password",
+    "DB_PASS=" + "Tr0ub4dor3": "a password",
+    "encryption_key=" + "Tr0ub4dor3": "a password",
 }
 HARMLESS = [
     "password: required by policy",
@@ -74,11 +109,37 @@ HARMLESS = [
     "password: '%(password1)s'",
     'password: "", "b1cdefgh"',
     "password: required\\nby 2 of us",
+    'echo "$password" | sha256sum',
+    "cat password | python3 -c 'print(1)'",
+    "**API token:** `<your-token-1>`",
+    "**Password:** `${DB1_PASSWORD}`",
+    "<password>${DB1_PASSWORD}</password>",
+    "$this->secret->value1234",
+    "password: str = env['DB1']",
+    "| password | needed by 2 of us |",
+    "--password --user bob1234",
+    "def password(self) -> dict1234: ...",
+    "Password\n- page12345",
+    '["password", "username1"]',
+    "if password > threshold1:",
+    "first_pass_over: page12",
+    "compass=north12345",
 ]
 SLOW = ["a", "password ", "a-", "sk-", "eyJ", "eyJ.eyJaaaaaaaaaa.", "a:", "://a:", "-----BEGIN ", "secret:", "bearer "]
 SLOW += ["secret=a1", "secret='a1", 'secret=\\"', "secret=a1b2c3d4 ", "password=a.", "://a:b@", "secret is \\", "x'"]
 SLOW += ["token=", "token=a1", "token=a.", "://a:b", "eyJaaaaaaaaa-", "://", "eyJaaaaaaaaa.eyJ-"]
 SLOW += ["secret=", "secret=a(b", "secret=a((b)", "secret=a[b", "://a.b:80,", "secret=<a "]
+SLOW += [
+    "secret for ",
+    "secret for a a a a",
+    "secret (",
+    "secret:=*",
+    "secret *",
+    "secret: a",
+    "-secret ",
+    "secret|",
+    "secret>",
+]
 
 
 @pytest.mark.parametrize(("text", "kind"), SECRETS.items(), ids=lambda text: text[:12])
@@ -100,9 +161,15 @@ def test_a_secret_is_found_wherever_it_starts(text: str, before: str) -> None:
 @pytest.mark.parametrize("sign", string.punctuation)
 def test_nothing_of_a_password_is_left(sign: str) -> None:
     secrets = [f"Tr0ub4dor{sign}3xyz", f"x{sign}9abc12def3xyz", f"84736251{sign}3xyz", f"Tr0ub4dor{sign}" * 200]
-    secrets += [f"{sign}Tr0ub4dor3xyz", f"Winter{sign}2026)!3xyz", f"Winter{sign}2026]]3xyz"]
+    secrets += [
+        f"{sign}Tr0ub4dor3xyz",
+        f"Winter{sign}2026)!3xyz",
+        f"Winter{sign}2026]]3xyz",
+    ]
+    if sign not in "'\"":  # two quotes are an empty value
+        secrets.append(f"{sign}{sign}Tr0ub4dor3xyz")
     for secret in secrets:
-        texts = [f"password={secret}", f"the api key is {secret}"]
+        texts = [f"password={secret}", f"the api key is {secret}", f"**Password:** {secret}", f"password is: {secret}"]
         texts += [json.dumps({"db_password_prod": f"{secret} 3xyz"}), json.dumps(json.dumps({"password": secret}))]
         if sign not in "'\\":
             texts.append(f"password: '{secret} 3xyz'")
@@ -116,7 +183,8 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
 @pytest.mark.parametrize("text", [text for text, kind in SECRETS.items() if kind != "a private key"])
 def test_nothing_of_a_long_secret_is_left(text: str) -> None:
     end = "@db/x" if text.endswith("@db/x") else ""
-    long = text.removesuffix(end).rstrip("'\\\"}") + "Zq9" * 3000 + end
+    last = max(at for at, sign in enumerate(text.removesuffix(end)) if sign.isalnum()) + 1
+    long = text[:last] + "Zq9" * 3000 + text[last:]
     if SECRETS[text] not in ("an AWS key", "a Google key"):  # these have a fixed length
         assert "Zq9" not in scan.cleaned(long)[0]
 
@@ -162,8 +230,9 @@ def test_json_without_a_secret_stays_as_it_is(text: str) -> None:
 @pytest.mark.parametrize("sign", sorted(set(string.punctuation) - set('/"\\')))
 def test_an_address_can_have_many_signs_in_its_password(sign: str) -> None:
     for secret in (f"hunt{sign}er2", f"{sign}hunter2", f"12345{sign}xyz"):
-        clean, _ = scan.cleaned("redis://bob:" + f"{secret}@db/x")
-        assert clean == "redis://[left out: a password in an address]@db/x"
+        for user in ("bob", "jo.example"):
+            clean, _ = scan.cleaned(f"redis://{user}:" + f"{secret}@db/x")
+            assert clean == "redis://[left out: a password in an address]@db/x"
 
 
 @pytest.mark.parametrize("text", HARMLESS)
@@ -178,6 +247,10 @@ def test_a_tuple_is_a_list_and_what_json_has_not_is_refused() -> None:
     for value in ({"x"}, secret.encode(), object()):
         with pytest.raises(TypeError, match="JSON has no"):
             scan.cleaned([value])
+
+
+def test_a_number_can_be_longer_than_python_writes_one() -> None:
+    assert scan.cleaned({"password": 10**5000}) == ({"password": "[left out: a password]"}, 1)
 
 
 def test_no_field_is_lost_with_its_name() -> None:
@@ -204,6 +277,7 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("api_keys", ["x9$x9;x9"], True),
         ("password", "84736251", True),
         ("password", 84736251, True),
+        ("password", 12345, False),
         ("passphrase", "correct horse battery staple", True),
         ("db_password_prod", "Tr0ub4dor$3xyz", True),
         ("db_password_prod", "Tr0ub4dor 3xyz", True),
