@@ -217,7 +217,7 @@ def test_no_link_to_a_file_is_followed(root: Path, name: str) -> None:
     assert private.read_text("utf-8") == "---\ntype: Rule\ntitle: Quokka\n---\n"
 
 
-OWN = [".agent-memory/index.sqlite", ".agent-memory/index.sqlite-journal", ".agent-memory/unfinished.json"]
+OWN = [f".agent-memory/{name}" for name in ("index.sqlite", "index.sqlite-journal", "lock.sqlite", "unfinished.json")]
 
 
 @pytest.mark.parametrize("name", ["facts", "removed", ".agent-memory", *OWN])
@@ -244,6 +244,31 @@ def test_a_plan_that_leads_elsewhere_is_not_carried_out(root: Path, path: str) -
     assert record_of(root) == before and not (root.parent / "x.md").exists()
 
 
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"do": "put", "path": "/facts/b.md"},
+        {"do": "put", "path": "/facts/b.md", "text": 5},
+        {"do": "add", "path": "/episodes/a1.jsonl", "from": 0},
+        {"do": "add", "path": "/episodes/a1.jsonl", "from": -1, "data": ""},
+        {"do": "add", "path": "/episodes/a1.jsonl", "from": 10**6, "data": "YQ=="},
+        {"do": "add", "path": "/episodes/a1.jsonl", "from": 0, "data": "no base64"},
+        {"do": "burn", "path": "/episodes/a1.jsonl", "from": 0, "data": "YQ==", "text": ""},
+        {"path": "/facts/b.md"},
+        "remove",
+        5,
+    ],
+)
+def test_of_a_plan_that_is_not_sound_nothing_is_done(root: Path, step: Any) -> None:
+    filled(root)
+    plan = [{"do": "remove", "path": "/rules/r-1.md"}, step]
+    before = record_of(root)
+    (root / ".agent-memory" / "unfinished.json").write_text(json.dumps(plan), "utf-8")
+    problem = folder.Folder(root).recall("a", 1000, HERE).problem
+    assert "can't be carried out" in problem and "no base64" not in problem
+    assert record_of(root) == before
+
+
 @pytest.mark.parametrize("do", ["add", "put", "remove"])
 def test_a_plan_is_not_carried_out_through_a_link(root: Path, do: str) -> None:
     filled(root)
@@ -261,10 +286,13 @@ def test_no_new_file_is_written_through_a_link(root: Path) -> None:
     """The names of new files can be guessed, so somebody could have prepared a link for each."""
     private = root.parent / "private"
     private.write_text("mine", "utf-8")
-    (root / "decisions").mkdir()
-    link(root / "decisions" / f".d-1.md.{os.getpid()}.new", private)
+    (root / "index.md").unlink()
+    link(root / f".index.md.{os.getpid()}.new", private)
+    folder.create(root)
     assert not folder.Folder(root).propose(entry("d-1")).problem
-    assert private.read_text("utf-8") == "mine" and not (root / "decisions" / "d-1.md").is_symlink()
+    link(root / ".agent-memory" / "new", private)
+    assert "is a link" in folder.Folder(root).propose(entry("d-2")).problem
+    assert private.read_text("utf-8") == "mine" and not (root / "index.md").is_symlink()
 
 
 def test_an_index_that_somebody_made_leads_nowhere_else(root: Path) -> None:
@@ -326,19 +354,82 @@ def test_a_file_that_cannot_be_read_is_said_out_loud(root: Path, name: str) -> N
         assert memory.record([event("a1", 3)], contract.AGENT).problem
     assert record_of(root) == before
     assert [Path(path).stem for path in memory.problems()] == [id]
-    assert memory.preflight(Action(tool="shell"), HERE).answer == "ask"
+    # Of the last one, nobody can say whether it is a rule.
+    assert memory.preflight(Action(tool="shell"), HERE).answer == ("not checked" if name == "other/x.md" else "ask")
     if name != "episodes/a1.jsonl":
         (root / name).unlink()
         assert not memory.recall("feed", 1000, HERE).problem
 
 
-def test_a_rule_that_cannot_be_read_stops_the_check(root: Path) -> None:
+DAMAGES: dict[str, Any] = {
+    "a mistake": lambda data: data.replace(b'"answer"', b"answer"),
+    "empty": lambda data: b"",
+    "zeros": lambda data: bytes(len(data)),
+    "cut short": lambda data: data[:20],
+    "UTF-16": lambda data: data.decode().encode("utf-16"),
+    "UTF-16 without a mark": lambda data: data.decode().encode("utf-16-le"),
+    "another type": lambda data: data.replace(b"Rule", b"Rul"),
+}
+
+
+@pytest.mark.parametrize("damage", DAMAGES)
+def test_a_rule_that_cannot_be_read_stops_the_check(root: Path, damage: str) -> None:
     memory = filled(root)
     path = root / "rules" / "r-1.md"
-    path.write_text(path.read_text("utf-8").replace('"answer"', "answer"), "utf-8")
+    path.write_bytes(DAMAGES[damage](path.read_bytes()) + b"\n<<<<<<<")
     check = memory.preflight(Action(tool="shell"), HERE)
     assert check.answer == "not checked"
     assert "/rules/r-1.md" in check.problem
+
+
+@pytest.mark.parametrize("text", ["", "---\ntype: Ru", '---\ntype: "\\u0052ule"\n', "---\ntype: Rule\n", "\0" * 99])
+def test_a_rule_may_be_in_any_folder(root: Path, text: str) -> None:
+    memory = filled(root)
+    (root / "decisions" / "r-2.md").write_text(text, "utf-8")
+    assert memory.preflight(Action(tool="other"), HERE).answer == "not checked"
+    (root / "decisions" / "r-2.md").write_text("---\ntype: Decision\n", "utf-8")
+    assert memory.preflight(Action(tool="other"), HERE).answer == "clear"
+
+
+def test_a_folder_in_a_folder_is_said_out_loud(root: Path) -> None:
+    memory = filled(root)
+    (root / "decisions" / ".notes").mkdir()
+    (root / "decisions" / "2026").mkdir()
+    (root / "decisions" / "2026" / "d-9.md").write_text("---\ntype: Decision\n---\n", "utf-8")
+    assert "1 of the files can't be read" in memory.recall("feed", 1000, HERE).problem
+    assert memory.problems() == {"/decisions/2026/": "it is a folder, and nothing in it is read"}
+    assert memory.recall("feed", 1000, Reader(vendor=contract.ALLOWED)).items
+    assert not memory.propose(entry("2026")).problem
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "ask"
+    (root / "rules" / "ours").mkdir()
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "not checked"
+
+
+def test_a_file_that_nobody_may_open_hides_only_itself(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    memory = filled(root)
+    path = root / "decisions" / "d-2.md"
+    path.write_text(path.read_text("utf-8") + "Again.\n", "utf-8")
+    read = Path.read_text
+
+    def refuse(at: Path, *args: Any, **more: Any) -> str:
+        if at == path:
+            raise PermissionError(13, "Permission denied", str(at))
+        return read(at, *args, **more)
+
+    monkeypatch.setattr(Path, "read_text", refuse)
+    answer = memory.recall("otter hungry", 1000, HERE)
+    assert "1 of the files can't be read" in answer.problem and [item.entry.id for item in answer.items] == ["a1"]
+    monkeypatch.undo()  # and the next call sees that it can be read again, although the file is the same
+    assert contract.recalled(memory, "otter") == ["d-2", "a1"]
+
+
+def test_a_log_that_nests_too_deep_hides_only_itself(root: Path) -> None:
+    memory = filled(root)
+    with (root / "episodes" / "a1.jsonl").open("a", encoding="utf-8") as file:
+        file.write("[" * 100_000 + "]" * 100_000 + "\n")
+    answer = memory.recall("otter", 1000, HERE)
+    assert "1 of the files can't be read" in answer.problem and [item.entry.id for item in answer.items] == ["d-2"]
+    assert "can't be read" in memory.record([event("a1", 3)], contract.AGENT).problem
 
 
 def test_nobody_knows_if_a_broken_file_is_local_only(root: Path) -> None:
@@ -374,10 +465,10 @@ def test_a_crash_leaves_nothing_half_done(root: Path, monkeypatch: pytest.Monkey
     left = iter(range(steps))
     put = folder._put
 
-    def crash(path: Path, data: bytes) -> None:
+    def crash(path: Path, data: bytes, new: Path) -> None:
         if path.name != "unfinished.json" and next(left, None) is None:
             raise KeyboardInterrupt
-        put(path, data)
+        put(path, data, new)
 
     monkeypatch.setattr(folder, "_put", crash)
     if steps < 2:
@@ -404,18 +495,95 @@ def test_a_line_that_was_cut_short_is_left_out(root: Path, tail: bytes) -> None:
     assert [json.loads(line)["seq"] for line in log.read_bytes().splitlines()] == [1, 2, 3, 4]
 
 
-def test_a_purge_leaves_no_trace_in_any_file(root: Path) -> None:
+PRIVATE = (b"xylophone", b"quagga", b"zeppelin", b"very-private")
+
+
+def private(root: Path) -> folder.Folder:
     memory = filled(root)
     contract.propose(memory, entry("very-private", title="Xylophone", body="Quagga " * 50))
     contract.propose(memory, entry("d-3", replaces=("very-private",)))
     memory.record([event("run-9", 1, text="Zeppelin"), event("run-9", 2, "task-closed")], contract.AGENT)
     assert set(contract.recalled(memory, "xylophone zeppelin quagga")) == {"run-9", "very-private"}
+    return memory
+
+
+def traces(root: Path) -> list[tuple[str, bytes]]:
+    files = [(path.relative_to(root).as_posix(), path) for path in root.rglob("*") if path.is_file()]
+    return [
+        (name, word) for name, path in files for word in PRIVATE if word in name.encode() + path.read_bytes().lower()
+    ]
+
+
+def test_a_purge_leaves_no_trace_in_any_file(root: Path) -> None:
+    memory = private(root)
+    assert traces(root)
     assert memory.purge(["very-private", "run-9"], contract.PERSON).ids
-    for path in root.rglob("*"):
-        if path.is_file():
-            data = path.read_bytes().lower()
-            assert not [word for word in (b"xylophone", b"quagga", b"zeppelin", b"very-private") if word in data], path
+    assert not traces(root)
     assert folder.Folder(root).explain("very-private", HERE).removed
+
+
+@pytest.mark.parametrize("after", range(5))
+def test_nor_does_one_that_a_crash_has_stopped(root: Path, monkeypatch: pytest.MonkeyPatch, after: int) -> None:
+    memory = private(root)
+    left = iter(range(after))
+
+    def crashing(original: Any) -> Any:
+        def change(path: Path, *args: Any, **more: Any) -> None:
+            if path.parent.name != ".agent-memory" and next(left, None) is None:
+                raise KeyboardInterrupt
+            original(path, *args, **more)
+
+        return change
+
+    monkeypatch.setattr(folder, "_put", crashing(folder._put))
+    monkeypatch.setattr(Path, "unlink", crashing(Path.unlink))
+    with pytest.raises(KeyboardInterrupt):
+        memory.purge(["very-private", "run-9"], contract.PERSON)
+    monkeypatch.undo()
+    folder.Folder(root).recall("anything", 1000, HERE)
+    assert not traces(root)
+
+
+def test_nor_does_one_that_comes_from_another_machine(root: Path) -> None:
+    """There, the files are gone and the marks have come, but the index and the counts are still the old ones."""
+    memory = private(root)
+    memory.feedback(["very-private"], "helped")
+    own = {path: path.read_bytes() for path in (root / ".agent-memory").iterdir()}
+    assert memory.purge(["very-private", "run-9"], contract.PERSON).ids
+    for path, data in own.items():
+        path.write_bytes(data)
+    assert traces(root)
+    memory = folder.Folder(root)
+    assert not contract.recalled(memory, "xylophone zeppelin quagga")
+    assert not traces(root) and memory.explain("very-private", HERE).removed
+
+
+def test_what_was_purged_does_not_come_back_with_its_file(root: Path) -> None:
+    memory = private(root)
+    path = root / "decisions" / "very-private.md"
+    data = path.read_bytes()
+    assert memory.purge(["very-private"], contract.PERSON).ids
+    path.write_bytes(data)
+    answer = memory.recall("xylophone", 1000, HERE)
+    assert not answer.items and "1 of the files can't be read" in answer.problem
+    assert memory.problems() == {"/decisions/very-private.md": "it was purged, so it has to be deleted here too"}
+
+
+@pytest.mark.parametrize("error", [KeyboardInterrupt(), OSError("the disk is full")])
+def test_no_text_stays_behind_in_a_new_file(root: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+    memory = filled(root)
+    replacing = os.replace
+
+    def fail(*args: Any) -> None:
+        raise error
+
+    monkeypatch.setattr(os, "replace", fail)
+    with contextlib.suppress(KeyboardInterrupt):
+        assert "the disk is full" in memory.propose(entry("d-9", title="Xylophone")).problem
+    monkeypatch.setattr(os, "replace", replacing)
+    assert not traces(root)
+    (root / ".agent-memory" / "new").write_text("Xylophone", "utf-8")  # if the program was killed
+    assert not memory.recall("anything", 1000, HERE).problem and not traces(root)
 
 
 WRITER = """
@@ -442,12 +610,33 @@ def test_several_programs_can_write_at_once(root: Path) -> None:
     assert [len(log.read_bytes().splitlines()) for log in logs] == [20] * 4
 
 
-def test_a_folder_in_use_is_waited_for_and_then_refused(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("name", ["lock.sqlite", "index.sqlite"])
+def test_a_folder_in_use_is_waited_for_and_then_refused(root: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     memory = filled(root)
     monkeypatch.setattr(folder, "WAIT", 0.1)
-    with sqlite3.connect(root / ".agent-memory" / "index.sqlite", isolation_level=None) as other:
+    with sqlite3.connect(root / ".agent-memory" / name, isolation_level=None) as other:
         other.execute("BEGIN IMMEDIATE")
         assert "locked" in memory.recall("otter", 1000, HERE).problem
         other.execute("ROLLBACK")
     other.close()
+    assert memory.recall("otter", 1000, HERE).items
+
+
+def test_a_broken_index_is_never_deleted_while_another_program_uses_it(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    memory = filled(root)
+    monkeypatch.setattr(folder, "WAIT", 0.1)
+    index = root / ".agent-memory" / "index.sqlite"
+    index.write_bytes(b"no database" * 500)
+    with memory.shelf._alone():
+        assert "locked" in folder.Folder(root).recall("otter", 1000, HERE).problem
+        assert index.exists()
+
+
+def test_a_lock_that_is_no_lock_is_named(root: Path) -> None:
+    memory = filled(root)
+    (root / ".agent-memory" / "lock.sqlite").write_bytes(b"no database" * 500)
+    assert "lock.sqlite has to be empty, so delete it" in memory.recall("otter", 1000, HERE).problem
+    (root / ".agent-memory" / "lock.sqlite").unlink()
     assert memory.recall("otter", 1000, HERE).items

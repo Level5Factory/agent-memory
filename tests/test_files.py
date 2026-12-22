@@ -164,6 +164,12 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ("x-agent-memroy-local-only: true", "has to be written x-agent-memory-local-only"),
         ("agent_memory_local_only: true", "has to be written x-agent-memory-local-only"),
         ("local_only: true", "has to be written x-agent-memory-local-only"),
+        ("x-agnet-memory-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("x-agent-mmeory-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("x-memory-local-only: true", "has to be written x-agent-memory-local-only"),
+        ("agent-lcoal-only: true", "has to be written x-agent-memory-local-only"),
+        ("x-localonly: true", "has to be written x-agent-memory-local-only"),
+        ("x-agnet-memory-key: tea", "has to be written x-agent-memory-key"),
         ("x-agent-memory-confidense: 0.5", "has to be written x-agent-memory-confidence"),
         ('sources: [{"resource": "/b.md", "x-agent-memory-Kind": "person"}]', "written x-agent-memory-kind"),
         ('sources: [{"resource": "//example.com/b.md"}]', "neither an address"),
@@ -360,7 +366,8 @@ def test_the_id_of_what_replaced_an_entry(replaced_by: str, id: str) -> None:
 
 
 def test_a_field_that_is_not_ours_is_kept() -> None:
-    lines = "x-other-tool-local-only: true\nx-agent-memory-colour: red\nlocal: true"
+    lines = "x-other-tool-local-only: true\nx-agent-memory-colour: red\nlocal: true\nx-agent-model: a\nread-only: true"
     entry = files.read(f"---\ntype: Decision\n{lines}\n---\n", "/a.md")
-    assert entry.other == {"x-other-tool-local-only": True, "x-agent-memory-colour": "red", "local": True}
+    others = {"x-other-tool-local-only": True, "x-agent-memory-colour": "red", "local": True}
+    assert entry.other == others | {"x-agent-model": "a", "read-only": True}
     assert not entry.local_only and files.read(files.write(entry), "/a.md") == entry

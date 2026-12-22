@@ -4,7 +4,7 @@
     decisions/<id>.md    one folder for each type of entry
     episodes/<id>.jsonl  the events of a run, beside its entry
     removed/<name>       a mark for each entry that was purged, without its id
-    .agent-memory/       the index and how often entries were used; it stays on this machine
+    .agent-memory/       the index, a lock, and how often entries were used; it stays on this machine
 
 The files are the record.  People and other tools may change them at any time, and the next call sees it.
 
@@ -17,6 +17,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import stat
 import threading
@@ -68,6 +69,7 @@ _FORGET = (
     "DELETE FROM tied WHERE id = ?",
     "DELETE FROM entry WHERE id = ?",
 )
+_TYPE = re.compile(r'^type: *"?[A-Za-z0-9 &_-]+"?\s*\n', re.MULTILINE)  # on a whole line, without anything to work out
 _TOTAL = "SELECT count(*) FROM piece WHERE id NOT IN (SELECT value FROM json_each(:hidden))"
 _HAVING = """
     SELECT value, count(*)
@@ -108,12 +110,13 @@ def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
     root.mkdir(parents=True, exist_ok=True)
     if not (root / "index.md").exists():
         about = "Written by agent-memory. Each file is an entry in the Open Knowledge Format.\n"
-        _put(root / "index.md", okf.write({"okf_version": okf.VERSION, "title": title, MARK: LAYOUT}, about).encode())
+        text = okf.write({"okf_version": okf.VERSION, "title": title, MARK: LAYOUT}, about)
+        _put(root / "index.md", text.encode(), root / f".index.md.{os.getpid()}.new")
     _look(root)
 
 
 class Files:
-    """The shelf of `Folder`.  A lock in the index lets only one process at a time use the folder."""
+    """The shelf of `Folder`.  A lock lets only one process at a time use the folder."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -127,17 +130,12 @@ class Files:
         with self._lock:
             try:
                 _look(self.root)
-                self._db = self._open()
-                try:
+                self._own.mkdir(exist_ok=True)
+                with self._alone(), self._index():
                     self._finish()
                     self._refresh()
                     yield
-                    self._db.execute("COMMIT")
-                finally:
-                    self._db.close()
             except (OSError, sqlite3.Error) as error:
-                if _damaged(error):  # the next call builds a new one
-                    (self._own / "index.sqlite").unlink(missing_ok=True)
                 raise Refused(f"the memory in {self.root} can't be used: {error}") from error
 
     # What is asked of the files
@@ -154,7 +152,7 @@ class Files:
         if self._read.get(path, ("",))[0] != stamp:
             try:
                 self._read[path] = (stamp, files.read(self._text(path), path))
-            except ValueError as error:  # it was changed a moment ago
+            except (OSError, ValueError) as error:  # it was changed a moment ago
                 raise Refused(f"the file {path} can't be read: {error}") from error
         return self._read[path][1]
 
@@ -163,7 +161,7 @@ class Files:
             return _events(self._file(_log(id)).read_bytes())[0]
         except FileNotFoundError:
             return {}
-        except ValueError as error:
+        except (RecursionError, ValueError) as error:
             raise Refused(f"the file {_log(id)} can't be read: {error}") from error
 
     def is_gone(self, id: str) -> bool:
@@ -235,14 +233,10 @@ class Files:
             steps += [{"do": "put", "path": _removed(id), "text": ""}]
             steps += [{"do": "remove", "path": path} for path in (*paths, _log(id))]
         if steps:
-            _put(self._own / "unfinished.json", json.dumps(steps).encode())
+            self._put(self._own / "unfinished.json", json.dumps(steps).encode())
             self._finish()
             changed = [step["path"] for step in steps if step["path"].endswith((".md", ".jsonl"))]
             self._reread({path: self._stamp(path) for path in changed})
-        if gone:
-            self._read.clear()
-            self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone])
-            self._db.execute("INSERT INTO found (found) VALUES ('rebuild')")  # so that no trace of it is left there
 
     def _check_free(self, id: str, path: str) -> None:
         """No other entry has the file.  On some systems, one whose name has big letters could."""
@@ -253,30 +247,76 @@ class Files:
         """Do what is written down, also if a crash stopped it earlier.  Doing it twice changes nothing."""
         plan = self._own / "unfinished.json"
         try:
-            steps = [(self._file(step["path"]), step) for step in json.loads(plan.read_bytes())]
+            steps = [self._step(step) for step in json.loads(plan.read_bytes())]
         except FileNotFoundError:
             return
-        except (AttributeError, LookupError, TypeError, ValueError) as error:
+        except (RecursionError, TypeError, ValueError) as error:
             raise Refused(f"{plan} can't be carried out, so look at it and then delete it: {error}") from error
-        for path, step in steps:
-            path.parent.mkdir(exist_ok=True)
-            if step["do"] == "put":
-                _put(path, step["text"].encode())
-            elif step["do"] == "remove":
+        for path, start, data in steps:
+            if data is None:
                 path.unlink(missing_ok=True)
-            else:
-                with path.open("r+b" if path.exists() else "w+b") as file:
-                    file.seek(step["from"])
-                    file.write(base64.b64decode(step["data"]))
-                    file.truncate()
+                continue
+            path.parent.mkdir(exist_ok=True)
+            if start is None:
+                self._put(path, data)
+                continue
+            with path.open("r+b" if path.exists() else "w+b") as file:
+                file.seek(start)
+                file.write(data)
+                file.truncate()
         plan.unlink()
+
+    def _step(self, step: Any) -> tuple[Path, int | None, bytes | None]:
+        """The file of a step, from where on it is written, and what.  Without a place it is all new, and without either
+        it is removed.  Somebody else may have made the plan, so anything that `save` doesn't write is a ValueError.
+        """
+        match step:
+            case {"do": "remove", "path": str(path)}:
+                return self._file(path), None, None
+            case {"do": "put", "path": str(path), "text": str(text)}:
+                return self._file(path), None, text.encode()
+            case {"do": "add", "path": str(path), "from": int(start), "data": str(data)}:
+                at = self._file(path)
+                if 0 <= start <= (at.stat().st_size if at.exists() else 0):
+                    return at, start, base64.b64decode(data, validate=True)
+        raise ValueError("a step in it makes no sense")
+
+    def _put(self, path: Path, data: bytes) -> None:
+        _put(path, data, self._own / "new")
 
     # The index
 
+    @contextmanager
+    def _alone(self) -> Iterator[None]:
+        """Wait until no other process uses the folder.  The lock is not in the index, because that may be deleted."""
+        at = self._own / "lock.sqlite"
+        with contextlib.closing(sqlite3.connect(at, timeout=WAIT, isolation_level=None)) as lock:
+            try:
+                lock.execute("BEGIN EXCLUSIVE")
+            except sqlite3.DatabaseError as error:
+                if _damaged(error):
+                    raise Refused(f"{at} has to be empty, so delete it") from error
+                raise
+            yield
+
+    @contextmanager
+    def _index(self) -> Iterator[None]:
+        (self._own / "new").unlink(missing_ok=True)  # which a crash may have left
+        self._db = self._open()
+        try:
+            yield
+            self._db.execute("COMMIT")
+        except sqlite3.Error as error:
+            self._db.close()
+            if _damaged(error):  # the next call builds a new one
+                (self._own / "index.sqlite").unlink(missing_ok=True)
+            raise
+        finally:
+            self._db.close()
+
     def _open(self) -> sqlite3.Connection:
-        self._own.mkdir(exist_ok=True)
         if not (self._own / ".gitignore").exists():
-            _put(self._own / ".gitignore", b"*\n")
+            self._put(self._own / ".gitignore", b"*\n")
         try:
             return self._connect()
         except sqlite3.DatabaseError as error:
@@ -308,12 +348,15 @@ class Files:
         for place in PLACES:
             with contextlib.suppress(FileNotFoundError), os.scandir(self.root / place) as found:
                 for each in found:
-                    if each.name.endswith((".md", ".jsonl")) and each.name not in ("index.md", "log.md"):
-                        if any("\ud800" <= sign <= "\udfff" for sign in each.name):  # it isn't written in UTF-8
-                            raise Refused(f"the name of the file {each.name!r} in /{place}/ can't be read")
-                        with contextlib.suppress(FileNotFoundError):  # somebody has just deleted it
-                            about = each.stat(follow_symlinks=False)
-                            now[f"/{place}/{each.name}"] = f"{about.st_mtime_ns} {about.st_size}"
+                    is_file = each.name.endswith((".md", ".jsonl"))
+                    if each.name in ("index.md", "log.md") or not (is_file or _is_folder(each)):
+                        continue
+                    if any("\ud800" <= sign <= "\udfff" for sign in each.name):  # it isn't written in UTF-8
+                        raise Refused(f"the name of the file {each.name!r} in /{place}/ can't be read")
+                    with contextlib.suppress(FileNotFoundError):  # somebody has just deleted it
+                        about = each.stat(follow_symlinks=False)
+                        path = f"/{place}/{each.name}" if is_file else f"/{place}/{each.name}/"
+                        now[path] = f"{about.st_mtime_ns} {about.st_size}"
         before = dict(self._db.execute("SELECT path, stamp FROM file"))
         self._reread(dict.fromkeys(before.keys() - now.keys()) | dict(now.items() - before.items()))
 
@@ -326,13 +369,20 @@ class Files:
 
     def _reread(self, changed: Mapping[str, str | None]) -> None:
         """Take changed files into the index.  Those that are gone have no stamp."""
+        ids = {path: path if path.endswith("/") else id_at(path) for path in changed}  # a folder has only its path
         self._db.executemany("DELETE FROM file WHERE path = ?", [(path,) for path in changed])
-        rows = [(path, id_at(path), stamp) for path, stamp in changed.items() if stamp]
+        rows = [(path, ids[path], stamp) for path, stamp in changed.items() if stamp]
         self._db.executemany("INSERT INTO file VALUES (?, ?, ?)", rows)
-        for id in set(map(id_at, changed)):
+        for path in changed:
+            self._read.pop(path, None)
+        for id in set(ids.values()):
             self._forget(id)
             own = self._db.execute("SELECT path FROM file WHERE id = ? ORDER BY path", (id,)).fetchall()
             self._learn(id, [path for (path,) in own])
+        if gone := {ids[path] for path, stamp in changed.items() if not stamp}:
+            # Something may have been purged, here or on another machine, and only this leaves no trace of its words.
+            self._db.execute("INSERT INTO found (found) VALUES ('rebuild')")
+            self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone if self.is_gone(id)])
 
     def _forget(self, id: str) -> None:
         rows = self._db.execute("SELECT number, text FROM piece WHERE id = ?", (id,)).fetchall()
@@ -346,6 +396,10 @@ class Files:
             return
         notes = [path for path in paths if path.endswith(".md")]
         try:
+            if id.endswith("/"):
+                raise ValueError("it is a folder, and nothing in it is read")
+            if self.is_gone(id):
+                raise ValueError("it was purged, so it has to be deleted here too")
             if len(notes) != 1:
                 raise ValueError("two files have this id" if notes else "there is no entry beside this log")
             if any(path != _log(id) for path in paths if path not in notes):
@@ -354,22 +408,35 @@ class Files:
             if entry.id != id:
                 raise ValueError(f"the entry in it has the id {entry.id}")
             texts = pieces(entry, _events(self._file(_log(id)).read_bytes())[0] if _log(id) in paths else {})
-        except ValueError as error:
-            unknown = [self._at(path) for path in notes]
-            rule = any(_not_a_file(each) or b"Rule" in each.read_bytes() for each in unknown)  # it may be one
+            links = {(id, other) for source in entry.sources if (other := cited(source.resource)) and other != id}
+            ties = {(id, other) for other in (*entry.replaces, successor(entry)) if other}
+            "".join([entry.key, *texts.values(), *map("".join, links | ties)]).encode()  # half a character fits nowhere
+        except (OSError, RecursionError, ValueError) as error:
+            why = str(error).encode("utf-8", "backslashreplace").decode()
             # Nobody knows whether it is local only, so it is.
-            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, rule, True, 0, 0, str(error)))
+            rule = any(map(self._may_be_a_rule, paths))
+            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, rule, True, 0, 0, why))
+            if isinstance(error, OSError):  # that may be over in a moment, so the next call looks again
+                self._db.execute("UPDATE file SET stamp = '' WHERE id = ?", (id,))
             return
         rank = HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
         row = (id, notes[0], entry.key, bool(entry.rule), entry.local_only, rank, age(entry), None)
         self._db.execute(_ENTRY, row)
-        links = {(id, other) for source in entry.sources if (other := cited(source.resource)) and other != id}
         self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
-        ties = {(id, other) for other in (*entry.replaces, successor(entry)) if other}
         self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
         for place, text in texts.items():
             made = self._db.execute("INSERT INTO piece (id, place, text) VALUES (?, ?, ?)", (id, place, text))
             self._db.execute("INSERT INTO found (rowid, text) VALUES (?, ?)", (made.lastrowid, text))
+
+    def _may_be_a_rule(self, path: str) -> bool:
+        """A file that can't be read may be a rule, unless it says clearly that it is something else."""
+        if path.startswith("/rules/") or not path.endswith(".md"):
+            return path.startswith("/rules/")
+        try:
+            text = self._text(path)
+        except (OSError, ValueError):
+            return True
+        return "Rule" in text or not _TYPE.search(text)
 
     def _entries(self, query: str, *values: str) -> list[Entry]:
         ids = [id for (id,) in self._db.execute(query, values).fetchall()]
@@ -441,21 +508,29 @@ def _events(data: bytes) -> tuple[dict[int, Event], int, bytes]:
     return found, end, more
 
 
-def _put(path: Path, data: bytes) -> None:
-    """Write a file in one step, so that nobody ever sees half of it."""
-    new = path.with_name(f".{path.name}.{os.getpid()}.new")
+def _put(path: Path, data: bytes, new: Path) -> None:
+    """Write a file in one step, so that nobody ever sees half of it.  Until then, what is in it stands in `new`."""
     new.unlink(missing_ok=True)
-    with new.open("xb") as file:  # never one that is there, because it could be a link
-        file.write(data)
-    for wait in (0.01, 0.1, 0.5, None):
-        try:
-            os.replace(new, path)
-            return
-        except PermissionError:  # on Windows, as long as another program has the file open
-            if wait is None:
-                new.unlink()
-                raise
-            time.sleep(wait)
+    try:
+        with new.open("xb") as file:  # never one that is there, because it could be a link
+            file.write(data)
+        for wait in (0.01, 0.1, 0.5, None):
+            try:
+                os.replace(new, path)
+                return
+            except PermissionError:  # on Windows, as long as another program has the file open
+                if wait is None:
+                    raise
+                time.sleep(wait)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            new.unlink()
+        raise
+
+
+def _is_folder(found: os.DirEntry[str]) -> bool:
+    """One that a person may have made to put entries in order.  Programs hide theirs with a dot."""
+    return not found.name.startswith(".") and found.is_dir()
 
 
 def _not_a_file(at: Path) -> str:

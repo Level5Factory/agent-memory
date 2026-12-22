@@ -64,9 +64,11 @@ The folder looks like this:
 | `decisions/`, `rules/`, `facts/`, `summaries/`, `other/` | One Markdown file for each entry, named by its id |
 | `episodes/` | For each run, its entry and its log of events |
 | `removed/` | A mark for each purged entry. The mark's name is a hash, so it doesn't give the id away. |
-| `.agent-memory/` | The index and how often each entry was used. Git ignores it, so it stays on this machine. |
+| `.agent-memory/` | The index, a lock, and how often each entry was used. Git ignores it, so it stays on this machine. |
 
-- **People and other tools may change any file**, and the next call sees it. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. If it may be a rule, `preflight` answers "not checked".
+- **People and other tools may change any file**, and the next call sees it. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. It may also be a rule, unless it clearly says that it has another type, and then `preflight` answers "not checked".
+- **Only the folders in this table are read, and only the files right in them.** A folder inside one of them counts as something that can't be read, so nobody relies on what is in it. Files elsewhere, such as a `README.md` at the top, are left alone.
+- **What was purged stays away.** If its file comes back, for example with a merge, it isn't read, and every answer says so until somebody deletes it.
 - **A change is done whole or not at all.** It is written down in one file first, and finished by the next call if the program stops halfway. A power failure can still damage a file.
 - **Only one program at a time uses the folder.** Others wait for up to five seconds and are then told so. This works on one machine, and not on a network drive.
 

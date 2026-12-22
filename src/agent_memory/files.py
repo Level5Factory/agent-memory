@@ -5,6 +5,7 @@ x-agent-memory-, which OKF leaves to us and asks other tools to keep.  docs/ARCH
 """
 
 import difflib
+import functools
 import posixpath
 import re
 from collections.abc import Iterable, Mapping
@@ -33,8 +34,6 @@ _OURS: dict[str, Any] = dict.fromkeys(
     ("id", "key", "scope", "settled_by", "words", "true_from", "true_until", "learned_at", "dropped_at"), str
 ) | {"confidence": int | float}
 
-# A field whose name starts like ours, or that only leaves the start away and says who may see the entry.
-_LIKE_OURS = re.compile(r"x?-?agent-?mem[a-z]*-?(.+)|(local-?only)")
 _LISTED = ("status", "decided_by", "vendor", "model", "replaces", "labels", "local_only", "rule")
 
 
@@ -218,13 +217,33 @@ def _own(name: str) -> str:
 
 
 def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
-    """If local_only were passed over because of its underscore, a hosted model could see the entry."""
-    ours = [name.replace("_", "-") for name in names]
+    """If local_only were passed over because of one wrong letter, a hosted model could see the entry."""
     for name in rest:
-        if (said := _LIKE_OURS.fullmatch(name.casefold().replace("_", "-"))) and (
-            meant := difflib.get_close_matches(said[1] or said[2], ours, n=1, cutoff=0.8)
+        if meant := _meant(name, tuple(names)):
+            raise ValueError(f"{name} has to be written {_own(meant)}")
+
+
+@functools.lru_cache(maxsize=1000)
+def _meant(name: str, names: tuple[str, ...]) -> str:
+    """Which of our fields this seems to be, or nothing.  Only the letters count."""
+    said, ours = _letters(name), {_letters(each): each for each in names}
+    before, end = said[:-9], said[-9:]
+    if "local_only" in names and difflib.get_close_matches(end, ["localonly"], cutoff=0.8):  # who may see the entry
+        words = re.findall("[a-z]+", name.casefold())
+        if before in ("", "x") or any(
+            difflib.get_close_matches(each, words, cutoff=0.7) for each in ("agent", "memory")
         ):
-            raise ValueError(f"{name} has to be written {OWN}{meant[0]}")
+            return "local_only"
+    start = _letters(OWN)
+    likely = [said[:end] for end in range(len(start) - 4, len(start) + 5)]
+    if not (like := difflib.get_close_matches(start, likely, n=1, cutoff=0.8)):
+        return ""
+    found = difflib.get_close_matches(said[len(like[0]) :], ours, n=1, cutoff=0.8)
+    return ours[found[0]] if found else ""
+
+
+def _letters(name: str) -> str:
+    return re.sub("[^a-z]", "", name.casefold())
 
 
 def _with(ours: Mapping[str, Any], other: Any) -> dict[str, Any]:
