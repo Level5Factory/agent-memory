@@ -1,8 +1,8 @@
 """What can be asked of memory.  A project that uses only this module works with any store that keeps its promises.
 
-The promises are in the text of each call.  No call raises an error because memory is slow, broken or missing: each
-answer has a `problem`, which is empty if all went well.  So "nothing was found" and "nobody could look" are never the
-same answer.
+The promises are in the text of each call, and `agent_memory.contract` tests them.  No call raises an error because
+memory is slow, broken or missing: each answer has a `problem`, which is empty if all went well.  So "nothing was
+found" and "nobody could look" are never the same answer.
 """
 
 from collections.abc import Mapping, Sequence
@@ -192,7 +192,7 @@ class Memory(Protocol):
         """Every entry with exactly this key: the one that holds now first, then the others from new to old."""
 
     def propose(self, entry: Entry) -> Kept:
-        """Suggest an entry.  It has to name a source, and it stays assumed until `settle`."""
+        """Suggest an entry.  It has to name a source and hold no password or key, and stays assumed until `settle`."""
 
     def settle(self, id: str, status: Settled, by: str, *, at: str) -> Kept:
         """Confirm, dispute or withdraw an entry.  Confirming one that replaces others makes those superseded.

@@ -112,7 +112,7 @@ The two pairs of dates answer both "what was true in March?" and "what did the a
 
 ## The calls
 
-They are published as typed definitions in `agent_memory.api`, with a version of their own.
+They are published as typed definitions in `agent_memory.api`, with a version of their own. `agent_memory.contract` tests each promise, on any store that is given to it.
 
 | Call | What it does | Promise |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 | `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms. A rule that nobody confirmed can only warn. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, the current one first | Always the same order, and withdrawn entries are marked |
-| `propose(entry)` | Suggests a belief, a decision or a rule | Refused without a source, and assumed until it is settled |
+| `propose(entry)` | Suggests a belief, a decision or a rule | Refused without a source or with a password or key in it, and assumed until it is settled |
 | `settle(id, status, by, at)` | Confirms, disputes or withdraws an entry. Confirming one that replaces others makes those superseded. | What a person settled, only a person can change |
 | `explain(id, reader)` | Shows a memory's sources, its history and what replaced it | Works for archived memories too |
 | `consolidate()` | Runs the consolidation pass, at the end of a task or on a schedule the project already has | Can be stopped and resumed, and never changes an episode |

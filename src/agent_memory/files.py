@@ -50,6 +50,13 @@ def cited(resource: str) -> str | None:
     return id_at(okf.file_of(resource)) if resource.startswith("/") else None
 
 
+def successor(entry: Entry) -> str:
+    """The id of the entry that replaced this one, also if that has another type.  It is empty if there is none."""
+    by = entry.replaced_by
+    id = (cited(by) or "") if "/" in by or ":" in by else by
+    return id if id != entry.id else ""  # that is a file outside of the memory, where each id is there only once
+
+
 def write(entry: Entry, at: str = "") -> str:
     """The text of the entry's file, which will be at this path, or else where `path` puts an entry.
 
