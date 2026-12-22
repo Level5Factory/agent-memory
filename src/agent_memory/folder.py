@@ -28,26 +28,26 @@ import traceback
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, id_at, successor
 from agent_memory.policy import Policy
-from agent_memory.store import HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity, words
+from agent_memory.store import EPISODE, HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity, words
 
 LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
 PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
-WAIT = 5.0  # seconds for another process that is using the folder
-_INDEX = 1  # changes with the tables below, and then the index is built again
+WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
+_INDEX = 2  # changes with the tables below, and then the index is built again
 _TABLES = """
     CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
     CREATE INDEX file_id ON file (id);
     CREATE TABLE entry (
-        id TEXT PRIMARY KEY, path TEXT NOT NULL, key TEXT, rule INTEGER NOT NULL, local INTEGER NOT NULL,
-        rank INTEGER NOT NULL, age INTEGER NOT NULL, problem TEXT
+        id TEXT PRIMARY KEY, path TEXT NOT NULL, type TEXT, key TEXT, rule INTEGER NOT NULL,
+        local INTEGER NOT NULL, rank INTEGER NOT NULL, age INTEGER NOT NULL, problem TEXT
     );
     CREATE INDEX entry_key ON entry (key);
     CREATE TABLE cites (id TEXT NOT NULL, cited TEXT NOT NULL, PRIMARY KEY (cited, id)) WITHOUT ROWID;
@@ -60,7 +60,7 @@ _TABLES = """
     CREATE INDEX piece_id ON piece (id);
     CREATE VIRTUAL TABLE found USING fts5 (words, content='piece', content_rowid='number', tokenize='ascii');
 """
-_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 _UNREAD = "one of the files that this needs can't be read, and `problems` says which"
 _USES = """
     CREATE TABLE IF NOT EXISTS use (
@@ -101,7 +101,7 @@ _SEARCH = """
         WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
         GROUP BY piece.number
     )
-    SELECT piece.id, place, piece.text
+    SELECT piece.id, entry.type, place, piece.text
     FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id JOIN file USING (path, id)
     ORDER BY worth DESC, entry.rank, age, piece.id, place DESC
 """
@@ -128,11 +128,6 @@ class Folder(Store):
     def __init__(self, root: str | os.PathLike[str], vendors: Collection[str] | None = None) -> None:
         self.shelf: Files
         super().__init__(Files(Path(root)), Policy(vendors))
-
-    def problems(self) -> dict[str, str]:
-        """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
-        with self.shelf.use():
-            return self.shelf.problems()
 
 
 def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
@@ -169,20 +164,20 @@ class Files:
                     self._db.execute("BEGIN IMMEDIATE")
                     yield
             except OSError as error:
-                raise Refused(f"the memory in {self.root} can't be used: {_reason(error)}", str(error)) from error
+                raise Refused(f"the memory can't be used: {reason(error)}", str(error)) from error
             except sqlite3.Error as error:
                 why = str(error) if hasattr(error, "sqlite_errorcode") else "its index is damaged"
-                raise Refused(f"the memory in {self.root} can't be used: {why}", str(error)) from error
+                raise Refused(f"the memory can't be used: {why}", f"{self.root}: {error}") from error
 
     # What is asked of the files
 
     def get(self, id: str) -> Entry | None:
         row = self._db.execute(
-            "SELECT path, problem, stamp FROM entry JOIN file USING (path, id) WHERE id = ?", (id,)
+            "SELECT path, problem, stamp, local FROM entry JOIN file USING (path, id) WHERE id = ?", (id,)
         ).fetchone()
         if not row:
             return None
-        path, problem, stamp = row
+        path, problem, stamp, local = row
         if problem:
             raise Refused(_UNREAD, path)
         if self._read.get(path, ("",))[0] != stamp:
@@ -190,6 +185,8 @@ class Files:
                 self._read[path] = (stamp, files.read(self._text(path), path))
             except (OSError, ValueError) as error:  # it was changed a moment ago
                 raise Refused(_UNREAD, f"{path}: {error}") from error
+        if self._read[path][1].local_only and not local:  # so was this, and the index doesn't know it yet
+            raise Refused("an entry was changed a moment ago, so ask again", path)
         return self._read[path][1]
 
     def log(self, id: str) -> dict[int, Event]:
@@ -208,6 +205,10 @@ class Files:
 
     def rules(self) -> list[Entry]:
         return self._entries("SELECT id FROM entry WHERE rule")
+
+    def confirmed(self) -> list[Entry]:
+        wanted = "SELECT id FROM entry WHERE rank = ? AND type != ? AND problem IS NULL"
+        return self._entries(wanted, HOLDS.index("confirmed"), EPISODE)
 
     def tied(self, ids: Collection[str]) -> list[Entry]:
         query = "SELECT DISTINCT id FROM tied WHERE other IN (SELECT value FROM json_each(?)) ORDER BY id"
@@ -233,11 +234,7 @@ class Files:
         rows = [(id, use.recalled, use.helped, use.hurt) for id, use in uses.items()]
         self._db.executemany("INSERT OR REPLACE INTO use VALUES (?, ?, ?, ?)", rows)
 
-    def unread(self) -> int:
-        return cast(int, self._db.execute("SELECT count(*) FROM entry WHERE problem IS NOT NULL").fetchone()[0])
-
-    def problems(self) -> dict[str, str]:
-        """The files that can't be read, and why."""
+    def unread(self) -> dict[str, str]:
         return dict(self._db.execute("SELECT path, problem FROM entry WHERE problem IS NOT NULL ORDER BY path"))
 
     # What changes the files
@@ -273,7 +270,7 @@ class Files:
                 try:
                     _check_change(*self._step(step))
                 except (OSError, ValueError) as error:
-                    why = f"a file in /{step['path'].split('/')[1]}/ can't be changed: {_reason(error)}"
+                    why = f"a file in /{step['path'].split('/')[1]}/ can't be changed: {reason(error)}"
                     raise Refused(why, step["path"]) from error
             self._put(self._own / "unfinished.json", json.dumps(steps).encode())
             self._finish()
@@ -292,13 +289,14 @@ class Files:
         except FileNotFoundError:
             return
         except (RecursionError, TypeError, ValueError) as error:
-            raise Refused(f"{plan} can't be carried out, so look at it and then delete it", str(error)) from error
+            why = f"{_name(plan)} can't be carried out, so look at it and then delete it"
+            raise Refused(why, f"{plan}: {error}") from error
         try:
             for path, start, data in steps:
                 self._do(path, start, data)
             plan.unlink()
         except OSError as error:  # `save` looks before, but this can change in a moment
-            why = f"{plan} says what still has to be done, and that is not possible now: {_reason(error)}"
+            why = f"{_name(plan)} says what still has to be done, and that is not possible now: {reason(error)}"
             raise Refused(why, str(error)) from error
 
     def _do(self, path: Path, start: int | None, data: bytes | None) -> None:
@@ -343,7 +341,7 @@ class Files:
                 lock.execute("BEGIN EXCLUSIVE")
             except sqlite3.DatabaseError as error:
                 if _damaged(error):
-                    raise Refused(f"{at} has to be empty, so delete it") from error
+                    raise Refused(f"{_name(at)} has to be empty, so delete it", str(at)) from error
                 raise
             yield
 
@@ -452,7 +450,10 @@ class Files:
         notes = [path for path in paths if path.endswith(".md")]
         try:
             if id.endswith("/"):
-                raise ValueError("it is a folder, and nothing in it is read")
+                is_link = (self.root / id.strip("/")).is_symlink()
+                raise ValueError(
+                    f"it is a {'link, and none is followed' if is_link else 'folder, and nothing in it is read'}"
+                )
             if not all(path.endswith((".md", ".jsonl")) for path in paths):
                 raise ValueError("its name has to end in small letters, in .md or .jsonl")
             if self.is_gone(id):
@@ -472,13 +473,13 @@ class Files:
             why = str(error).encode("utf-8", "backslashreplace").decode()
             # Nobody knows whether it is local only, so it is.
             rule = any(map(self._may_be_a_rule, paths))
-            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, rule, True, 0, 0, why))
+            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, None, rule, True, 0, 0, why))
             if isinstance(error, OSError):  # that may be over in a moment, so the next call looks again
                 self._db.execute("UPDATE file SET stamp = '' WHERE id = ?", (id,))
             return
         rank = HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
-        row = (id, notes[0], entry.key, bool(entry.rule), entry.local_only, rank, age(entry), None)
-        self._db.execute(_ENTRY, row)
+        about = (entry.type, entry.key, bool(entry.rule), entry.local_only, rank, age(entry))
+        self._db.execute(_ENTRY, (id, notes[0], *about, None))
         self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
         self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
         for place, text in texts.items():
@@ -498,7 +499,7 @@ class Files:
             return True
         return files.speaks_of_a_rule(text) or not _TYPE.search(text)
 
-    def _entries(self, query: str, *values: str) -> list[Entry]:
+    def _entries(self, query: str, *values: str | int) -> list[Entry]:
         ids = [id for (id,) in self._db.execute(query, values).fetchall()]
         return [entry for id in ids if (entry := self.get(id))]
 
@@ -522,23 +523,28 @@ def _look(root: Path) -> None:
     """Refused if the folder is no memory, because an empty answer would hide that."""
     for at in [root / name for name in ("index.md", ".agent-memory", *PLACES, REMOVED)]:
         if at.is_symlink():
-            raise Refused(f"{at} is a link, and none is followed")
+            raise Refused(f"{at.name} is a link, and none is followed", str(at))
     try:
         for at in (root / ".agent-memory").iterdir():
             if wrong := _not_a_file(at):
-                raise Refused(f"{at} is {wrong}")
+                raise Refused(f"{_name(at)} is {wrong}", str(at))
     except FileNotFoundError:
         pass
     try:
         if wrong := _not_a_file(root / "index.md"):
-            raise Refused(f"{root / 'index.md'} is {wrong}")
+            raise Refused(f"index.md is {wrong}", str(root))
         fields, _ = okf.read((root / "index.md").read_text("utf-8"))
     except (FileNotFoundError, NotADirectoryError):
-        raise Refused(f"there is no memory in {root}") from None
+        raise Refused("there is no memory in its folder", str(root)) from None
     except ValueError as error:
-        raise Refused(f"{root / 'index.md'} can't be read: {error}") from None
+        raise Refused(f"index.md can't be read: {error}", str(root)) from None
     if fields.get(MARK) != LAYOUT:
-        raise Refused(f"{root / 'index.md'} doesn't say that this is a memory with the layout {LAYOUT}")
+        raise Refused(f"index.md doesn't say that this is a memory with the layout {LAYOUT}", str(root))
+
+
+def _name(at: Path) -> str:
+    """The name of one of our own files, without the folder of the memory."""
+    return f"{at.parent.name}/{at.name}"
 
 
 def _build(db: sqlite3.Connection) -> None:
@@ -584,7 +590,7 @@ def _events(data: bytes) -> dict[int, Event]:
     return found
 
 
-def _reason(error: OSError | ValueError) -> str:
+def reason(error: OSError | RuntimeError | ValueError) -> str:
     """What went wrong, without the name of the file that the text of an OSError has."""
     return (error.strerror or type(error).__name__) if isinstance(error, OSError) else str(error)
 
@@ -625,8 +631,11 @@ def _put(path: Path, data: bytes, new: Path) -> None:
 
 
 def _is_folder(found: os.DirEntry[str]) -> bool:
-    """One that a person may have made to put entries in order.  Programs hide theirs with a dot."""
-    return not found.name.startswith(".") and found.is_dir()
+    """One that a person may have made to put entries in order.  Programs hide theirs with a dot.
+
+    A link counts as one too, because it may lead to a folder, and nobody follows it to find out.
+    """
+    return not found.name.startswith(".") and (found.is_symlink() or found.is_dir(follow_symlinks=False))
 
 
 def _not_a_file(at: Path) -> str:

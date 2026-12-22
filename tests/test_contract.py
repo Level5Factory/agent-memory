@@ -60,7 +60,7 @@ def test_a_mistake_in_memory_itself_is_an_answer() -> None:
 
 def test_an_unknown_id_may_be_in_what_can_not_be_read() -> None:
     memory = InMemory()
-    memory.shelf.unread = lambda: 2  # type: ignore[method-assign]
+    memory.shelf.unread = lambda: {"/a.md": "no fields", "/b.md": "no fields"}  # type: ignore[method-assign]
     said = memory.explain("otter", HERE)
     assert not said.entry and "2 of the files can't be read" in said.problem
 
@@ -266,6 +266,47 @@ def ignores_the_budget(memory: InMemory) -> None:
 @breaks("recall_keeps_to_the_budget")
 def says_nothing_of_what_it_left_out(memory: InMemory) -> None:
     without(memory, "recall", left_out=0)
+
+
+@breaks("standing_is_what_is_confirmed_and_true_now")
+def stands_on_what_nobody_confirmed(memory: InMemory) -> None:
+    def confirm(kept: Any, entry: Entry) -> Any:
+        memory.settle(entry.id, "confirmed", contract.PERSON, at=contract.AT)
+        return kept
+
+    after(memory, "propose", confirm)
+
+
+@breaks("standing_is_what_is_confirmed_and_true_now")
+def puts_what_is_new_at_the_start(memory: InMemory) -> None:
+    after(memory, "standing", lambda answer, *args: replace(answer, items=answer.items[::-1]))
+
+
+@breaks("a_suggestion_does_not_look_like_a_change")
+def takes_a_suggestion_for_a_change(memory: InMemory) -> None:
+    def changed(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=item.text.replace("would replace", "replaces")) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", changed)
+
+
+@breaks("a_suggestion_does_not_look_like_a_change")
+def never_says_what_was_replaced(memory: InMemory) -> None:
+    def unsaid(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=item.text.replace("replaces", "would replace")) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", unsaid)
+
+
+@breaks("the_same_question_gets_the_same_text")
+def tells_how_often_it_was_used(memory: InMemory) -> None:
+    def counted(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=f"{item.text} {memory.shelf.used(item.entry.id)}") for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", counted)
 
 
 @breaks("nothing_found_is_not_a_failure")

@@ -45,7 +45,7 @@ from agent_memory.api import (
 from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
 from agent_memory.files import cited, successor
 from agent_memory.okf import moment
-from agent_memory.policy import Policy
+from agent_memory.policy import PARTS, Policy, part_of
 
 HOLDS = ("confirmed", "assumed", "disputed")
 STRICTEST = ("deny", "ask", "warn")
@@ -60,7 +60,20 @@ DAY = len("2026-12-22")
 WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
+_LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
+# What nobody sees, but a model reads: what controls a terminal, what can end a line, and what Unicode calls "default
+# ignorable", such as signs without a width, and those that turn the direction of a text.  A single one stays if
+# it is needed: a joiner between two letters or emoji, and the sign that makes an emoji of the one before it.
+_IGNORED = (
+    "\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f"
+    "\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff"
+)
+_SEEN = f"[^\x00-\x9f{_IGNORED}]"  # and not in ASCII, where nobody needs one of these
+UNSEEN = re.compile(
+    f"(?!(?:(?<={_SEEN})|(?<=\ufe0f))[\u200c\u200d]{_SEEN})(?!(?<={_SEEN})[\ufe0e\ufe0f])(?!(?<=[#*0-9])\ufe0f\u20e3)"
+    f"[\x00-\x08\x0b-\x1f\x7f-\x9f{_IGNORED}]"
+)
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
@@ -69,13 +82,13 @@ A = TypeVar("A", bound=Answer)
 class Refused(Exception):
     """Why a call could not be done.
 
-    `about` says more, such as the name of a file.  No answer has it, because the name can say a lot, and nobody knows
-    who may see a file that can't be read.
+    `about` says more, such as the name of a file, or where the memory is.  No answer has it, because a name can say a
+    lot: about an entry that a reader may not see, about a person, or about another project.
     """
 
     def __init__(self, why: str, about: str = "") -> None:
         super().__init__(f"{why}: {about}" if about else why)
-        self.why = why
+        self.why, self.about = why, about
 
 
 @dataclass(frozen=True)
@@ -83,6 +96,7 @@ class Hit:
     """A piece that a search found: an event of an episode, or any other entry as a whole."""
 
     id: str
+    type: str  # of its entry
     place: int  # among the pieces of its entry: WHOLE, or 1 and more for an event
     text: str
 
@@ -105,6 +119,9 @@ class Shelf(Protocol):
 
     def rules(self) -> Iterable[Entry]:
         """Every entry with a rule.  Refused if one of them can't be read."""
+
+    def confirmed(self) -> Iterable[Entry]:
+        """Every entry with this status, but for episodes."""
 
     def tied(self, ids: Collection[str]) -> Iterable[Entry]:
         """The entries that name one of these as what they replace, or as what replaced them."""
@@ -137,8 +154,8 @@ class Shelf(Protocol):
     def count(self, uses: Mapping[str, Use]) -> None:
         """Keep how often entries were used."""
 
-    def unread(self) -> int:
-        """How many entries can't be read, so that they are missing in every answer."""
+    def unread(self) -> Mapping[str, str]:
+        """The files that can't be read, so that they are missing in every answer, and why."""
 
 
 def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], A]], Callable[Concatenate[Any, P], A]]:
@@ -176,6 +193,7 @@ class Store:
 
     @call(lambda problem: Kept(problem=problem))
     def record(self, events: Sequence[Event], author: Author, *, local_only: bool = False) -> Kept:
+        self._need("runs")
         new: dict[str, dict[int, Event]] = {}
         logs: dict[str, Mapping[int, Event]] = {}
         secrets = 0
@@ -207,8 +225,10 @@ class Store:
     @call(lambda problem: Recalled(problem=problem))
     def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
         self._admit(reader)
+        self._need(*PARTS)
         hidden = self._hidden(reader)
-        hits = [hit for hit in self.shelf.search(words(query), hidden) if hit.id not in hidden]
+        found = self.shelf.search(words(query), hidden)
+        hits = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
         entries: dict[str, Entry] = {}
         chosen: dict[str, dict[int, str]] = {}
         items: dict[str, Item] = {}
@@ -240,9 +260,36 @@ class Store:
             problem=self._missing(),
         )
 
+    @call(lambda problem: Recalled(problem=problem))
+    def standing(self, budget: int, reader: Reader) -> Recalled:
+        self._admit(reader)
+        self._need("decisions", "rules")
+        hidden = self._hidden(reader)
+        now = datetime.now(UTC)
+        entries = [
+            self._view(entry, hidden)
+            for entry in self.shelf.confirmed()
+            if entry.id not in hidden and self._is_on(entry.type) and is_true(entry, now)
+        ]
+        entries.sort(key=lambda entry: (min(moment(each.at) for each in entry.confirmed), entry.id))
+        items: list[Item] = []
+        for entry in reversed(entries):
+            text = shown(entry, ())
+            need = size(text + "\n\n")
+            if need <= budget:
+                budget -= need
+                items.append(Item(entry=entry, text=text, size=need))
+        return Recalled(
+            items=tuple(reversed(items)),
+            left_out=len(entries) - len(items),
+            partial=bool(hidden),
+            problem=self._missing(),
+        )
+
     @call(lambda problem: Preflight(answer="not checked", problem=problem))
     def preflight(self, action: Action, reader: Reader) -> Preflight:
         self._admit(reader)
+        self._need("rules")
         now = datetime.now(UTC)
         matching = [
             (entry.rule.answer if entry.status == "confirmed" else "warn", entry)
@@ -266,7 +313,9 @@ class Store:
     def feedback(self, ids: Sequence[str], outcome: Outcome) -> Kept:
         if outcome not in get_args(Outcome):
             raise Refused(f"the outcome is {outcome!r}, and not one of {', '.join(get_args(Outcome))}")
-        uses = {self._entry(id).id: self.shelf.used(id) for id in ids}
+        for part in sorted({part_of(self._entry(id).type) for id in ids}):
+            self._need(part)
+        uses = {id: self.shelf.used(id) for id in ids}
         more = {"helped": Use(helped=1), "hurt": Use(hurt=1)}.get(outcome, Use())
         self.shelf.count(
             {id: replace(use, helped=use.helped + more.helped, hurt=use.hurt + more.hurt) for id, use in uses.items()}
@@ -276,8 +325,10 @@ class Store:
     @call(lambda problem: Found(problem=problem))
     def get(self, key: str, reader: Reader) -> Found:
         self._admit(reader)
+        self._need("decisions", "rules")
         hidden = self._hidden(reader)
-        entries = [entry for entry in newest_first(self.shelf.with_key(key) if key else ()) if entry.id not in hidden]
+        entries = newest_first(self.shelf.with_key(key) if key else ())
+        entries = [entry for entry in entries if entry.id not in hidden and self._is_on(entry.type)]
         now = datetime.now(UTC)
         entries.sort(key=lambda entry: not (entry.status == "confirmed" and is_true(entry, now)))
         found = tuple(self._view(entry, hidden) for entry in entries)
@@ -285,6 +336,7 @@ class Store:
 
     @call(lambda problem: Kept(problem=problem))
     def propose(self, entry: Entry) -> Kept:
+        self._need(part_of(entry.type))
         wrong = problems(entry) or missing(entry)
         if entry.type == EPISODE:
             wrong.append("an episode is what happened in a run, so only record makes one")
@@ -320,6 +372,7 @@ class Store:
     @call(lambda problem: Kept(problem=problem))
     def settle(self, id: str, status: Settled, by: str, *, at: str) -> Kept:
         entry = self._entry(id)
+        self._need(part_of(entry.type))
         _no_secret(by)
         old = [each for each in map(self.shelf.get, entry.replaces) if each]
         if problem := self._unsettled(entry, old, status, by, at):
@@ -343,6 +396,7 @@ class Store:
         entry = None if id in hidden else self.shelf.get(id)
         if not entry:
             return Explained(partial=bool(hidden), problem=self._missing())
+        self._need(part_of(entry.type))
         history = tuple(self._view(each, hidden) for each in self._chain(entry) if each.id not in hidden)
         use = self.shelf.used(id)
         return Explained(entry=self._view(entry, hidden), history=history, use=use, partial=bool(hidden))
@@ -370,6 +424,16 @@ class Store:
         self.shelf.save(left, gone=gone)
         return Kept(ids=tuple(sorted(gone)), problem=self._missing())  # one that can't be read may cite them too
 
+    def going(self, ids: Sequence[str]) -> list[Entry]:
+        """What a purge of these would delete: them, and all that cites them.  This is for the person who decides."""
+        with self.shelf.use():
+            return [self._entry(id) for id in sorted({*ids, *self.shelf.citing(ids)})]
+
+    def problems(self) -> dict[str, str]:
+        """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
+        with self.shelf.use():
+            return dict(self.shelf.unread())
+
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:
             raise Refused("; ".join(wrong))
@@ -378,6 +442,14 @@ class Store:
     def _admit(self, reader: Reader) -> None:
         if problem := self.policy.refusal(reader):
             raise Refused(problem)
+
+    def _need(self, *parts: str) -> None:
+        """Refused if none of these parts is on, because an empty answer would say that there is nothing."""
+        if not any(part in self.policy.parts for part in parts):
+            raise Refused(f"switched off in this project: {', '.join(parts)}")
+
+    def _is_on(self, type: str) -> bool:
+        return part_of(type) in self.policy.parts
 
     def _entry(self, id: str) -> Entry:
         if entry := self.shelf.get(id):
@@ -394,7 +466,7 @@ class Store:
         return replace(entry, replaces=replaces, replaced_by="" if successor(entry) in hidden else entry.replaced_by)
 
     def _missing(self) -> str:
-        count = self.shelf.unread()
+        count = len(self.shelf.unread())
         return f"{count} of the files can't be read, so what is in them is missing here" if count else ""
 
     def _episode(
@@ -514,13 +586,19 @@ def newest_first(entries: Iterable[Entry]) -> list[Entry]:
 
 def words(text: str) -> list[str]:
     """The words of a question, or of a text that is searched.  Big letters don't count, and neither do the accents of
-    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.
+    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.  But a
+    mark is no word by itself, such as the one that many emoji end with.
     """
     if text.isascii():
         return sorted(set(re.findall("[a-z0-9]+", text.lower())))
-    signs = [sign for sign in unicodedata.normalize("NFKD", text) if not "\u0300" <= sign <= "\u036f"]
-    parts = [sign if sign.isalnum() or unicodedata.category(sign).startswith("M") else " " for sign in signs]
-    return sorted(set("".join(parts).casefold().split()))
+    signs = _LEFT_OUT.sub("", unicodedata.normalize("NFKD", text))
+    parts = [sign if sign.isalnum() or unicodedata.category(sign) in ("Mn", "Mc") else " " for sign in signs]
+    found = "".join(parts).casefold().split()
+    return sorted({part[start:] for part in found if (start := _first_letter(part)) is not None})
+
+
+def _first_letter(part: str) -> int | None:
+    return next((place for place, sign in enumerate(part) if sign.isalnum()), None)
 
 
 def rarity(having: int, total: int) -> int:
@@ -544,21 +622,25 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
     """The entry as a model gets to see it.  What it says is information, so its status, dates and sources come too.
 
     Of an episode with a log, only the events that were found are shown.  The log, its only source, has the same name.
-    A model pays for every sign, so there is no more than it needs: `explain` has all the rest.
+    A model pays for every sign, so there is no more than it needs: `explain` has all the rest.  A person may read it
+    in a terminal before saying yes, so what would hide something from them is shown as another sign.
     """
     if events:
         days = [""] + [event[:DAY] for event in events]  # each is told once
         lines = [event.removeprefix(before + "T") for event, before in zip(events, days, strict=False)]
-        return "\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)])
+        return plain("\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)]))
     dates = {"written": _day(entry.written_at), "true from": entry.true_from, "true until": entry.true_until}
     about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
+    # A suggestion must not read as if the old entry held no longer.
+    does = "replaces" if any(weight(event.by) for event in entry.confirmed) else "would replace"
+    about += [f"{does} {id}" for id in entry.replaces]
     lines = [f"[{entry.id}] {_line(entry.title)} ({', '.join(about)})"]
     if entry.words:
         lines.append(f'{_line(entry.decided_by)} said: "{_line(entry.words)}"')
     lines += [f"> {line}" for line in entry.body.strip().splitlines()]  # so that it can't look like another entry
     sources = ", ".join(f"{_line(source.resource)} ({source.kind})" for source in entry.sources)
     lines.append(f"Sources: {sources or 'none'}")
-    return "\n".join(lines)
+    return plain("\n".join(lines))
 
 
 def episode_id(run: str) -> str:
@@ -631,6 +713,11 @@ def _told(event: Event) -> Iterable[str]:
 
 def _day(at: str) -> str:
     return moment(at).date().isoformat() if at else ""
+
+
+def plain(text: str) -> str:
+    """The text as a person sees it, with another sign for each one that they would not see."""
+    return UNSEEN.sub("\ufffd", text)
 
 
 def _line(text: str) -> str:

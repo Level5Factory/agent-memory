@@ -280,14 +280,81 @@ def recall_keeps_to_the_budget(make: Make) -> None:
 
 
 @promise
+def standing_is_what_is_confirmed_and_true_now(make: Make) -> None:
+    """It goes from what was confirmed first to what was confirmed last, and within the budget the last count most."""
+    memory = make(None)
+    propose(
+        memory,
+        *(entry(id) for id in ("d-1", "d-2", "d-3")),
+        entry("over", true_until="2026-01-01"),
+        entry("to-come", true_from="9000-01-01"),
+        entry("r-1", type="Rule", rule=Rule(answer="ask", tool="shell")),
+    )
+    memory.record([event("a1", 1, "task-closed", text="walrus")], AGENT)
+    for day, id in enumerate(("d-3", "over", "to-come", "a1", "r-1", "d-1"), 1):
+        confirm(memory, id, at=f"2026-03-1{day}T09:00:00Z")
+    before = memory.standing(1000, HERE)
+    must([item.entry.id for item in before.items] == ["d-3", "r-1", "d-1"], f"it holds {before}")
+    confirm(memory, "d-3", at=LAST)  # once more
+    confirm(memory, "d-2", at=LAST)
+    after = memory.standing(1000, HERE)
+    must(after.items[3:] and after.items[3].entry.id == "d-2", f"what is new is not at the end: {after}")
+    must([item.text for item in after.items[:3]] == [item.text for item in before.items], "what is before it changed")
+    first, last = after.items[2].size, after.items[3].size
+    for budget, expected in ((first + last, ["d-1", "d-2"]), (last, ["d-2"]), (0, [])):
+        less = memory.standing(budget, HERE)
+        must([item.entry.id for item in less.items] == expected, f"with a budget of {budget} it holds {less}")
+        must(less.left_out == 4 - len(expected), f"it doesn't say what was left out: {less.left_out}")
+
+
+@promise
+def a_suggestion_does_not_look_like_a_change(make: Make) -> None:
+    """An entry says what it replaces, but as long as nobody confirmed it, only what it would replace."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Ocelot one"), entry("d-2", title="Ocelot two", replaces=("d-1",)))
+    confirm(memory, "d-1")
+
+    def text() -> str:
+        return next(item.text for item in memory.recall("ocelot", 1000, HERE).items if item.entry.id == "d-2")
+
+    for status in ("assumed", "disputed"):
+        must("would replace d-1" in text() and "replaces d-1" not in text(), f"it is only {status}: {text()}")
+        memory.settle("d-2", "disputed", AGENT.name, at=AT)
+    confirm(memory, "d-2", at=LATER)
+    must("replaces d-1" in text(), f"it doesn't say what it replaced: {text()}")
+    must(text() == memory.standing(1000, HERE).items[-1].text, "it looks different at the start of a prompt")
+    memory.settle("d-2", "disputed", PERSON, at=LAST)
+    must("replaces d-1" in text(), f"what it replaced holds no more, also if it is disputed itself: {text()}")
+
+
+@promise
+def the_same_question_gets_the_same_text(make: Make) -> None:
+    """As long as nothing changes, so that what a vendor keeps of a prompt can be used again."""
+    memory = make(None)
+    propose(memory, *(entry(f"d-{n}", title="Feed the okapi") for n in (3, 1, 2)))
+    memory.record([event("a1", n, text="okapi") for n in (1, 2)] + [event("a1", 3, "task-closed")], AGENT)
+    confirm(memory, "d-2")
+
+    def asked() -> list[str]:
+        answers = memory.recall("okapi", 1000, HERE), memory.standing(1000, HERE)
+        return [item.text for answer in answers for item in answer.items]
+
+    before = asked()
+    memory.feedback(["d-1", "d-3", "a1"], "helped")
+    must(len(before) == 5 and asked() == before == asked(), "it was asked the same, and said something else")
+
+
+@promise
 def nothing_found_is_not_a_failure(make: Make) -> None:
     """Finding nothing is an answer without a problem, and not being able to look is one with a problem."""
     empty = make(None)
-    for answer in (empty.recall("unicorn", 1000, HERE), empty.get("unicorn", HERE), empty.explain("unicorn", HERE)):
+    recall, standing = empty.recall("unicorn", 1000, HERE), empty.standing(1000, HERE)
+    for answer in (recall, standing, empty.get("unicorn", HERE), empty.explain("unicorn", HERE)):
         must(not answer.problem, f"an empty store said {answer.problem}")
     broken = make(None, broken=True)
     answers = {
         "recall": broken.recall("unicorn", 1000, HERE),
+        "standing": broken.standing(1000, HERE),
         "get": broken.get("unicorn", HERE),
         "explain": broken.explain("unicorn", HERE),
         "feedback": broken.feedback(["unicorn"], "helped"),
@@ -651,7 +718,9 @@ def an_unlisted_vendor_gets_nothing(make: Make) -> None:
         reader = Reader(vendor=vendor)
         recall, get = memory.recall("heron", 1000, reader), memory.get("heron", reader)
         explain, check = memory.explain("d-1", reader), memory.preflight(Action(tool="shell"), reader)
+        standing = memory.standing(1000, reader)
         must(not recall.items and not recall.left_out and not get.entries, f"{vendor} got entries")
+        must(standing.problem and not standing.items and not standing.left_out, f"{vendor} got entries")
         must(not explain.entry and not explain.history and not check.rules, f"{vendor} got entries")
         must(check.answer == "not checked", f"{vendor} was told {check.answer}")
         must(all(answer.problem for answer in (recall, get, explain, check)), f"{vendor} was not told why")
@@ -684,10 +753,13 @@ def local_only_stays_here(make: Make) -> None:
     no, none = (memory.explain(id, HOSTED) for id in ("d-1", "d-0"))
     must(no == none and not no.entry, f"it tells a hidden entry from none: {no} and {none}")
     must([each.id for each in memory.explain("d-2", HOSTED).history] == ["d-2"], "it is in a history")
+    confirm(memory, "d-3")
+    standing = memory.standing(1000, HOSTED)
+    must(not standing.items and not standing.left_out, f"it stands on what is hidden: {standing}")
     check = memory.preflight(Action(tool="shell"), HOSTED)
     must(check.answer == "deny" and not check.rules, f"a hidden rule has to count without being shown: {check}")
     other = memory.recall("nothing like it", 1000, HOSTED)
-    answers = (recall, get, check, other, no, none, memory.explain("d-2", HOSTED))
+    answers = (recall, standing, get, check, other, no, none, memory.explain("d-2", HOSTED))
     must(all(answer.partial for answer in answers), "it doesn't say that it hides something")
     must(len(recalled(memory, "lynx")) == 6, "a reader on this machine doesn't get everything")
     must(memory.purge(["d-1", "d-3", "d-4"], PERSON).ids, "it could not purge them")

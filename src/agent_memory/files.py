@@ -224,8 +224,9 @@ def _own(name: str) -> str:
 
 def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
     """If local_only were passed over because of one wrong letter, a hosted model could see the entry."""
+    known = tuple(names)
     for name in rest:
-        if meant := _meant(name, tuple(names)):
+        if meant := _meant(name, known):
             raise ValueError(f"{name} has to be written {_own(meant)}")
 
 

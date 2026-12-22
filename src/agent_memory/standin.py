@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, successor
 from agent_memory.policy import Policy
-from agent_memory.store import HOLDS, Hit, Refused, Store, newest_first, pieces, rarity, words
+from agent_memory.store import EPISODE, HOLDS, Hit, Refused, Store, newest_first, pieces, rarity, words
 
 
 class InMemory(Store):
@@ -50,6 +50,9 @@ class Dicts:
     def rules(self) -> list[Entry]:
         return [entry for entry in self.entries.values() if entry.rule]
 
+    def confirmed(self) -> list[Entry]:
+        return [entry for entry in self.entries.values() if entry.status == "confirmed" and entry.type != EPISODE]
+
     def tied(self, ids: Collection[str]) -> list[Entry]:
         return [entry for entry in self.entries.values() if {successor(entry), *entry.replaces} & set(ids)]
 
@@ -71,7 +74,7 @@ class Dicts:
         worth = {word: rarity(sum(word in held for *_, held in newest), len(newest)) for word in words_}
         found = [each for each in newest if each[-1]]
         found.sort(key=lambda each: (-sum(worth[word] for word in each[-1]), HOLDS.index(each[0].status)))
-        return [Hit(entry.id, place, text) for entry, place, text, _ in found]
+        return [Hit(entry.id, entry.type, place, text) for entry, place, text, _ in found]
 
     def save(
         self,
@@ -93,8 +96,8 @@ class Dicts:
     def count(self, uses: Mapping[str, Use]) -> None:
         self.uses |= uses
 
-    def unread(self) -> int:
-        return 0
+    def unread(self) -> dict[str, str]:
+        return {}
 
 
 def cites(entry: Entry, ids: Collection[str]) -> bool:

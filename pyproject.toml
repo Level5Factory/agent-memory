@@ -12,6 +12,9 @@ license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-*"]
 dependencies = []
 
+[project.scripts]
+agent-memory = "agent_memory.cli:main"
+
 [project.urls]
 Source = "https://github.com/Level5Factory/agent-memory"
 

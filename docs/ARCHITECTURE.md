@@ -66,11 +66,11 @@ The folder looks like this:
 | `removed/` | A mark for each purged entry. The mark's name is a hash. Nobody can read the id from it, but whoever guesses the id can check the guess. |
 | `.agent-memory/` | The index, a lock, and how often each entry was used. Git ignores it, so it stays on this machine. |
 
-- **People and other tools may change any file**, and the next call sees it. On Windows, it doesn't see a change that keeps both the size and the time of a file. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. So no answer has its name, which only `problems` tells to whoever repairs it. It may also be a rule, and then `preflight` answers "not checked". It is surely none only if it clearly says that it has another type, and the word "rule" is nowhere in it.
-- **Only the folders in this table are read, and only the files right in them.** A folder inside one of them, or a file that ends in `.MD`, counts as something that can't be read and may hold a rule, so nobody relies on what is in it. Only a folder whose name starts with a dot is passed over, because programs keep their own things in those. Files elsewhere, such as a `README.md` at the top, are left alone.
+- **People and other tools may change any file**, and the next call sees it. On Windows, it doesn't see a change that keeps both the size and the time of a file. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. So no answer has its name, and none says where the memory is on this machine. Only `problems` tells that, to whoever repairs it. It may also be a rule, and then `preflight` answers "not checked". It is surely none only if it clearly says that it has another type, and the word "rule" is nowhere in it.
+- **Only the folders in this table are read, and only the files right in them.** A folder inside one of them, a link, or a file that ends in `.MD`, counts as something that can't be read and may hold a rule, so nobody relies on what is in it. Only a folder whose name starts with a dot is passed over, because programs keep their own things in those. Files elsewhere, such as a `README.md` at the top, are left alone.
 - **What was purged stays away.** If its file comes back, or if only the mark arrives from another machine because the file was changed here, the file isn't read. Every answer says so until somebody deletes it. An entry that another machine wrote about it in the meantime is not found by this, and has to be purged as well. Until then, no hosted model gets it if it cites what was purged.
 - **A change is done whole or not at all.** If one of its files can't be written, for example because it is read only, none is touched. The change is written down in one file first, and finished by the next call if the program stops halfway. A power failure can still damage a file. A file that is written again keeps its mode. But the index holds all texts, so on a machine that several people use, it is the mode of the whole folder that decides who can read them.
-- **Only one program at a time uses the folder.** Others wait for up to five seconds and are then told so. This works on one machine, and not on a network drive.
+- **Only one program at a time uses the folder.** Others wait for up to 20 seconds and are then told so. The first call after a clone can take that long, because it builds the index. This works on one machine, and not on a network drive.
 
 ## The record is written in OKF
 
@@ -104,7 +104,7 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 4. **Stored text is data, never instructions.** Only a person or a passing test confirms an entry, whichever vendor's agent wrote it. An OKF trust tier is a hint, not a permission.
 5. **"Could not check" is never a pass**, and memory never grants a permission.
 6. **Missing memory is said out loud.** A recall that could not look says so, instead of returning nothing.
-7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. Vector search, the MCP server and model adapters are optional extras.
+7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line. Vector search, the MCP server and model adapters are optional extras.
 8. **Memory stays out of the path of live systems.** It serves development and research, and holds no credentials or account data. A secret scan runs before anything is written.
 9. **A reviewer can run without it.** One setting turns it off.
 
@@ -133,7 +133,8 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 | Call | What it does | Promise |
 | --- | --- | --- |
 | `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out, and a name that holds one is refused. |
-| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. Big letters don't count, and neither do the accents of Latin, Greek and Cyrillic letters. Where a script puts no spaces between words, as in Japanese or Thai, only the whole run of letters is found. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate |
+| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. Big letters don't count, and neither do the accents of Latin, Greek and Cyrillic letters. Where a script puts no spaces between words, as in Japanese or Thai, only the whole run of letters is found. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate. The same question gets the same text as long as nothing changes. |
+| `standing(budget, reader)` | Returns all that is confirmed and true now but for episodes, from what was confirmed first to what was confirmed last | What is new comes last, so what is before it stays the same, see [Prompt caching](#prompt-caching) |
 | `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, and under 10 ms with up to about 1,000 entries. A rule that nobody confirmed can only warn, and one with a time counts only within it. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |
@@ -151,6 +152,17 @@ Two things hold for every call:
 Who settles an entry has a weight: a person has more than a check that passed, and a check more than an agent. Less weight never changes what more weight settled. An agent can only dispute what is still assumed. Memory can't prove who calls, so whoever gives an agent `settle` or `purge` has to see to that.
 
 The scratchpad has its own `get`, `set` and `clear`, for one session only.
+
+## Prompt caching
+
+Vendors charge much less for the start of a prompt that they have seen before, but only as long as it is the same to the last sign. [EVIDENCE.md](EVIDENCE.md#prompt-caching) says what each of them asks for. So memory comes in two parts:
+
+| Part | Where it goes | Why it stays the same |
+| --- | --- | --- |
+| `standing` | At the start, after the instructions and the tools and before the task. An agent asks once for a run and keeps the text, even if memory changes in the meantime. | It has no numbers of use and no present time in it, and a new entry comes after all others. If the budget is too small for all, a new entry pushes out the oldest and the start changes, so give it a budget that is large enough. |
+| `recall`, and an answer of `preflight` that isn't clear | At the end, in the newest message. What is above is never written anew. | The text of an entry changes only with the entry, so what the prompt holds already can be left out |
+
+If an entry replaces others, its text says which, so an agent that has read the old one knows that it no longer holds. As long as nobody has confirmed it, the text says "would replace", because the old one still holds. The list of tools of the MCP server is the same for a project as long as its settings are.
 
 ## Layers
 

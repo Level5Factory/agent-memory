@@ -184,6 +184,8 @@ SAME = [  # how a text writes a word, and how a question does
     ("𖹀𖹁", "𖹠𖹡"),
     ("x٣", "X٣"),
     ("①", "1"),
+    ("1\ufe0f\u20e3", "1"),
+    ("\u2764\ufe0fotters", "otters"),
 ]
 
 
@@ -208,6 +210,71 @@ def test_another_word_is_not_found(root: Path, text: str, question: str) -> None
         contract.propose(memory, entry("d-1", title=text))
         assert contract.recalled(memory, text) == ["d-1"]
         assert contract.recalled(memory, question) == []
+
+
+@pytest.mark.parametrize("sign", ["\u2764\ufe0f", "\u093f", "\u3099 \u0e31", "\U000e0100"])
+def test_a_mark_is_no_word(root: Path, sign: str) -> None:
+    for memory in (folder.Folder(root), InMemory()):
+        contract.propose(memory, entry("d-1", title=f"Otters {sign}"))
+        assert contract.recalled(memory, sign) == []
+
+
+def test_no_answer_says_where_the_memory_is(root: Path) -> None:
+    """The path can have the name of a person or of another project in it."""
+    own = root / ".agent-memory"
+
+    def said() -> str:
+        memory = folder.Folder(root, (contract.ALLOWED,))
+        hosted = Reader(vendor=contract.ALLOWED)
+        answers = (memory.recall("otter", 1000, hosted), memory.preflight(Action(tool="shell"), hosted))
+        assert all(answer.problem for answer in answers) and str(root.parent) not in repr(answers)
+        with pytest.raises(Refused) as error:
+            memory.problems()
+        assert str(root) in str(error.value)  # but whoever repairs it gets to know
+        return answers[0].problem
+
+    filled(root)
+    (own / "unfinished.json").write_text("[1]", "utf-8")
+    assert said() == ".agent-memory/unfinished.json can't be carried out, so look at it and then delete it"
+    (own / "unfinished.json").unlink()
+    (own / "lock.sqlite").write_bytes(b"no database" * 500)
+    assert said() == ".agent-memory/lock.sqlite has to be empty, so delete it"
+    (own / "lock.sqlite").unlink()
+    (own / "lock.sqlite").mkdir()
+    assert said() == ".agent-memory/lock.sqlite is no file"
+    (root / "index.md").write_text("# Notes\n", "utf-8")
+    (own / "lock.sqlite").rmdir()
+    assert said().startswith("index.md ")
+    (root / "index.md").unlink()
+    assert said() == "there is no memory in its folder"
+
+
+@pytest.mark.parametrize("target", ["itself", ".", "../..", "nowhere"])
+def test_a_link_in_the_place_of_a_folder_hides_only_itself(root: Path, target: str) -> None:
+    memory = filled(root)
+    link(root / "decisions" / "itself", Path(target))
+    found = memory.recall("otter", 1000, HERE)
+    assert "1 of the files can't be read" in found.problem and "d-2" in [item.entry.id for item in found.items]
+    assert memory.problems() == {"/decisions/itself/": "it is a link, and none is followed"}
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "not checked"
+
+
+def test_what_becomes_local_only_during_a_call_is_not_shown(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    memory = filled(root)
+    path = root / "decisions" / "d-2.md"
+    search = memory.shelf.search
+
+    def later(*args: Any) -> Any:
+        found = search(*args)
+        path.write_text(
+            path.read_text("utf-8").replace("\n---\n", "\nx-agent-memory-local-only: true\n---\n", 1), "utf-8"
+        )
+        return found
+
+    memory.shelf._read.clear()
+    monkeypatch.setattr(memory.shelf, "search", later)
+    found = memory.recall("otter", 1000, Reader(vendor=contract.ALLOWED))
+    assert not found.items and found.problem == "an entry was changed a moment ago, so ask again"
 
 
 def test_a_person_can_change_a_file(root: Path) -> None:
@@ -420,6 +487,24 @@ def test_what_belongs_to_no_file_is_not_shown(root: Path) -> None:
         db.execute("INSERT INTO entry SELECT * FROM new")
     assert memory.recall("otter ghost", 1000, HERE).items == before.items
     assert not memory.get("ghost", HERE).entries and not memory.explain("ghost", HERE).entry
+
+
+def test_what_stands_doesnt_fail_for_a_file_that_was_written_by_hand(root: Path) -> None:
+    """Each counts as confirmed only if it says when, because the time gives it its place."""
+    memory = filled(root)
+    own = "x-agent-memory-status: confirmed"
+    for name, field in {
+        "none": own,
+        "empty": f"verified: []\n{own}",
+        "no-time": f'verified: [{{"by": "human:ada"}}]\n{own}',
+        "bad-time": f'verified: [{{"by": "human:ada", "at": "noon"}}]\n{own}',
+        "good": 'verified: [{"by": "human:ada", "at": "2026-01-01"}]',
+    }.items():
+        (root / "facts" / f"{name}.md").parent.mkdir(exist_ok=True)
+        (root / "facts" / f"{name}.md").write_text(f"---\ntype: Fact\ntitle: Otter\n{field}\n---\n", "utf-8")
+    found = memory.standing(1000, HERE)
+    assert [item.entry.id for item in found.items] == ["good", "r-1", "d-2"]
+    assert f"{len(memory.problems())} of the files can't be read" in found.problem and len(memory.problems()) >= 2
 
 
 @pytest.mark.parametrize("name", ["decisions/x.md", "episodes/a1.jsonl"])
