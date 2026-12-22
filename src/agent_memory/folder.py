@@ -62,13 +62,26 @@ _CITING = """
         SELECT value FROM json_each(?) UNION SELECT cites.id FROM cites JOIN more ON cites.cited = more.id
     ) SELECT id FROM more
 """
-_VISIBLE = "piece.id NOT IN (SELECT value FROM json_each(:hidden))"
-_SEEN = f"JOIN piece ON piece.number = found.rowid WHERE {_VISIBLE}"
-_HAVING = f"SELECT value, count(*) FROM json_each(:phrases) JOIN found ON found MATCH value {_SEEN} GROUP BY value"
+_FORGET = (
+    "DELETE FROM piece WHERE id = ?",
+    "DELETE FROM cites WHERE id = ?",
+    "DELETE FROM tied WHERE id = ?",
+    "DELETE FROM entry WHERE id = ?",
+)
+_TOTAL = "SELECT count(*) FROM piece WHERE id NOT IN (SELECT value FROM json_each(:hidden))"
+_HAVING = """
+    SELECT value, count(*)
+    FROM json_each(:phrases) JOIN found ON found MATCH value JOIN piece ON piece.number = found.rowid
+    WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
+    GROUP BY value
+"""
 # The order never depends on what a new index would change, such as the number of a piece.
-_SEARCH = f"""
+_SEARCH = """
     WITH best (number, worth) AS (
-        SELECT found.rowid, sum(value) FROM json_each(:worth) JOIN found ON found MATCH key {_SEEN} GROUP BY found.rowid
+        SELECT piece.number, sum(value)
+        FROM json_each(:worth) JOIN found ON found MATCH key JOIN piece ON piece.number = found.rowid
+        WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
+        GROUP BY piece.number
     )
     SELECT piece.id, place, piece.text
     FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id
@@ -174,7 +187,7 @@ class Files:
 
     def search(self, words: Collection[str], hidden: Collection[str]) -> list[Hit]:
         told = {"phrases": _list([f'"{word}"' for word in words]), "hidden": _list(hidden)}
-        total = self._db.execute(f"SELECT count(*) FROM piece WHERE {_VISIBLE}", told).fetchone()[0]
+        total = self._db.execute(_TOTAL, told).fetchone()[0]
         told["worth"] = json.dumps({phrase: rarity(count, total) for phrase, count in self._db.execute(_HAVING, told)})
         return [Hit(*row) for row in self._db.execute(_SEARCH, told)]
 
@@ -324,8 +337,8 @@ class Files:
     def _forget(self, id: str) -> None:
         rows = self._db.execute("SELECT number, text FROM piece WHERE id = ?", (id,)).fetchall()
         self._db.executemany("INSERT INTO found (found, rowid, text) VALUES ('delete', ?, ?)", rows)
-        for table in ("piece", "cites", "tied", "entry"):
-            self._db.execute(f"DELETE FROM {table} WHERE id = ?", (id,))
+        for each in _FORGET:
+            self._db.execute(each, (id,))
 
     def _learn(self, id: str, paths: Sequence[str]) -> None:
         """Take the files of an entry into the index.  Of one that can't be read, the index only says so."""
