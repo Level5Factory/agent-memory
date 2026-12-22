@@ -152,11 +152,13 @@ def test_an_answer_is_one_name(answer: str, ok: bool) -> None:
     assert run.right(answer, question) == ok
 
 
-# A program that stands for a model: it notes each call in a file, and fails on the word in its second argument.
+# A program that stands for a model: it leaves a file for each call, and fails on the word in its second argument.
+# Several run at once, and on Windows, two of them that add to one file can lose what the other wrote.
 PROGRAM = """
-import sys
+import os, sys, tempfile
 text = sys.stdin.read()
-open(sys.argv[1], "a").write("x")
+os.makedirs(sys.argv[1], exist_ok=True)
+os.close(tempfile.mkstemp(dir=sys.argv[1])[0])
 sys.exit("it failed" if sys.argv[2] in text else print("unknown"))
 """
 
@@ -167,7 +169,7 @@ def ask(folder: Path, *more: str, fails_on: str = "nothing has this") -> int:
 
 
 def calls(folder: Path) -> int:
-    return len((folder / "calls").read_text()) if (folder / "calls").exists() else 0
+    return len(list((folder / "calls").glob("*")))
 
 
 def test_a_model_is_asked_only_within_a_limit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
