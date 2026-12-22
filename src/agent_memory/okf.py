@@ -14,15 +14,14 @@ from typing import Any
 VERSION = "0.3"
 
 _FENCE = "---\n"
-_NAME = re.compile(r"[A-Za-z_][\w.-]*")
+_LONGEST = 1000  # signs in a name: YAML allows 1024, with the quotes
+_NAME = re.compile(rf"[A-Za-z_][\w.-]{{0,{_LONGEST - 1}}}")
 _LINE = re.compile(rf"({_NAME.pattern}): +(\S.*)")
 _PLAIN = re.compile(r"[A-Za-z/]([\w /.()-]*[\w/.()-])?", re.ASCII)
 _NOT_WORDS = {"true", "false", "null", "yes", "no", "on", "off", "y", "n"}  # YAML versions disagree about these
 _MOMENT = re.compile(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d))?", re.ASCII)
 # JSON allows these in a string as they are, but YAML takes some for the end of a line and forbids the others.
 _ESCAPED = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
-# Python writes 1e-05, but for older versions of YAML a number like that needs a dot.  Text in quotes stays as it is.
-_FLOAT = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|\d+\.\d+|(\d+)(?=e)')
 
 
 class NotRead(ValueError):
@@ -48,7 +47,7 @@ def write(fields: Mapping[str, Any], body: str) -> str:
     except (TypeError, ValueError, RecursionError) as error:
         raise ValueError(f"this can't be written: {error}") from error
     if not same:
-        raise ValueError("this would come back changed: a name that is no text, a tuple, or a line end of Windows")
+        raise ValueError("this would come back changed: it holds a tuple, a line end of Windows, or a name with one")
     return text
 
 
@@ -80,10 +79,25 @@ def read(text: str) -> tuple[dict[str, Any], str]:
     return fields, body.removeprefix("\n")
 
 
-def _json(value: Any) -> str:
+def _json(value: Any, depth: int = 0) -> str:
+    """The value as JSON that every version of YAML can read."""
+    if depth > 100:
+        raise ValueError("a value nests more than 100 deep, which is too much for some YAML parsers")
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{_key(name)}: {_json(each, depth + 1)}" for name, each in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(_json(each, depth + 1) for each in value) + "]"
     text = json.dumps(value, ensure_ascii=False, allow_nan=False)
-    text = _ESCAPED.sub(lambda found: f"\\u{ord(found[0]):04x}", text)
-    return _FLOAT.sub(lambda found: found[0] + ".0" * bool(found[1]), text)
+    if isinstance(value, float) and "." not in text:  # Python writes 1e-05, which older versions take for a text
+        text = text.replace("e", ".0e")
+    return _ESCAPED.sub(lambda found: f"\\u{ord(found[0]):04x}", text)
+
+
+def _key(name: Any) -> str:
+    text = _json(name)
+    if not isinstance(name, str) or len(text) > _LONGEST:
+        raise ValueError(f"a name is no text, or takes more than {_LONGEST} signs, which YAML doesn't allow")
+    return text
 
 
 def _value(text: str, number: int) -> Any:
@@ -91,7 +105,7 @@ def _value(text: str, number: int) -> Any:
         return text
     try:
         value = json.loads(text, object_pairs_hook=_once)
-        json.dumps(value, ensure_ascii=False, allow_nan=False).encode()  # it can be written again
+        _json(value).encode()  # it can be written again
         return value
     except (ValueError, RecursionError):
         raise NotRead(f"line {number}: put this value in double quotes, or write it as JSON") from None

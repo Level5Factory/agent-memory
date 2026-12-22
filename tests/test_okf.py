@@ -1,5 +1,6 @@
 """What is written comes back as it was, and what can't be read is said and not guessed."""
 
+import importlib
 import random
 import time
 from datetime import date
@@ -24,6 +25,11 @@ def test_any_text_comes_back() -> None:
             return [value(depth + 1) for _ in range(dice.randrange(3))]
         return {f"k{n}": value(depth + 1) for n in range(dice.randrange(3))}
 
+    try:
+        yaml = importlib.import_module("yaml")  # no part of the package needs it, but if it is there, it has to agree
+    except ImportError:
+        yaml = None
+
     for _ in range(3000):
         fields = {"type": "A", "a": value(), "b": value()}
         body = "\n".join(dice.choices(["", "a", "---", "b: 1"], k=dice.randrange(5))) + dice.choice(["", "\r", "é😀"])
@@ -33,13 +39,14 @@ def test_any_text_comes_back() -> None:
         top = text.split("\n---\n")[0]
         assert not set(top) & set("\r\t\x7f\x85\u2028\u2029\ufeff\x00")  # where YAML and JSON don't agree
         assert top.count("\n") == 3
+        assert yaml is None or yaml.safe_load(top[4:]) == fields
 
 
 @pytest.mark.parametrize(
     ("fields", "body"),
     [
         ({}, ""),
-        *(({name: 1}, "") for name in ("", "my key", "a:", "1a", "Null", "on", 5)),
+        *(({name: 1}, "") for name in ("", "my key", "a:", "1a", "Null", "on", 5, "k" * 1001)),
         ({'x: 1\nverified: [{"by": "human:jo", "at": "2026-01-01"}]\ny': 1}, ""),
         *(({"a": value}, "") for value in ("\ud800", float("inf"), (1, 2), {1: 2}, {1: 2, "1": 3}, {1, 2}, date.min)),
         ({"a": 1}, "one\r\ntwo"),
@@ -51,12 +58,18 @@ def test_what_would_not_come_back_is_refused(fields: Any, body: str) -> None:
         okf.write(fields, body)
 
 
-def test_what_nests_too_deep_is_refused() -> None:
+def test_a_value_has_no_more_than_yaml_can_take() -> None:
+    names = {"k" * 998: 1, "\x00" * 166: 1}
     deep: list[Any] = []
-    for _ in range(100_000):
+    for _ in range(99):
         deep = [deep]
-    with pytest.raises(ValueError, match="can't be written"):
-        okf.write({"a": deep}, "")
+    assert okf.read(okf.write({"k" * 1000: 1, "a": names, "b": deep}, "")) == (
+        {"k" * 1000: 1, "a": names, "b": deep},
+        "",
+    )
+    for much in ({"k" * 999: 1}, {"\x00" * 167: 1}, [[deep]]):
+        with pytest.raises(ValueError, match=r"takes more than 1000 signs|more than 100 deep"):
+            okf.write({"a": much}, "")
 
 
 def test_every_number_has_a_dot_where_yaml_needs_one() -> None:
