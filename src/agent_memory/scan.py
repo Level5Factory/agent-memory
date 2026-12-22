@@ -6,8 +6,8 @@ variable or another setting, as in Winter(2026), $password1 or ;a=b2c3d4, one wi
 name of a call before it, as in getenv("X", "..."), one behind a short option of a command, as in -p, or behind
 "PASS: ", as tests print it, one whose name is in another language, in the first row of a table or only the item
 before it in a list, all but the first in a list of them, one in a web address that starts like a port behind a name
-with a dot in it, and one in JSON behind other words.  Nor are cookies known, nor the rest of a private key whose
-lines stand in fields with different names.
+with a dot in it, one with a slash or a quote as it is in any address, and one in JSON behind other words.  Nor are
+cookies known, nor the rest of a private key whose lines stand in fields with different names.
 No text takes long, however it is made: a repeat has an upper end, unless nothing that comes after it can fail, or it
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
@@ -161,12 +161,13 @@ _FORMS = {
     "a webhook": r"hooks\.slack\.com/services/[\w/]{20,}|discord(?:app)?\.com/api/webhooks/\d+/[\w-]{20,}",
 }
 # In a list of lines, a private key goes on up to the line with its end.  If none has it, lines such as "MIIE..." and
-# "Version: 1" belong to it, or an empty one, also behind blanks, quotes or the signs of a diff.
+# "Version: 1" belong to it, or an empty one, also behind blanks, quotes, the signs of a diff or the line's number.
 _KEY_LINE = re.compile(rf"-----(BEGIN|END) {_PRIVATE}")
-_LINE = r"[^\w\n]{0,40}+(?:[\w-]{1,30}: [^\n]*|[A-Za-z0-9+/=]*+[^\w\n]{0,40}+)"
+_LINE = r"[^\w\n]{0,40}+(?:\d{1,9}[^\w\n]{1,40}+)?+(?:[\w-]{1,30}: [^\n]*|[A-Za-z0-9+/=]*+[^\w\n]{0,40}+)"
 _MORE_KEY = re.compile(rf"{_LINE}(?:\n{_LINE})*+\Z")
 # What tells something about the next item in a list: an option of a command, or the name of a header.
 _TELLS_NEXT = re.compile(r"-[\w-]+|(?i:(?:proxy-)?authorization)")
+_OPTION = re.compile(r"--?[A-Za-z]+(?:[-_.][A-Za-z]+)*+(?:=.*)?", re.DOTALL)
 _JSON = re.compile(r"\s*+(?=[{\[])")
 _TOO_LARGE = "JSON that is too large to look into"
 _KINDS = list(_FORMS)
@@ -278,7 +279,7 @@ def _list_cleaned(value: list[Any] | tuple[Any, ...], told: frozenset[int], kind
             clean = "[left out: a private key]" + _cleaned(inner[end:], told, kinds)
         else:
             in_key = in_key and not is_text
-            clean = _cleaned(inner, told if is_text and inner.startswith("-") else told | before, kinds)
+            clean = _cleaned(inner, told if is_text and _OPTION.fullmatch(inner) else told | before, kinds)
         if lines[at]:
             in_key = lines[at][-1][1] == "BEGIN"
         before = _tells(inner) if is_text and _TELLS_NEXT.fullmatch(inner) else frozenset()

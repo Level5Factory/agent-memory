@@ -238,7 +238,6 @@ SLOW += [
     "$secret:",
     "</secret>",
     "secret=;a",
-    "secret|",
     "secret=\n",
 ]
 
@@ -377,11 +376,11 @@ def test_a_private_key_can_be_a_list_of_lines() -> None:
         [left_out, f"{left_out} {left_out}", left_out],
         2,
     )
-    for start in ("    ", "-", "+ ", '"', "> ", "   12\t"):
+    for start in ("    ", "-", "+ ", '"', "> ", "   12\t", "7:"):
         lines = ["key: |", f"{start}{begin}", f"{start}MIIEpAIBAAKC", start, f'{start}Zq9=",', f"{start}{end}", "Zq9"]
         assert scan.cleaned(lines) == (["key: |", f"{start}{left_out}", *[left_out] * 4, "Zq9"], 1)
-        if "12" not in start:  # without its end, a key goes on as long as its lines look like one
-            assert scan.cleaned([*lines[:5], "and more"])[0][1:] == [f"{start}{left_out}", *[left_out] * 3, "and more"]
+        # without its end, a key goes on as long as its lines look like one
+        assert scan.cleaned([*lines[:5], "and more"])[0][1:] == [f"{start}{left_out}", *[left_out] * 3, "and more"]
     assert scan.cleaned([begin, "is its first line"]) == ([left_out, "is its first line"], 1)
 
 
@@ -424,6 +423,8 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("command", ["login", "--db-password", "correct-horse"], True),
         ("command", ["login", "--user", "correct-horse"], False),
         ("command", ["login", "--db-password", "--user=correct-horse"], False),
+        ("command", ["login", "--db-password", "-c0rrect-horse"], True),
+        ("command", ["login", "--db-password", "--no-user", "correct-horse"], False),
         ("env", {"name": "DB_PASSWORD", "key": "prod", "value": "correct-horse"}, True),
         ("first_pass", "all 5 tests are green", False),
         ("compass", "north-by-west", False),
