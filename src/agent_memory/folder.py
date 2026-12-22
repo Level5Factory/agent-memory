@@ -41,13 +41,13 @@ MARK = f"{files.OWN}layout"
 PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
 WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
-_INDEX = 1  # changes with the tables below, and then the index is built again
+_INDEX = 2  # changes with the tables below, and then the index is built again
 _TABLES = """
     CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
     CREATE INDEX file_id ON file (id);
     CREATE TABLE entry (
-        id TEXT PRIMARY KEY, path TEXT NOT NULL, key TEXT, rule INTEGER NOT NULL, local INTEGER NOT NULL,
-        rank INTEGER NOT NULL, age INTEGER NOT NULL, problem TEXT
+        id TEXT PRIMARY KEY, path TEXT NOT NULL, type TEXT, key TEXT, rule INTEGER NOT NULL,
+        local INTEGER NOT NULL, rank INTEGER NOT NULL, age INTEGER NOT NULL, problem TEXT
     );
     CREATE INDEX entry_key ON entry (key);
     CREATE TABLE cites (id TEXT NOT NULL, cited TEXT NOT NULL, PRIMARY KEY (cited, id)) WITHOUT ROWID;
@@ -60,7 +60,7 @@ _TABLES = """
     CREATE INDEX piece_id ON piece (id);
     CREATE VIRTUAL TABLE found USING fts5 (words, content='piece', content_rowid='number', tokenize='ascii');
 """
-_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 _UNREAD = "one of the files that this needs can't be read, and `problems` says which"
 _USES = """
     CREATE TABLE IF NOT EXISTS use (
@@ -101,7 +101,7 @@ _SEARCH = """
         WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
         GROUP BY piece.number
     )
-    SELECT piece.id, place, piece.text
+    SELECT piece.id, entry.type, place, piece.text
     FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id JOIN file USING (path, id)
     ORDER BY worth DESC, entry.rank, age, piece.id, place DESC
 """
@@ -169,7 +169,7 @@ class Files:
                     self._db.execute("BEGIN IMMEDIATE")
                     yield
             except OSError as error:
-                raise Refused(f"the memory can't be used: {_reason(error)}", str(error)) from error
+                raise Refused(f"the memory can't be used: {reason(error)}", str(error)) from error
             except sqlite3.Error as error:
                 why = str(error) if hasattr(error, "sqlite_errorcode") else "its index is damaged"
                 raise Refused(f"the memory can't be used: {why}", f"{self.root}: {error}") from error
@@ -275,7 +275,7 @@ class Files:
                 try:
                     _check_change(*self._step(step))
                 except (OSError, ValueError) as error:
-                    why = f"a file in /{step['path'].split('/')[1]}/ can't be changed: {_reason(error)}"
+                    why = f"a file in /{step['path'].split('/')[1]}/ can't be changed: {reason(error)}"
                     raise Refused(why, step["path"]) from error
             self._put(self._own / "unfinished.json", json.dumps(steps).encode())
             self._finish()
@@ -301,7 +301,7 @@ class Files:
                 self._do(path, start, data)
             plan.unlink()
         except OSError as error:  # `save` looks before, but this can change in a moment
-            why = f"{_name(plan)} says what still has to be done, and that is not possible now: {_reason(error)}"
+            why = f"{_name(plan)} says what still has to be done, and that is not possible now: {reason(error)}"
             raise Refused(why, str(error)) from error
 
     def _do(self, path: Path, start: int | None, data: bytes | None) -> None:
@@ -478,13 +478,13 @@ class Files:
             why = str(error).encode("utf-8", "backslashreplace").decode()
             # Nobody knows whether it is local only, so it is.
             rule = any(map(self._may_be_a_rule, paths))
-            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, rule, True, 0, 0, why))
+            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, None, rule, True, 0, 0, why))
             if isinstance(error, OSError):  # that may be over in a moment, so the next call looks again
                 self._db.execute("UPDATE file SET stamp = '' WHERE id = ?", (id,))
             return
         rank = HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
-        row = (id, notes[0], entry.key, bool(entry.rule), entry.local_only, rank, age(entry), None)
-        self._db.execute(_ENTRY, row)
+        about = (entry.type, entry.key, bool(entry.rule), entry.local_only, rank, age(entry))
+        self._db.execute(_ENTRY, (id, notes[0], *about, None))
         self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
         self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
         for place, text in texts.items():
@@ -595,7 +595,7 @@ def _events(data: bytes) -> dict[int, Event]:
     return found
 
 
-def _reason(error: OSError | ValueError) -> str:
+def reason(error: OSError | RuntimeError | ValueError) -> str:
     """What went wrong, without the name of the file that the text of an OSError has."""
     return (error.strerror or type(error).__name__) if isinstance(error, OSError) else str(error)
 

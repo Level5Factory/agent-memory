@@ -45,7 +45,7 @@ from agent_memory.api import (
 from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
 from agent_memory.files import cited, successor
 from agent_memory.okf import moment
-from agent_memory.policy import Policy
+from agent_memory.policy import Policy, part_of
 
 HOLDS = ("confirmed", "assumed", "disputed")
 STRICTEST = ("deny", "ask", "warn")
@@ -76,7 +76,7 @@ class Refused(Exception):
 
     def __init__(self, why: str, about: str = "") -> None:
         super().__init__(f"{why}: {about}" if about else why)
-        self.why = why
+        self.why, self.about = why, about
 
 
 @dataclass(frozen=True)
@@ -84,6 +84,7 @@ class Hit:
     """A piece that a search found: an event of an episode, or any other entry as a whole."""
 
     id: str
+    type: str  # of its entry
     place: int  # among the pieces of its entry: WHOLE, or 1 and more for an event
     text: str
 
@@ -177,6 +178,7 @@ class Store:
 
     @call(lambda problem: Kept(problem=problem))
     def record(self, events: Sequence[Event], author: Author, *, local_only: bool = False) -> Kept:
+        self._need("runs")
         new: dict[str, dict[int, Event]] = {}
         logs: dict[str, Mapping[int, Event]] = {}
         secrets = 0
@@ -208,8 +210,11 @@ class Store:
     @call(lambda problem: Recalled(problem=problem))
     def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
         self._admit(reader)
+        if not self.policy.parts:
+            raise Refused("every part of memory is switched off in this project")
         hidden = self._hidden(reader)
-        hits = [hit for hit in self.shelf.search(words(query), hidden) if hit.id not in hidden]
+        found = self.shelf.search(words(query), hidden)
+        hits = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
         entries: dict[str, Entry] = {}
         chosen: dict[str, dict[int, str]] = {}
         items: dict[str, Item] = {}
@@ -244,6 +249,7 @@ class Store:
     @call(lambda problem: Preflight(answer="not checked", problem=problem))
     def preflight(self, action: Action, reader: Reader) -> Preflight:
         self._admit(reader)
+        self._need("rules")
         now = datetime.now(UTC)
         matching = [
             (entry.rule.answer if entry.status == "confirmed" else "warn", entry)
@@ -277,8 +283,10 @@ class Store:
     @call(lambda problem: Found(problem=problem))
     def get(self, key: str, reader: Reader) -> Found:
         self._admit(reader)
+        self._need("decisions")
         hidden = self._hidden(reader)
-        entries = [entry for entry in newest_first(self.shelf.with_key(key) if key else ()) if entry.id not in hidden]
+        entries = newest_first(self.shelf.with_key(key) if key else ())
+        entries = [entry for entry in entries if entry.id not in hidden and self._is_on(entry.type)]
         now = datetime.now(UTC)
         entries.sort(key=lambda entry: not (entry.status == "confirmed" and is_true(entry, now)))
         found = tuple(self._view(entry, hidden) for entry in entries)
@@ -286,6 +294,7 @@ class Store:
 
     @call(lambda problem: Kept(problem=problem))
     def propose(self, entry: Entry) -> Kept:
+        self._need(part_of(entry.type))
         wrong = problems(entry) or missing(entry)
         if entry.type == EPISODE:
             wrong.append("an episode is what happened in a run, so only record makes one")
@@ -321,6 +330,7 @@ class Store:
     @call(lambda problem: Kept(problem=problem))
     def settle(self, id: str, status: Settled, by: str, *, at: str) -> Kept:
         entry = self._entry(id)
+        self._need(part_of(entry.type))
         _no_secret(by)
         old = [each for each in map(self.shelf.get, entry.replaces) if each]
         if problem := self._unsettled(entry, old, status, by, at):
@@ -344,6 +354,7 @@ class Store:
         entry = None if id in hidden else self.shelf.get(id)
         if not entry:
             return Explained(partial=bool(hidden), problem=self._missing())
+        self._need(part_of(entry.type))
         history = tuple(self._view(each, hidden) for each in self._chain(entry) if each.id not in hidden)
         use = self.shelf.used(id)
         return Explained(entry=self._view(entry, hidden), history=history, use=use, partial=bool(hidden))
@@ -379,6 +390,13 @@ class Store:
     def _admit(self, reader: Reader) -> None:
         if problem := self.policy.refusal(reader):
             raise Refused(problem)
+
+    def _need(self, part: str) -> None:
+        if part not in self.policy.parts:
+            raise Refused(f"the part {part} is switched off in this project")
+
+    def _is_on(self, type: str) -> bool:
+        return part_of(type) in self.policy.parts
 
     def _entry(self, id: str) -> Entry:
         if entry := self.shelf.get(id):

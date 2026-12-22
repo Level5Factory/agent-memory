@@ -71,7 +71,7 @@ class Dicts:
         worth = {word: rarity(sum(word in held for *_, held in newest), len(newest)) for word in words_}
         found = [each for each in newest if each[-1]]
         found.sort(key=lambda each: (-sum(worth[word] for word in each[-1]), HOLDS.index(each[0].status)))
-        return [Hit(entry.id, place, text) for entry, place, text, _ in found]
+        return [Hit(entry.id, entry.type, place, text) for entry, place, text, _ in found]
 
     def save(
         self,
