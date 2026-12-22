@@ -111,10 +111,10 @@ def _is_name(text: str) -> bool:
     return 0 < len(text.encode()) <= 250  # with the ending, most systems allow 255
 
 
-def _is_link(text: str) -> bool:
+def _is_link(text: str, *, folder: bool = True) -> bool:
     """It is an address, or a path from the top of the record that can't lead out of it, on Windows too.
 
-    With a / at the end, it is the path of a folder, and so no entry can be meant.
+    With a / at the end, it is the path of a folder, and so no entry can be meant.  Only a source may be one.
     """
     if is_address(text):
         return True
@@ -124,7 +124,7 @@ def _is_link(text: str) -> bool:
         return False
     if len(parts) > 1 and not parts[-1]:
         parts.pop()
-        if parts[-1].endswith((".md", ".jsonl")):
+        if not folder or parts[-1].endswith((".md", ".jsonl")):
             return False
     safe = all(part.isprintable() and part not in _NOWHERE and not set(part) & {"\\", ":"} for part in parts)
     return not top and bool(parts) and safe
@@ -170,7 +170,7 @@ def problems(entry: Entry) -> list[str]:
     if any(_BREAKS.search(source.resource) for source in entry.sources):
         found.append("a source has to be one line of text")
     found += [f"it replaces {id!r}, which can't be the id of an entry" for id in entry.replaces if not _is_name(id)]
-    if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
+    if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by, folder=False):
         found.append("what replaced it is neither an id, nor an address or a path from the top of the record")
     if entry.status == "confirmed" and not any(
         weight(event.by) and _is_current(entry, event) for event in entry.confirmed

@@ -27,6 +27,8 @@ SECRETS = {
     "password: " + "hunter2hunter": "a password",
     "my password is " + "hunter2hunter": "a password",
     "PASSWORD=" + "84736251": "a password",
+    "NPM_TOKEN=" + "npm_a1b2c3d4e5f6g7h8": "a token",
+    '"token": "' + '4f9a8b7c6d5e4f3a2b1c"': "a token",
     "redis://:" + "hunter2@db/x": "a password in an address",
     "DB_PASSWORD_PROD='" + "x9x9x9x9'": "a password",
     "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCY": "a password",
@@ -45,6 +47,9 @@ HARMLESS = [
     "risk-based-approach-to-everything-2026-planning",
     "Bearer of bad news number 12345678901",
     "token budget is 20000",
+    "tokens: 20000, cached_token_share=0.35",
+    "token = tokens[position1234567]",
+    "input_tokens=1234567890123456789",
     "password = sha_of(user1, salt2)",
     "api_key: keys[provider1]",
     "password: '%(password1)s'",
@@ -53,6 +58,7 @@ HARMLESS = [
 ]
 SLOW = ["a", "password ", "a-", "sk-", "eyJ", "eyJ.eyJaaaaaaaaaa.", "a:", "://a:", "-----BEGIN ", "secret:", "bearer "]
 SLOW += ["secret=a1", "secret='a1", 'secret=\\"', "secret=a1b2c3d4 ", "password=a.", "://a:b@", "secret is \\", "x'"]
+SLOW += ["token=", "token=a1", "token=a.", "://a:b", "eyJaaaaaaaaa-", "://", "eyJaaaaaaaaa.eyJ-"]
 
 
 @pytest.mark.parametrize(("text", "kind"), SECRETS.items(), ids=lambda text: text[:12])
@@ -89,7 +95,7 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
 @pytest.mark.parametrize("text", [text for text, kind in SECRETS.items() if kind != "a private key"])
 def test_nothing_of_a_long_secret_is_left(text: str) -> None:
     end = "@db/x" if text.endswith("@db/x") else ""
-    long = text.removesuffix(end).rstrip("'\\\"}") + "Zq9" * (100 if end else 3000) + end
+    long = text.removesuffix(end).rstrip("'\\\"}") + "Zq9" * 3000 + end
     if SECRETS[text] not in ("an AWS key", "a Google key"):  # these have a fixed length
         assert "Zq9" not in scan.cleaned(long)[0]
 
@@ -114,8 +120,9 @@ def test_a_tuple_is_a_list_and_what_json_has_not_is_refused() -> None:
 
 def test_no_field_is_lost_with_its_name() -> None:
     names = ["AKIA" + "ABCDEFGH1234567" + end for end in "1234"]
+    names = ["[left out: an AWS key] 3", *names, "[left out: an AWS key] 2"]
     clean, count = scan.cleaned({name: at for at, name in enumerate(names)})
-    assert count == 4 and list(clean.values()) == [0, 1, 2, 3]
+    assert count == 4 and list(clean.values()) == [0, 1, 2, 3, 4, 5]
     assert not scan.found(str(clean))
 
 
@@ -138,6 +145,16 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("passphrase", "correct horse battery staple", True),
         ("db_password_prod", "Tr0ub4dor$3xyz", True),
         ("db_password_prod", "Tr0ub4dor 3xyz", True),
+        ("api_keys", {"example": "4f9a8b7c6d5e4f3a2b1c"}, True),
+        ("password", {"value": ["correct-horse(battery)"]}, True),
+        ("password", {"secret_name": "Tr0ub4 dor"}, True),
+        ("db_password_prod", {"value": {"now": "Tr0ub4dor$3xyz"}}, True),
+        ("api_keys", {"example": "unknown", "other": "${KEY}"}, False),
+        ("passwords", {"count": 3}, False),
+        ("token", "a1" * 10, True),
+        ("tokens", {"example": "a1" * 10}, True),
+        ("input_tokens", 1234567890, False),
+        ("tokens", ["the", "newt", "sleeps"], False),
         ("password", True, False),
         ("password", "[left out: an API key]", False),
         ("password", "required", False),

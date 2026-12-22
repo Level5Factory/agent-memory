@@ -192,9 +192,11 @@ def _link(what: str, link: str, files: Collection[str]) -> list[str]:
     if not link.startswith("/"):
         return [f"the {what} {link} was not looked for, because it doesn't start at the top with /"]
     try:
-        return [] if file_of(link) in files else [f"the {what} {link} is not there"]
+        path = file_of(link)
     except ValueError as error:
         return [str(error)]
+    is_there = any(file.startswith(path) for file in files) if path.endswith("/") else path in files
+    return [] if is_there else [f"the {what} {link} is not there"]
 
 
 def _json(value: Any, depth: int = 0) -> str:

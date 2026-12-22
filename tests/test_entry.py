@@ -64,7 +64,10 @@ NESTED.append(NESTED)
         ({"scope": "world"}, "scope"),
         ({"status": "superseded"}, "replaced"),
         ({"replaced_by": "b"}, "replaced"),
-        *(({"replaced_by": to}, "what replaced it is neither") for to in ("/%2e%2e/a.md", "/../a.md", "a/b", "..")),
+        *(
+            ({"replaced_by": to}, "what replaced it is neither")
+            for to in ("/%2e%2e/a.md", "/../a.md", "a/b", "..", "/b/")
+        ),
         ({"replaces": ("r-1",)}, "itself"),
         *(({"replaces": ("r-0", id)}, f"it replaces '{id}', which can't be") for id in ("", "../../x")),
         ({"confidence": 1.1}, "confidence"),
