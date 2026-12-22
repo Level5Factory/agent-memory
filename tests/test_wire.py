@@ -21,7 +21,7 @@ from agent_memory.api import (
     Use,
 )
 from agent_memory.contract import AGENT, AT, entry
-from agent_memory.store import shown
+from agent_memory.store import plain, shown
 
 SOURCES = [{"resource": "https://example.com/pond", "kind": "outside"}]
 LEAST = {"type": "Decision", "title": "The newt sleeps in the pond", "sources": SOURCES}
@@ -95,12 +95,41 @@ def test_no_label_can_look_like_an_entry() -> None:
 
 
 def test_nothing_that_is_kept_can_hide_from_a_person() -> None:
-    bad = "The newt\x1b[2J \x9b2J sleeps\x08\x7f, \u202etac\u202c \u2066a\u2069 \U000e0041\U000e007f"
+    signs = "\x08\x7f\u00ad\u034f\u061c\u200b\u200c\u200d\u200e\u200f\u2060\u2064\u3164"
+    signs += "\ufeff\ufe00\ufe0e\ufe0f\U000e0100\U000e01ef"
+    bad = (
+        "The newt\x1b[2J \x9b2J sleeps, \u202etac\u202c \u2066a\u2069 \U000e0041\U000e007f"
+        + signs
+        + "".join(
+            f"a{sign}b"
+            for sign in signs  # one after each letter can hold a text as well
+        )
+    )
     new = entry("d-1", title=bad, body=f"{bad}\n\tat noon", words=bad, decided_by=bad, labels={"a": bad})
     for text in (wire.text(Explained(entry=new)), wire.wide(wire.data(new)), shown(new, [bad])):
         assert "newt" in text and all(sign in "\t\n\ufffd" or sign.isprintable() for sign in text)
+        assert not set(text) & set(signs)
     assert "\n> \tat noon\n" in shown(new, ())
     assert json.loads(wire.wide(wire.data(new)))["title"] == bad
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",  # Persian
+        "\u0915\u094d\u200d\u0937",  # Hindi
+        "\u2764\ufe0f\u200d\U0001f525 \U0001f469\U0001f3fd\u200d\U0001f680 1\ufe0f\u20e3",
+        "Größe, 日本語 \t 50\xa0%",
+    ],
+)
+def test_signs_that_people_need_stay(text: str) -> None:
+    assert plain(text) == text and json.loads(wire.compact(text)) == text and "\\u" not in wire.compact(text)
+
+
+def test_a_sign_that_nobody_sees_is_kept_only_once() -> None:
+    assert plain("\u2764\ufe0f\ufe0f\ufe0e") == "\u2764\ufe0f\ufffd\ufffd"
+    assert plain("\u0915\u200d\u200d\u200c\u0937") == "\u0915" + 3 * "\ufffd" + "\u0937"
+    assert plain("a\ufe0f 1\ufe0f b\u200dc") == "a\ufffd 1\ufffd b\ufffdc"
 
 
 def test_the_id_comes_from_the_title() -> None:

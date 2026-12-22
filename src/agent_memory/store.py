@@ -62,8 +62,18 @@ _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
-# What controls a terminal, can end a line, turns the direction of a text, or can hold a text that nobody sees.
-UNSEEN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
+# What nobody sees, but a model reads: what controls a terminal, what can end a line, and what Unicode calls "default
+# ignorable", such as signs without a width, and those that turn the direction of a text.  A single one stays if
+# it is needed: a joiner between two letters or emoji, and the sign that makes an emoji of the one before it.
+_IGNORED = (
+    "\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f"
+    "\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff"
+)
+_SEEN = f"[^\x00-\x9f{_IGNORED}]"  # and not in ASCII, where nobody needs one of these
+UNSEEN = re.compile(
+    f"(?!(?:(?<={_SEEN})|(?<=\ufe0f))[\u200c\u200d]{_SEEN})(?!(?<={_SEEN})[\ufe0e\ufe0f])(?!(?<=[#*0-9])\ufe0f\u20e3)"
+    f"[\x00-\x08\x0b-\x1f\x7f-\x9f{_IGNORED}]"
+)
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
@@ -618,17 +628,19 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
     if events:
         days = [""] + [event[:DAY] for event in events]  # each is told once
         lines = [event.removeprefix(before + "T") for event, before in zip(events, days, strict=False)]
-        return _plain([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)])
+        return plain("\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)]))
     dates = {"written": _day(entry.written_at), "true from": entry.true_from, "true until": entry.true_until}
     about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
-    about += [f"replaces {id}" for id in entry.replaces]
+    # A suggestion must not read as if the old entry held no longer.
+    does = "replaces" if any(weight(event.by) for event in entry.confirmed) else "would replace"
+    about += [f"{does} {id}" for id in entry.replaces]
     lines = [f"[{entry.id}] {_line(entry.title)} ({', '.join(about)})"]
     if entry.words:
         lines.append(f'{_line(entry.decided_by)} said: "{_line(entry.words)}"')
     lines += [f"> {line}" for line in entry.body.strip().splitlines()]  # so that it can't look like another entry
     sources = ", ".join(f"{_line(source.resource)} ({source.kind})" for source in entry.sources)
     lines.append(f"Sources: {sources or 'none'}")
-    return _plain(lines)
+    return plain("\n".join(lines))
 
 
 def episode_id(run: str) -> str:
@@ -703,8 +715,9 @@ def _day(at: str) -> str:
     return moment(at).date().isoformat() if at else ""
 
 
-def _plain(lines: Sequence[str]) -> str:
-    return UNSEEN.sub("\ufffd", "\n".join(lines))
+def plain(text: str) -> str:
+    """The text as a person sees it, with another sign for each one that they would not see."""
+    return UNSEEN.sub("\ufffd", text)
 
 
 def _line(text: str) -> str:

@@ -58,6 +58,18 @@ def test_a_new_memory_can_be_used_at_once(tmp_path: Path, run: Command) -> None:
     assert run("get", "newt", "--project", str(tmp_path / "home"), *HERE)[1]["entries"][0]["id"] == "d-1"
 
 
+def test_init_writes_nothing_through_a_link(tmp_path: Path, run: Command) -> None:
+    """A folder that somebody else made could have one that leads anywhere."""
+    settings = Path(project.SETTINGS)
+    settings.unlink()
+    try:
+        settings.symlink_to(tmp_path / "elsewhere")
+    except OSError:
+        pytest.skip("this system allows no links here")
+    code, found, _ = run("init", "../new")
+    assert code == 0 and "was there already" in found["note"] and not (tmp_path / "elsewhere").exists()
+
+
 def test_init_leaves_what_is_there_alone(tmp_path: Path, run: Command) -> None:
     run("propose", *AUTHOR, given=DECISION)
     before = Path(project.SETTINGS).read_text("utf-8")

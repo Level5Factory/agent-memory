@@ -47,7 +47,9 @@ sharing = "private"             # or "sealed"; the shared shelf follows later
 checked = 2026-12-22
 ```
 
-If either file has a mistake in it, every call says so, and nobody gets more than before. With `AGENT_MEMORY=off` in its environment, an agent works without memory, for example a reviewer. Any word there but `on` switches it off, so a misspelt one does too.
+A mistake in one of them never opens anything. If it is in `memory.toml`, no call works, and each says why. If it is in `agent-policy.toml`, no hosted model gets anything, and is told why. With `AGENT_MEMORY=off` in its environment, an agent works without memory, for example a reviewer. Any word there but `on` switches it off, so a misspelt one does too.
+
+Whoever can change these two files decides where the memory is and which vendors may read it. So look at them, as at the code, before an agent works in a repository that somebody else made.
 
 ## From the command line
 

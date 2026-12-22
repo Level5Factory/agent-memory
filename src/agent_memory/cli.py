@@ -14,7 +14,7 @@ from agent_memory import __version__, folder, project, wire
 from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
 from agent_memory.policy import PARTS
-from agent_memory.store import Refused, Store
+from agent_memory.store import Refused, Store, plain
 
 DONE, STOP, NOT_DONE = 0, 1, 2
 CODES = f"""\
@@ -123,14 +123,19 @@ def _parser() -> argparse.ArgumentParser:
 def _init(arguments: argparse.Namespace) -> int:
     folder.create(arguments.folder, arguments.title)
     settings = Path(project.SETTINGS)
-    if settings.exists():
-        return _print({"folder": str(arguments.folder), "note": f"{settings} was there already, and is as it was"})
+    there = {"folder": str(arguments.folder), "note": f"{settings} was there already, and is as it was"}
+    if os.path.lexists(settings):  # also a link, which could lead anywhere
+        return _print(there)
     path = os.path.relpath(arguments.folder) if not arguments.folder.is_absolute() else str(arguments.folder)
     parts = ["decisions", "runs"]
     about = "".join(f"#   {name}: {what}\n" for name, what in PARTS.items())
     place = json.dumps(Path(path).as_posix(), ensure_ascii=False)  # TOML doesn't take JSON's escapes for all letters
     text = f"folder = {place}\n\n# What is not named here is off. There are:\n{about}"
-    settings.write_text(f"{text}parts = {json.dumps(parts)}\n", "utf-8")
+    try:
+        with settings.open("x", encoding="utf-8") as file:
+            file.write(f"{text}parts = {json.dumps(parts)}\n")
+    except FileExistsError:  # since a moment ago
+        return _print(there)
     return _print({"folder": str(arguments.folder), "settings": str(settings), "parts": parts})
 
 
@@ -237,7 +242,7 @@ def _ask_a_person(by: str, what: str, about: Callable[[], str]) -> None:
     if not sys.stdin.isatty():
         raise Refused("only that person can do this, in a terminal")
     seen = about()
-    print(f"{seen}\n\nAs {by}: {what}\nType yes to do it: ", end="", file=sys.stderr, flush=True)
+    print(plain(f"{seen}\n\nAs {by}: {what}\nType yes to do it: "), end="", file=sys.stderr, flush=True)
     if sys.stdin.readline().strip().casefold() != "yes":
         raise Refused("nothing was done")
     if about() != seen:

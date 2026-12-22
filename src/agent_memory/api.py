@@ -183,8 +183,8 @@ class Memory(Protocol):
 
         Nothing that was superseded, withdrawn or archived.  What was true only for a time is there, with its dates.
         As long as nothing changes, the same question gets the same texts in the same order.  Each text shows the
-        entry's status, dates and sources, and which entries it replaces, and nothing that it says can look like another
-        entry.
+        entry's status, dates and sources, and which entries it replaces, or would replace if somebody confirmed it.
+        Nothing that it says can look like another entry.
 
         This holds for every call with a reader: a hosted one gets nothing at all if its vendor is not on the project's
         list, and never an entry that is marked local only or cites one that is, nor its id.  The same holds for what is

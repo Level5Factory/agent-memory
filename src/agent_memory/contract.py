@@ -305,10 +305,26 @@ def standing_is_what_is_confirmed_and_true_now(make: Make) -> None:
         less = memory.standing(budget, HERE)
         must([item.entry.id for item in less.items] == expected, f"with a budget of {budget} it holds {less}")
         must(less.left_out == 4 - len(expected), f"it doesn't say what was left out: {less.left_out}")
-    propose(memory, entry("d-4", replaces=("d-1",)))
-    confirm(memory, "d-4", at=LAST)
-    text = memory.standing(1000, HERE).items[-1].text
-    must("replaces d-1" in text, f"it doesn't say what an entry replaces: {text}")
+
+
+@promise
+def a_suggestion_does_not_look_like_a_change(make: Make) -> None:
+    """An entry says what it replaces, but as long as nobody confirmed it, only what it would replace."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Ocelot one"), entry("d-2", title="Ocelot two", replaces=("d-1",)))
+    confirm(memory, "d-1")
+
+    def text() -> str:
+        return next(item.text for item in memory.recall("ocelot", 1000, HERE).items if item.entry.id == "d-2")
+
+    for status in ("assumed", "disputed"):
+        must("would replace d-1" in text() and "replaces d-1" not in text(), f"it is only {status}: {text()}")
+        memory.settle("d-2", "disputed", AGENT.name, at=AT)
+    confirm(memory, "d-2", at=LATER)
+    must("replaces d-1" in text(), f"it doesn't say what it replaced: {text()}")
+    must(text() == memory.standing(1000, HERE).items[-1].text, "it looks different at the start of a prompt")
+    memory.settle("d-2", "disputed", PERSON, at=LAST)
+    must("replaces d-1" in text(), f"what it replaced holds no more, also if it is disputed itself: {text()}")
 
 
 @promise

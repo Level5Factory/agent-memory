@@ -282,6 +282,24 @@ def puts_what_is_new_at_the_start(memory: InMemory) -> None:
     after(memory, "standing", lambda answer, *args: replace(answer, items=answer.items[::-1]))
 
 
+@breaks("a_suggestion_does_not_look_like_a_change")
+def takes_a_suggestion_for_a_change(memory: InMemory) -> None:
+    def changed(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=item.text.replace("would replace", "replaces")) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", changed)
+
+
+@breaks("a_suggestion_does_not_look_like_a_change")
+def never_says_what_was_replaced(memory: InMemory) -> None:
+    def unsaid(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=item.text.replace("replaces", "would replace")) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", unsaid)
+
+
 @breaks("the_same_question_gets_the_same_text")
 def tells_how_often_it_was_used(memory: InMemory) -> None:
     def counted(answer: Any, *args: Any) -> Any:
