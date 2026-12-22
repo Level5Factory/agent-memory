@@ -185,6 +185,9 @@ def test_links_are_checked_against_the_files() -> None:
     ]
     folders = {"sources": [{"resource": "/tables/"}, {"resource": "/table/"}], "superseded_by": None}
     assert okf.problems(FIELDS | folders, {"/tables/a.md"}) == ["the source /table/ is not there"]
+    assert okf.problems(FIELDS | {"superseded_by": "/tables/"}, {"/notes/a.md", "/tables/a.md"}) == [
+        "the replacement /tables/ is not there"
+    ]
     words = {"sources": {"resource": "all queries in BigQuery project X"}, "superseded_by": None}
     assert okf.problems(FIELDS | words, set()) == []  # nobody can follow these
     assert okf.problems(FIELDS | {"sources": {"resource": "two words.md"}, "superseded_by": None}, set()) == [

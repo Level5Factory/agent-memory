@@ -268,6 +268,9 @@ def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
         ("/tables/", "/tables/"),
         ("../", "/"),
         ("..", "/"),
+        (".", "/facts/"),
+        ("../a/..", "/"),
+        ("/a/b/..#c", "/a/#c"),
         ("/", "/"),
         ("all queries in BigQuery project X", "all queries in BigQuery project X"),  # it describes, and is no link
         ("every file in ../a/b", "every file in ../a/b"),

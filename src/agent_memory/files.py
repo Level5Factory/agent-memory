@@ -241,7 +241,8 @@ def _from_top(resource: str, at: str) -> str:
         raise ValueError(f"{resource} leads out of the record")
     if path == ".":  # the folder at the top
         return f"/{resource[len(file) :]}"
-    return f"/{path}{'/' if file.endswith('/') else ''}{resource[len(file) :]}"
+    is_folder = file.endswith("/") or file.rpartition("/")[2] in (".", "..")
+    return f"/{path}{'/' if is_folder else ''}{resource[len(file) :]}"
 
 
 def _source(source: Source) -> dict[str, Any]:

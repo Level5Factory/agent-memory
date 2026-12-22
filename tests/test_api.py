@@ -32,6 +32,11 @@ def test_every_call_gives_such_an_answer(protocol: type) -> None:
         assert issubclass(get_type_hints(call)["return"], api.Answer), call.__name__
 
 
+def test_an_event_has_the_fields_that_agent_cognition_writes() -> None:
+    assert api.Event.__required_keys__ == {"v", "run", "seq", "at", "kind", "data"}
+    assert not api.Event.__optional_keys__
+
+
 def test_a_reader_is_hosted_unless_it_is_here() -> None:
     assert not api.HERE.hosted
     assert api.Reader(vendor="Example Labs").hosted

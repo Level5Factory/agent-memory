@@ -62,10 +62,10 @@ class Event(TypedDict):
     """Something that happened in a run, in the form in which agent-cognition logs it.  Any program can write one."""
 
     v: Literal[1]
-    run: str
+    run: str  # 1 to 64 letters, digits, dots, underscores and dashes
     seq: int  # 1, 2, 3 and so on within the run
     at: str
-    kind: str  # small letters and dashes; task-closed ends a task
+    kind: str  # small letters, digits and dashes, such as task-closed, which ends a task
     data: Mapping[str, Any]
 
 

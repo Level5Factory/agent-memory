@@ -195,7 +195,10 @@ def _link(what: str, link: str, files: Collection[str]) -> list[str]:
         path = file_of(link)
     except ValueError as error:
         return [str(error)]
-    is_there = any(file.startswith(path) for file in files) if path.endswith("/") else path in files
+    if what == "source" and path.endswith("/"):  # what replaced an entry is a file, never a folder
+        is_there = any(file.startswith(path) for file in files)
+    else:
+        is_there = path in files
     return [] if is_there else [f"the {what} {link} is not there"]
 
 

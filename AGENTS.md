@@ -16,6 +16,8 @@ What memory must do is in [`docs/SPEC.md`](docs/SPEC.md), the design in [`docs/A
 
 ## Review and merge
 
-Mark a pull request ready when it is finished. Claude then reviews it, and it merges by itself once every check has passed. If it stays open after that, or if the workflow could give no review, use [these commands](https://github.com/Level5Factory/agent-infrastructure-operations#review-and-merge). They merge only what a fresh reviewer has approved and what has passed every check. Merge in no other way.
+Mark a pull request ready when it is finished. Claude then reviews it, and it merges by itself once the review has approved it and every check has passed. As in [all repositories here](https://github.com/Level5Factory/agent-infrastructure-operations#review-and-merge), no kind of file and no size waits for a person. A pull request from a fork does, so leave it open.
+
+Use the commands on that page only if the review approved a change and the workflow could not merge it, as with a change to a workflow, or if the workflow could give no review. They merge only what a fresh reviewer has approved and what has passed every check. Merge in no other way.
 
 Every review costs money. So keep the description short and true, mend everything that a review names in one push, and don't push for remarks that are not in the way.
