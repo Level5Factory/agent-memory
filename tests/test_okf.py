@@ -155,10 +155,12 @@ def test_what_has_no_fields_is_refused(text: str) -> None:
     [
         ({"type": " "}, "type is missing"),
         ({"generated": {"at": "2026-01-01"}}, "generated doesn't say by whom"),
+        ({"verified": {"by": " ", "at": "2026-01-01"}}, "verified doesn't say by whom"),
         ({"generated": {"by": "a", "at": "2026-01-01T00:00:00"}}, "generated doesn't say when"),
         ({"verified": {"by": "human:jo"}}, "verified doesn't say when"),
         ({"sources": [{"id": "a"}]}, "a source has no resource"),
         ({"sources": 5}, "a source has no resource"),
+        ({"sources": {"resource": " "}}, "a source has no resource"),
         ({"stale_after": "2026-02-30"}, "stale_after is no time"),
         ({"status": "retired", "superseded_by": "/notes/b.md"}, "status is none of"),
         ({"status": "stable"}, "superseded_by needs the status deprecated"),
@@ -197,6 +199,10 @@ def test_what_is_empty_counts_as_absent() -> None:
         ({}, "human-reviewed"),
         ({"verified": [{"by": "process:tests", "at": "2026-01-03"}]}, "machine-confirmed"),
         ({"verified": []}, "unverified"),
+        (  # a person confirmed what it was before the change, and only a check what it is now
+            {"verified": [{"by": "human:jo", "at": "2026-01-01"}, {"by": "process:tests", "at": "2026-01-03"}]},
+            "machine-confirmed",
+        ),
         ({"generated": {"by": "a", "at": "2026-01-03T00:00:00Z"}}, "human-reviewed"),
         ({"generated": {"by": "a", "at": "2026-01-03T00:00:01Z"}}, "unverified"),  # changed after it was confirmed
         ({"generated": {"by": "a", "at": "2026-01-03"}}, "unverified"),  # maybe

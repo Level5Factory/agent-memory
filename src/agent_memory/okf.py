@@ -82,17 +82,22 @@ def read(text: str) -> tuple[dict[str, Any], str]:
 
 
 def problems(fields: Mapping[str, Any], files: Collection[str] | None = None) -> list[str]:
-    """What breaks a rule of the specification.  With the paths of a folder's files, its links are checked too."""
+    """What breaks a rule of the specification.
+
+    With the paths of all files of a folder from its top, such as /notes/a.md, it also looks for the files to which
+    `sources` and `superseded_by` lead.  It compares them as they are written, and looks neither for a place in a file,
+    after the sign #, nor for links in the text.
+    """
     fields = given(fields)
     found = []
-    if not isinstance(fields.get("type"), str) or not fields["type"].strip():
+    if not _says(fields.get("type")):
         found.append("type is missing")
     if "generated" in fields:
         found += _signed("generated", fields["generated"], needs_time=False)
     for event in listed(fields, "verified"):
         found += _signed("verified", event, needs_time=True)
     for source in listed(fields, "sources"):
-        if not isinstance(source, dict) or not isinstance(source.get("resource"), str) or not source["resource"]:
+        if not isinstance(source, dict) or not _says(source.get("resource")):
             found.append("a source has no resource")
         elif files is not None:
             found += _link("source", source["resource"], files)
@@ -148,7 +153,7 @@ def tier(fields: Mapping[str, Any]) -> str:
 
 
 def _link(what: str, link: str, files: Collection[str]) -> list[str]:
-    """What is wrong with a link: to an address nothing, and to a file, or a place in one, that it is not there."""
+    """What is wrong with a link: that its file is not there, or was not looked for.  An address is always right."""
     if _ADDRESS.match(link):
         return []
     if not link.startswith("/"):
@@ -194,6 +199,10 @@ def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return dict(pairs)
 
 
+def _says(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _is_moment(value: object) -> bool:
     try:
         return isinstance(value, str) and bool(moment(value))
@@ -202,7 +211,7 @@ def _is_moment(value: object) -> bool:
 
 
 def _signed(name: str, event: object, *, needs_time: bool) -> list[str]:
-    if not isinstance(event, dict) or not isinstance(event.get("by"), str) or not event["by"]:
+    if not isinstance(event, dict) or not _says(event.get("by")):
         return [f"{name} doesn't say by whom"]
     if ("at" in given(event) or needs_time) and not _is_moment(event.get("at")):
         return [f"{name} doesn't say when"]

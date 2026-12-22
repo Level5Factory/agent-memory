@@ -1,0 +1,79 @@
+"""An entry that can't be true, or could not be kept, is found before anything is written."""
+
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, is_id, overlap, problems, weight
+
+RULE = Entry(
+    id="r-1",
+    type="Rule",
+    title="Ask",
+    author=Author(name="human:jo"),
+    written_at="2026-01-01",
+    rule=Rule(answer="ask", tool="shell", contains=("push", "--force")),
+)
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        ({"id": "../secrets"}, "id"),
+        ({"type": "decision"}, "type"),
+        ({"title": " "}, "title"),
+        ({"author": Author(name="")}, "who wrote"),
+        ({"written_at": "yesterday"}, "written_at"),
+        ({"true_from": "2026-02-01", "true_until": "2026-01-01"}, "true_from is after true_until"),
+        ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
+        ({"confirmed": (Confirmation(by="", at="2026-01-01"),)}, "by whom"),
+        ({"status": "confirmed"}, "by no person"),
+        ({"status": "confirmed", "confirmed": (Confirmation(by="an-agent/1", at="2026-01-01"),)}, "by no person"),
+        ({"status": "done"}, "status"),
+        ({"scope": "world"}, "scope"),
+        ({"status": "superseded"}, "replaced"),
+        ({"replaced_by": "b"}, "replaced"),
+        ({"replaces": ("r-1",)}, "itself"),
+        ({"confidence": 1.1}, "confidence"),
+        ({"sources": (Source(resource="", kind="tool"),)}, "neither an address"),
+        *(
+            ({"sources": (Source(resource=to, kind="tool"),)}, "neither an address")
+            for to in ("/a/../b", "/a/..", "/a/")
+        ),
+        ({"sources": (Source(resource="/a", kind="rumour"),)}, "kind"),  # type: ignore[arg-type]
+        ({"rule": None}, "Rule"),
+        ({"type": "Fact"}, "Rule"),
+        ({"rule": Rule(answer="deny")}, "every action"),
+        ({"rule": Rule(answer="deny", contains=("",))}, "every action"),
+        ({"rule": Rule(answer="allow", tool="a")}, "answer"),  # type: ignore[arg-type]
+        ({"rule": Rule(answer="deny", tool=5)}, "texts"),  # type: ignore[arg-type]
+        ({"rule": Rule(answer="deny", contains=(["a"],))}, "texts"),  # type: ignore[arg-type]
+        ({"labels": {"a": 1}}, "texts"),
+        ({"labels": {"a": "\ud800"}}, "half a character"),
+    ],
+)
+def test_what_is_wrong_is_named(change: dict[str, Any], said: str) -> None:
+    assert problems(RULE) == []
+    assert said in "; ".join(problems(replace(RULE, **change)))
+
+
+def test_an_id_can_name_a_file_everywhere() -> None:
+    assert all(map(is_id, ("a", "d-1", "run-2026.01.02", "contest", "0")))
+    assert not any(
+        map(is_id, ("", "con", "nul.x", "com1", "Upper", "ends.", "-a", "a b", "a/b", "é", "a\n", "a" * 200))
+    )
+
+
+def test_who_has_the_most_weight() -> None:
+    assert [weight(by) for by in ("human:jo", "process:tests", "some-agent/1", "human:", "")] == [2, 1, 0, 0, 0]
+    confirmed = replace(RULE, status="confirmed", confirmed=(Confirmation(by="human:jo", at="2026-01-01"),))
+    assert [each.weight for each in (RULE, replace(RULE, settled_by="process:tests"), confirmed)] == [0, 1, 2]
+
+
+def test_two_that_are_true_at_the_same_time() -> None:
+    january = replace(RULE, true_from="2026-01-01", true_until="2026-02-01")
+    later = replace(RULE, true_from="2026-02-01T00:00:00Z")
+    assert overlap(RULE, january) and overlap(RULE, later) and overlap(january, january)
+    assert not overlap(january, later) and not overlap(later, january)
+    assert overlap(january, replace(RULE, true_from="2026-02-01T01:00:00+05:30"))  # which is still January in UTC
