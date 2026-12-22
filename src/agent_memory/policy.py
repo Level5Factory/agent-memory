@@ -17,6 +17,7 @@ class Policy:
     vendors: Collection[str] | None = None  # None means that nobody has made the list yet
     why: str = "this project has no list of the AI vendors that may receive its memory"  # there is no list
     parts: Collection[str] = tuple(PARTS)
+    checks: Collection[str] | None = None  # that may settle an entry, such as process:tests; None means any
 
     def refusal(self, reader: Reader) -> str:
         """Why this reader gets nothing, or nothing if it may ask."""

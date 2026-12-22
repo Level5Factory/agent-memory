@@ -65,14 +65,14 @@ class Dicts:
             found |= more
         return found
 
-    def search(self, words_: Collection[str], hidden: Collection[str]) -> list[Hit]:
+    def search(self, words_: Collection[str], needed: Collection[str], hidden: Collection[str]) -> list[Hit]:
         newest = [
             (entry, place, text, set(words(text)) & set(words_))
             for entry in newest_first(entry for entry in self.entries.values() if entry.id not in hidden)
             for place, text in sorted(pieces(entry, self.log(entry.id)).items(), reverse=True)
         ]
         worth = {word: rarity(sum(word in held for *_, held in newest), len(newest)) for word in words_}
-        found = [each for each in newest if each[-1]]
+        found = [each for each in newest if each[-1] & set(needed)]
         found.sort(key=lambda each: (-sum(worth[word] for word in each[-1]), HOLDS.index(each[0].status)))
         return [Hit(entry.id, entry.type, place, text) for entry, place, text, _ in found]
 

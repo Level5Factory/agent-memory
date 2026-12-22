@@ -35,8 +35,9 @@ agent-cognition uses the same measures: review rounds before merge, fixes or rev
 `memory.toml` says where the memory is and which parts are on. A part that it doesn't name is off:
 
 ```toml
-folder = "../orchard-memory"    # a path from this file
+folder = "../orchard-memory"    # a path from this file, or one that starts with ~/
 parts = ["decisions", "runs"]   # and "rules", for checks before an action
+checks = ["process:tests"]      # programs that may confirm an entry; without this line, only a person may
 sharing = "private"             # or "sealed"; the shared shelf follows later
 ```
 
@@ -47,7 +48,9 @@ sharing = "private"             # or "sealed"; the shared shelf follows later
 checked = 2026-12-22
 ```
 
-A mistake in one of them never opens anything. If it is in `memory.toml`, no call works, and each says why. If it is in `agent-policy.toml`, no hosted model gets anything, and is told why. With `AGENT_MEMORY=off` in its environment, an agent works without memory, for example a reviewer. Any word there but `on` switches it off, so a misspelt one does too.
+If the project is checked out in more than one place, as with Git's worktrees, a path from this file leads to another folder in each. Then give one that starts with `~/`.
+
+A mistake in one of them never opens anything. If it is in `memory.toml`, no call works, and each says why. If it is in `agent-policy.toml`, no hosted model gets anything, and is told why. With `AGENT_MEMORY=off` in its environment, an agent works without memory, for example a reviewer. Any value but `on` switches it off, so a misspelt or an empty one does too. An agent can change its own environment, so this only helps against mistakes. A reviewer that must not get at memory runs where neither `memory.toml` nor the memory's folder is.
 
 Whoever can change these two files decides where the memory is and which vendors may read it. So look at them, as at the code, before an agent works in a repository that somebody else made.
 
@@ -79,7 +82,10 @@ agent-memory check shell "git push --force" --vendor anthropic
 - What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only.
 - `agent-memory standing --text` gives all that is confirmed and true now, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
-- The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
+- The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
+- **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
+- The question of `recall` is compared word by word. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels are kept, but not searched yet.
+- A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`.
 - What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where they see first what it is about. An author (`--author`) is always a program, so `human:` is refused there. This prevents mistakes. It can't stop a program that means to lie.
 
 ## Keeping projects apart

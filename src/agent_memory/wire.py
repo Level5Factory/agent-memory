@@ -42,7 +42,8 @@ GIVEN = {
     "local_only": "true if no hosted model may ever see it",
     "rule": "for a Rule: the answer, and the tool and the texts that it looks for",
 }
-_SHOWN = {"id", "type", "title", "status", "written_at", "true_from", "true_until", "body", "sources", "replaces"}
+_SHOWN = {"id", "type", "title", "status", "written_at", "true_from", "true_until", "body", "sources"}
+_SHOWN |= {"replaces", "replaced_by"}
 _EMPTY: tuple[Any, ...] = (None, "", [], {}, False)
 _LISTS = ("replaces", "tags")
 _TRUTHS = ("local_only",)
@@ -149,7 +150,7 @@ def suggested(given: Any, author: Author, at: str) -> Entry:
         elif name == "sources":
             values[name] = tuple(_source(each) for each in _list(value, name))
         elif name == "labels":
-            values[name] = {label: _text(each, "a label") for label, each in _object(value, None, name).items()}
+            values[name] = {label: _label(each) for label, each in _object(value, None, name).items()}
         elif name == "rule":
             values[name] = _rule(value)
         else:
@@ -207,6 +208,12 @@ def _object(given: Any, names: tuple[str, ...] | None, what: str) -> dict[str, A
 def _list(given: Any, what: str) -> list[Any]:
     if not isinstance(given, list):
         raise ValueError(f"{what} is no list")
+    return given
+
+
+def _label(given: Any) -> str:
+    if not isinstance(given, str):
+        raise ValueError('a label is no text; several values go into one, such as "2.1,2.2"')
     return given
 
 

@@ -46,7 +46,8 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureF
     command = Command(monkeypatch, capsys)
     assert command("init", "../kept", "--title", "Pond")[0] == 0
     settings = Path(project.SETTINGS)
-    settings.write_text(settings.read_text("utf-8").replace('"runs"]', '"runs", "rules"]'), "utf-8")
+    more = '"runs", "rules"]\nchecks = ["process:tests"]'
+    settings.write_text(settings.read_text("utf-8").replace('"runs"]', more), "utf-8")
     return command
 
 

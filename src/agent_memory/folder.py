@@ -99,7 +99,7 @@ _SEARCH = """
         SELECT piece.number, sum(value)
         FROM json_each(:worth) JOIN found ON found MATCH key JOIN piece ON piece.number = found.rowid
         WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
-        GROUP BY piece.number
+        GROUP BY piece.number HAVING max(key IN (SELECT value FROM json_each(:one_of)))
     )
     SELECT piece.id, entry.type, place, piece.text
     FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id JOIN file USING (path, id)
@@ -220,8 +220,9 @@ class Files:
     def citing(self, ids: Collection[str]) -> set[str]:
         return {id for (id,) in self._db.execute(_CITING, (_list(ids),))}
 
-    def search(self, wanted: Collection[str], hidden: Collection[str]) -> list[Hit]:
-        told = {"phrases": _list([f'"{word}"' for word in wanted]), "hidden": _list(hidden)}
+    def search(self, wanted: Collection[str], needed: Collection[str], hidden: Collection[str]) -> list[Hit]:
+        phrases, one_of = (_list([f'"{word}"' for word in some]) for some in (wanted, needed))
+        told = {"phrases": phrases, "one_of": one_of, "hidden": _list(hidden)}
         total = self._db.execute(_TOTAL, told).fetchone()[0]
         told["worth"] = json.dumps({phrase: rarity(count, total) for phrase, count in self._db.execute(_HAVING, told)})
         return [Hit(*row) for row in self._db.execute(_SEARCH, told)]
