@@ -1,4 +1,4 @@
-"""The command line: every call of memory, with JSON in and out."""
+"""The command line: every call of memory with JSON in and out, and the MCP server."""
 
 import argparse
 import json
@@ -14,6 +14,7 @@ from agent_memory import __version__, folder, project, wire
 from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
 from agent_memory.policy import PARTS
+from agent_memory.server import Server
 from agent_memory.store import EPISODE, Refused, Store, plain
 
 DONE, STOP, NOT_DONE = 0, 1, 2
@@ -61,7 +62,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--text", action="store_true", help="give the text for a prompt")
 
     def write(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--author", required=True, help="the program that writes, such as example-agent/1.0")
+        needed = command.prog.split()[-1] != "mcp"
+        about = "the program that writes, such as example-agent/1.0"
+        command.add_argument("--author", required=needed, default="mcp", help=about)
         command.add_argument("--author-vendor", default="", metavar="VENDOR", help="the vendor of its model")
         command.add_argument("--author-model", default="", metavar="MODEL", help="its model")
 
@@ -113,6 +116,11 @@ def _parser() -> argparse.ArgumentParser:
     command = add("purge", _purge, "really delete entries and all that cites them, for a secret or personal data")
     command.add_argument("ids", nargs="+", metavar="ID")
     command.add_argument("--by", required=True, help=f"{PERSON} and a name")
+
+    command = add("mcp", _mcp, "serve agents over the Model Context Protocol, on the standard input and output")
+    command.add_argument("--write", action="store_true", help="let them suggest and dispute entries, and give feedback")
+    write(command)
+    read(command)
 
     command = add("problems", _problems, "list the files that can't be read, and why, for whoever repairs them")
     # Nobody knows what is in them, so no hosted model may get their names.
@@ -202,6 +210,12 @@ def _purge(arguments: argparse.Namespace) -> int:
 
     _ask_a_person(arguments.by, "delete all of these for good, which is what was named and all that cites it", about)
     return _answer(memory.purge(arguments.ids, arguments.by))
+
+
+def _mcp(arguments: argparse.Namespace) -> int:
+    author = _author(arguments) if arguments.write else None
+    Server(_memory(arguments), _reader(arguments), author, now).serve(sys.stdin, sys.stdout)
+    return DONE
 
 
 def _problems(arguments: argparse.Namespace) -> int:

@@ -67,6 +67,9 @@ _SMALL = {
     *("no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the", "their", "them", "then"),
     *("there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when", "where", "which", "who"),
     *("why", "with", "would", "you", "your"),
+    # what is left of "don't" and "we'll", beside the "t" and the "we"
+    *("aren", "couldn", "didn", "doesn", "don", "hadn", "hasn", "haven", "isn", "ll", "shouldn", "ve", "wasn", "weren"),
+    *("won", "wouldn"),
 }
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
@@ -529,7 +532,7 @@ class Store:
         if not by.strip():
             return "it doesn't say who settles it"
         if entry.status == "superseded":
-            return f"{entry.id} was replaced by {entry.replaced_by}"
+            return f"{entry.id} was replaced, and stays so"  # by what, only explain says, to those who may see it
         if entry.status not in HOLDS:  # or nobody could say any more when it was believed
             return f"{entry.id} is {entry.status}, and stays so: suggest a new entry that replaces it"
         if by.startswith(CHECK) and self.policy.checks is not None and by not in self.policy.checks:

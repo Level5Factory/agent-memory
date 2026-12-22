@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from agent_memory import contract, folder, project
-from agent_memory.api import HERE, Action, Reader, Rule
+from agent_memory.api import HERE, Action, Reader, Rule, Settled
 from agent_memory.contract import entry, event
 
 TODAY = date(2026, 12, 22)
@@ -144,10 +144,11 @@ def test_a_reviewer_can_run_without_memory(home: Path, monkeypatch: pytest.Monke
 
 
 def test_only_the_checks_that_are_named_may_settle(home: Path) -> None:
-    def settle(by: str) -> str:
-        return project.memory(home).settle("d-1", "confirmed", by, at=contract.AT).problem
+    def settle(by: str, status: Settled = "confirmed") -> str:
+        return project.memory(home).settle("d-1", status, by, at=contract.AT).problem
 
     assert "none of the checks" in settle("process:tests")
+    assert "none of the checks" in settle("process:tests", "disputed")
     set_up(home, SETTINGS + 'checks = ["process:tests"]\n')
     assert "none of the checks" in settle("process:other")
     assert not settle("process:tests") and not settle(contract.PERSON)
