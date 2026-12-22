@@ -127,6 +127,29 @@ They are published as typed definitions with contract tests, in `agent_memory.ap
 
 The scratchpad has its own `get` and `set`, for one session only.
 
+## Layers
+
+Each part of the package imports only the parts above it, and a test checks that. Parts that are not in the code yet are listed too.
+
+| Part | What it does |
+| --- | --- |
+| `okf` | Reads, writes and checks files in the Open Knowledge Format |
+| `entry` | What a memory entry holds, and when it is sound |
+| `files` | An entry as an OKF file, and back |
+| `api` | The calls and their answers. Other projects import only this. |
+| `policy` | Which vendors may receive what is in memory, and which parts are on |
+| `scan` | Finds passwords and keys, so that none is ever written |
+| `store` | What may happen to entries, and what a reader gets to see. All rules are here. |
+| `standin` | A store in memory, for tests. It forgets everything when the program ends. |
+| `export` | A copy of what one reader may see, for other tools |
+| `folder` | A store in a folder of plain files, with a SQLite index that can be rebuilt |
+| `sync` | Saves a folder to a branch of a private Git repository, and loads what others saved |
+| `project` | A project's memory, as its settings files say |
+| `contract` | The promises as tests that any store can run |
+| `wire` | Entries and answers as JSON |
+| `server` | The MCP server, for agents from any vendor |
+| `cli` | The command line |
+
 ## The border with agent-cognition
 
 Memory never imports the engine. The engine uses the first five calls, and keeps running if memory is slow, fails or is switched off.
