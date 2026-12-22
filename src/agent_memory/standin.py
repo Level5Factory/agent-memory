@@ -93,8 +93,8 @@ class Dicts:
     def count(self, uses: Mapping[str, Use]) -> None:
         self.uses |= uses
 
-    def unread(self) -> int:
-        return 0
+    def unread(self) -> dict[str, str]:
+        return {}
 
 
 def cites(entry: Entry, ids: Collection[str]) -> bool:

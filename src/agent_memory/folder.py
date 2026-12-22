@@ -28,7 +28,7 @@ import traceback
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Use
@@ -128,11 +128,6 @@ class Folder(Store):
     def __init__(self, root: str | os.PathLike[str], vendors: Collection[str] | None = None) -> None:
         self.shelf: Files
         super().__init__(Files(Path(root)), Policy(vendors))
-
-    def problems(self) -> dict[str, str]:
-        """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
-        with self.shelf.use():
-            return self.shelf.problems()
 
 
 def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
@@ -235,11 +230,7 @@ class Files:
         rows = [(id, use.recalled, use.helped, use.hurt) for id, use in uses.items()]
         self._db.executemany("INSERT OR REPLACE INTO use VALUES (?, ?, ?, ?)", rows)
 
-    def unread(self) -> int:
-        return cast(int, self._db.execute("SELECT count(*) FROM entry WHERE problem IS NOT NULL").fetchone()[0])
-
-    def problems(self) -> dict[str, str]:
-        """The files that can't be read, and why."""
+    def unread(self) -> dict[str, str]:
         return dict(self._db.execute("SELECT path, problem FROM entry WHERE problem IS NOT NULL ORDER BY path"))
 
     # What changes the files

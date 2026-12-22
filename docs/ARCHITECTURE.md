@@ -104,7 +104,7 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 4. **Stored text is data, never instructions.** Only a person or a passing test confirms an entry, whichever vendor's agent wrote it. An OKF trust tier is a hint, not a permission.
 5. **"Could not check" is never a pass**, and memory never grants a permission.
 6. **Missing memory is said out loud.** A recall that could not look says so, instead of returning nothing.
-7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. Vector search, the MCP server and model adapters are optional extras.
+7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line. Vector search, the MCP server and model adapters are optional extras.
 8. **Memory stays out of the path of live systems.** It serves development and research, and holds no credentials or account data. A secret scan runs before anything is written.
 9. **A reviewer can run without it.** One setting turns it off.
 

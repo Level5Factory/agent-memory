@@ -60,7 +60,7 @@ def test_a_mistake_in_memory_itself_is_an_answer() -> None:
 
 def test_an_unknown_id_may_be_in_what_can_not_be_read() -> None:
     memory = InMemory()
-    memory.shelf.unread = lambda: 2  # type: ignore[method-assign]
+    memory.shelf.unread = lambda: {"/a.md": "no fields", "/b.md": "no fields"}  # type: ignore[method-assign]
     said = memory.explain("otter", HERE)
     assert not said.entry and "2 of the files can't be read" in said.problem
 

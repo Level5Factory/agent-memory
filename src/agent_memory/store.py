@@ -62,6 +62,7 @@ _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
+_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")  # all but a tab and the end of a line
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
@@ -139,8 +140,8 @@ class Shelf(Protocol):
     def count(self, uses: Mapping[str, Use]) -> None:
         """Keep how often entries were used."""
 
-    def unread(self) -> int:
-        """How many entries can't be read, so that they are missing in every answer."""
+    def unread(self) -> Mapping[str, str]:
+        """The files that can't be read, so that they are missing in every answer, and why."""
 
 
 def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], A]], Callable[Concatenate[Any, P], A]]:
@@ -382,6 +383,11 @@ class Store:
         self.shelf.save(left, gone=gone)
         return Kept(ids=tuple(sorted(gone)), problem=self._missing())  # one that can't be read may cite them too
 
+    def problems(self) -> dict[str, str]:
+        """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
+        with self.shelf.use():
+            return dict(self.shelf.unread())
+
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:
             raise Refused("; ".join(wrong))
@@ -413,7 +419,7 @@ class Store:
         return replace(entry, replaces=replaces, replaced_by="" if successor(entry) in hidden else entry.replaced_by)
 
     def _missing(self) -> str:
-        count = self.shelf.unread()
+        count = len(self.shelf.unread())
         return f"{count} of the files can't be read, so what is in them is missing here" if count else ""
 
     def _episode(
@@ -569,12 +575,13 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
     """The entry as a model gets to see it.  What it says is information, so its status, dates and sources come too.
 
     Of an episode with a log, only the events that were found are shown.  The log, its only source, has the same name.
-    A model pays for every sign, so there is no more than it needs: `explain` has all the rest.
+    A model pays for every sign, so there is no more than it needs: `explain` has all the rest.  A person may read it
+    in a terminal before saying yes, so what controls one is shown as another sign.
     """
     if events:
         days = [""] + [event[:DAY] for event in events]  # each is told once
         lines = [event.removeprefix(before + "T") for event, before in zip(events, days, strict=False)]
-        return "\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)])
+        return _plain([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)])
     dates = {"written": _day(entry.written_at), "true from": entry.true_from, "true until": entry.true_until}
     about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
     lines = [f"[{entry.id}] {_line(entry.title)} ({', '.join(about)})"]
@@ -583,7 +590,7 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
     lines += [f"> {line}" for line in entry.body.strip().splitlines()]  # so that it can't look like another entry
     sources = ", ".join(f"{_line(source.resource)} ({source.kind})" for source in entry.sources)
     lines.append(f"Sources: {sources or 'none'}")
-    return "\n".join(lines)
+    return _plain(lines)
 
 
 def episode_id(run: str) -> str:
@@ -656,6 +663,10 @@ def _told(event: Event) -> Iterable[str]:
 
 def _day(at: str) -> str:
     return moment(at).date().isoformat() if at else ""
+
+
+def _plain(lines: Sequence[str]) -> str:
+    return _CONTROLS.sub("\ufffd", "\n".join(lines))
 
 
 def _line(text: str) -> str:

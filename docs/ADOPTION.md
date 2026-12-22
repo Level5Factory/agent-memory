@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** the design. Nothing here can be installed yet. See the [roadmap](ROADMAP.md).
+**Status:** the settings and the command line are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 
@@ -27,7 +27,7 @@ agent-cognition uses the same measures: review rounds before merge, fixes or rev
 
 ## Installing it
 
-- **Three ways in.** A Python library, a command line that speaks JSON, and an MCP server. The last two run in an environment of their own, so a project in any language can use them. The MCP server is read-only until a project turns writing on.
+- **Three ways in.** A Python library, a command line that speaks JSON, and an MCP server. The last two run in an environment of their own, so a project in any language can use them. The MCP server is read-only until whoever starts it turns writing on.
 - **Requirements.** Python 3.11 or later, on Linux or Windows. Every dependency has a permissive licence.
 - **Versions.** Semantic versioning from v0.1.0, from a pinned Git tag first and from PyPI later. Until 1.0 a minor version may break things, so pin it.
 - **Settings.** Two files at the top of the project. They are found from any folder below in the same Git repository, but never from another one, so a project doesn't get the memory of the one around it. Without a Git repository, they are found only from their own folder. Nothing about a particular project goes into the package.
@@ -48,6 +48,35 @@ checked = 2026-12-22
 ```
 
 If either file has a mistake in it, every call says so, and nobody gets more than before. With `AGENT_MEMORY=off` in its environment, an agent works without memory, for example a reviewer. Any word there but `on` switches it off, so a misspelt one does too.
+
+## From the command line
+
+```sh
+agent-memory init ../orchard-memory        # makes the folder, and memory.toml here
+agent-memory recall "Which rootstock do we graft on?" --vendor anthropic --text
+agent-memory propose --author example-agent/1.0 < decision.json
+agent-memory settle graft-on-dwarf-stock-1f3a9c confirmed --by human:ada
+agent-memory check shell "git push --force" --vendor anthropic
+```
+
+`decision.json` holds what the agent knows. Its status, its time and its author come from memory and from the command:
+
+```json
+{
+  "type": "Decision",
+  "title": "Graft on dwarf stock",
+  "key": "orchard.rootstock",
+  "decided_by": "human:ada",
+  "words": "Use the dwarf stock from now on.",
+  "sources": [{"resource": "https://example.com/minutes/12", "kind": "person"}]
+}
+```
+
+- `agent-memory --help` lists all commands: `init`, `recall`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `purge` and `problems`.
+- Every command that reads needs `--vendor`, the vendor of the model that will see the answer, or `--here`, if only a person or a model on the same machine will.
+- Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
+- The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
+- What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where `settle` shows the entry first. This prevents mistakes. It can't stop a program that means to lie.
 
 ## Keeping projects apart
 
