@@ -58,6 +58,7 @@ MOST = 2**53  # the number of an event; many programs read no larger one exactly
 DAY = len("2026-12-22")
 WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
+_HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 
 P = ParamSpec("P")
@@ -490,9 +491,13 @@ class Scratch:
         return Answer()
 
 
+def age(entry: Entry) -> int:
+    """The larger, the older.  One of which nobody knows when it was written counts as the oldest."""
+    return -int(moment(entry.written_at or "0001-01-02").timestamp() * 1000)
+
+
 def newest_first(entries: Iterable[Entry]) -> list[Entry]:
-    """Those of which nobody knows when they were written come last."""
-    return sorted(entries, key=lambda entry: (-moment(entry.written_at or "0001-01-02").timestamp(), entry.id))
+    return sorted(entries, key=lambda entry: (age(entry), entry.id))
 
 
 def words(text: str) -> list[str]:
@@ -538,8 +543,8 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
 
 
 def episode_id(run: str) -> str:
-    """The id of a run's episode: the run itself if it can be the name of a file everywhere."""
-    if is_id(run):
+    """The id of a run's episode: the run itself if it can be the name of a file everywhere.  No two runs share one."""
+    if is_id(run) and not _HASHED.fullmatch(run):
         return run
     return "run-" + hashlib.sha256(run.encode()).hexdigest()[:20]
 

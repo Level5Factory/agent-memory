@@ -167,10 +167,10 @@ def is_scope(source: str) -> bool:
     """It is no link, but says in words where something comes from, such as "all queries in project X".
 
     The specification doesn't say how to tell.  A link can't hold a space, which has to be written %20, so words do.
-    But what looks like the path of a file is one, or nobody would see that it leads to an entry.
+    But what looks like the path of a file or a folder is one, or nobody would see that it leads to an entry.
     """
     path = re.split("[?#]", source, maxsplit=1)[0]
-    is_path = source.startswith(("/", "./", "../")) or path.endswith((".md", ".jsonl"))
+    is_path = not path or source.startswith(("/", "./", "../")) or path.endswith((".md", ".jsonl", "/"))
     return not is_path and not is_address(source) and len(source.split()) > 1
 
 

@@ -135,6 +135,8 @@ def record_takes_any_run_name(make: Make) -> None:
     names = ["A1", "a1", "..", "CON", "con", "x" * 64]
     ids = [id for name in names for id in memory.record([event(name, 1, "task-closed")], AGENT).ids]
     must(len(set(ids)) == len(names), f"{len(names)} runs became the episodes {ids}")
+    for id in set(ids) - set(names):
+        must(id not in memory.record([event(id, 1)], AGENT).ids, f"a run that calls itself {id} gets into another one")
 
 
 @promise
@@ -436,6 +438,7 @@ def propose_needs_a_source(make: Make) -> None:
         replace(sure, status="confirmed", confirmed=(Confirmation(by=PERSON, at=AT),)),
         replace(sure, settled_by=PERSON),
         replace(sure, dropped_at=LATER),
+        replace(sure, replaced_by="d-1"),
         replace(sure, status="superseded", replaced_by="d-1"),
         entry("d-3", title=" "),
         entry("d-3", written_at=""),

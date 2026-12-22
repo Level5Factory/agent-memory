@@ -1,0 +1,472 @@
+"""Memory in a folder: one Markdown file for each entry, one log for each run, and an index that can be rebuilt.
+
+    index.md             says that this folder is a memory
+    decisions/<id>.md    one folder for each type of entry
+    episodes/<id>.jsonl  the events of a run, beside its entry
+    removed/<name>       a mark for each entry that was purged, without its id
+    .agent-memory/       the index and how often entries were used; it stays on this machine
+
+The files are the record.  People and other tools may change them at any time, and the next call sees it.
+
+Somebody else may have made the folder, so nothing in it can lead out of it: no link is followed, whether to a file or
+to a folder, nothing is read or changed in another place, and no new file is written over one that is there.
+"""
+
+import base64
+import contextlib
+import hashlib
+import json
+import os
+import sqlite3
+import stat
+import threading
+import time
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, cast
+
+from agent_memory import files, okf
+from agent_memory.api import Entry, Event, Use
+from agent_memory.files import cited, id_at, successor
+from agent_memory.policy import Policy
+from agent_memory.store import HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity
+
+LAYOUT = "1"  # of the folder; another one is not touched
+MARK = f"{files.OWN}layout"
+PLACES = (*files.FOLDERS.values(), files.OTHER)
+WAIT = 5.0  # seconds for another process that is using the folder
+_INDEX = 1  # changes with the tables below, and then the index is built again
+_TABLES = """
+    CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
+    CREATE INDEX file_id ON file (id);
+    CREATE TABLE entry (
+        id TEXT PRIMARY KEY, path TEXT NOT NULL, key TEXT, rule INTEGER NOT NULL, local INTEGER NOT NULL,
+        rank INTEGER NOT NULL, age INTEGER NOT NULL, problem TEXT
+    );
+    CREATE INDEX entry_key ON entry (key);
+    CREATE TABLE cites (id TEXT NOT NULL, cited TEXT NOT NULL, PRIMARY KEY (cited, id)) WITHOUT ROWID;
+    CREATE TABLE tied (id TEXT NOT NULL, other TEXT NOT NULL, PRIMARY KEY (other, id)) WITHOUT ROWID;
+    CREATE TABLE piece (number INTEGER PRIMARY KEY, id TEXT NOT NULL, place INTEGER NOT NULL, text TEXT NOT NULL);
+    CREATE INDEX piece_id ON piece (id);
+    CREATE VIRTUAL TABLE found USING fts5 (text, content='piece', content_rowid='number');
+"""
+_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+_USES = """
+    CREATE TABLE IF NOT EXISTS use (
+        id TEXT PRIMARY KEY, recalled INTEGER NOT NULL, helped INTEGER NOT NULL, hurt INTEGER NOT NULL
+    );
+"""
+_CITING = """
+    WITH RECURSIVE more (id) AS (
+        SELECT value FROM json_each(?) UNION SELECT cites.id FROM cites JOIN more ON cites.cited = more.id
+    ) SELECT id FROM more
+"""
+_VISIBLE = "piece.id NOT IN (SELECT value FROM json_each(:hidden))"
+_SEEN = f"JOIN piece ON piece.number = found.rowid WHERE {_VISIBLE}"
+_HAVING = f"SELECT value, count(*) FROM json_each(:phrases) JOIN found ON found MATCH value {_SEEN} GROUP BY value"
+# The order never depends on what a new index would change, such as the number of a piece.
+_SEARCH = f"""
+    WITH best (number, worth) AS (
+        SELECT found.rowid, sum(value) FROM json_each(:worth) JOIN found ON found MATCH key {_SEEN} GROUP BY found.rowid
+    )
+    SELECT piece.id, place, piece.text
+    FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id
+    ORDER BY worth DESC, entry.rank, age, piece.id, place DESC
+"""
+
+
+class Folder(Store):
+    """The memory in a folder that `create` has made."""
+
+    def __init__(self, root: str | os.PathLike[str], vendors: Collection[str] | None = None) -> None:
+        self.shelf: Files
+        super().__init__(Files(Path(root)), Policy(vendors))
+
+    def problems(self) -> dict[str, str]:
+        """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
+        with self.shelf.use():
+            return self.shelf.problems()
+
+
+def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
+    """Make a folder a memory.  If it is one already, nothing changes."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    if not (root / "index.md").exists():
+        about = "Written by agent-memory. Each file is an entry in the Open Knowledge Format.\n"
+        _put(root / "index.md", okf.write({"okf_version": okf.VERSION, "title": title, MARK: LAYOUT}, about).encode())
+    _look(root)
+
+
+class Files:
+    """The shelf of `Folder`.  A lock in the index lets only one process at a time use the folder."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._own = root / ".agent-memory"
+        self._lock = threading.RLock()
+        self._db: sqlite3.Connection
+        self._read: dict[str, tuple[str, Entry]] = {}  # entries that were read, with the stamps of their files
+
+    @contextmanager
+    def use(self) -> Iterator[None]:
+        with self._lock:
+            try:
+                _look(self.root)
+                self._db = self._open()
+                try:
+                    self._finish()
+                    self._refresh()
+                    yield
+                    self._db.execute("COMMIT")
+                finally:
+                    self._db.close()
+            except (OSError, sqlite3.Error) as error:
+                if _damaged(error):  # the next call builds a new one
+                    (self._own / "index.sqlite").unlink(missing_ok=True)
+                raise Refused(f"the memory in {self.root} can't be used: {error}") from error
+
+    # What is asked of the files
+
+    def get(self, id: str) -> Entry | None:
+        row = self._db.execute(
+            "SELECT entry.path, problem, stamp FROM entry JOIN file ON file.path = entry.path WHERE entry.id = ?", (id,)
+        ).fetchone()
+        if not row:
+            return None
+        path, problem, stamp = row
+        if problem:
+            raise Refused(f"the file {path} can't be read")
+        if self._read.get(path, ("",))[0] != stamp:
+            try:
+                self._read[path] = (stamp, files.read(self._text(path), path))
+            except ValueError as error:  # it was changed a moment ago
+                raise Refused(f"the file {path} can't be read: {error}") from error
+        return self._read[path][1]
+
+    def log(self, id: str) -> dict[int, Event]:
+        try:
+            return _events(self._file(_log(id)).read_bytes())[0]
+        except FileNotFoundError:
+            return {}
+        except ValueError as error:
+            raise Refused(f"the file {_log(id)} can't be read: {error}") from error
+
+    def is_gone(self, id: str) -> bool:
+        return self._at(_removed(id)).exists()
+
+    def with_key(self, key: str) -> list[Entry]:
+        return self._entries("SELECT id FROM entry WHERE key = ? AND problem IS NULL", key)
+
+    def rules(self) -> list[Entry]:
+        return self._entries("SELECT id FROM entry WHERE rule")
+
+    def tied(self, ids: Collection[str]) -> list[Entry]:
+        query = "SELECT DISTINCT id FROM tied WHERE other IN (SELECT value FROM json_each(?)) ORDER BY id"
+        return self._entries(query, _list(ids))
+
+    def local_only(self) -> list[str]:
+        return [id for (id,) in self._db.execute("SELECT id FROM entry WHERE local")]
+
+    def citing(self, ids: Collection[str]) -> set[str]:
+        return {id for (id,) in self._db.execute(_CITING, (_list(ids),))}
+
+    def search(self, words: Collection[str], hidden: Collection[str]) -> list[Hit]:
+        told = {"phrases": _list([f'"{word}"' for word in words]), "hidden": _list(hidden)}
+        total = self._db.execute(f"SELECT count(*) FROM piece WHERE {_VISIBLE}", told).fetchone()[0]
+        told["worth"] = json.dumps({phrase: rarity(count, total) for phrase, count in self._db.execute(_HAVING, told)})
+        return [Hit(*row) for row in self._db.execute(_SEARCH, told)]
+
+    def used(self, id: str) -> Use:
+        row = self._db.execute("SELECT recalled, helped, hurt FROM use WHERE id = ?", (id,)).fetchone()
+        return Use(recalled=row[0], helped=row[1], hurt=row[2]) if row else Use()
+
+    def count(self, uses: Mapping[str, Use]) -> None:
+        rows = [(id, use.recalled, use.helped, use.hurt) for id, use in uses.items()]
+        self._db.executemany("INSERT OR REPLACE INTO use VALUES (?, ?, ?, ?)", rows)
+
+    def unread(self) -> int:
+        return cast(int, self._db.execute("SELECT count(*) FROM entry WHERE problem IS NOT NULL").fetchone()[0])
+
+    def problems(self) -> dict[str, str]:
+        """The files that can't be read, and why."""
+        return dict(self._db.execute("SELECT path, problem FROM entry WHERE problem IS NOT NULL ORDER BY path"))
+
+    # What changes the files
+
+    def save(
+        self,
+        entries: Iterable[Entry] = (),
+        events: Mapping[str, Sequence[Event]] | None = None,
+        gone: Collection[str] = (),
+    ) -> None:
+        """All changes are first written down in one file, so that a crash can't leave only some of them done."""
+        steps: list[dict[str, Any]] = []
+        for id, added in (events or {}).items():
+            self._check_free(id, _log(id))
+            try:
+                at = self._file(_log(id)).read_bytes()
+            except FileNotFoundError:
+                at = b""
+            _, end, more = _events(at)
+            data = more + b"".join(json.dumps(event).encode() + b"\n" for event in added)
+            steps.append({"do": "add", "path": _log(id), "from": end, "data": base64.b64encode(data).decode()})
+        for entry in entries:
+            row = self._db.execute("SELECT path FROM entry WHERE id = ?", (entry.id,)).fetchone()
+            path = row[0] if row else files.path(entry.type, entry.id)
+            self._check_free(entry.id, path)
+            steps.append({"do": "put", "path": path, "text": files.write(entry, path)})
+        for id in gone:
+            paths = [path for (path,) in self._db.execute("SELECT path FROM entry WHERE id = ?", (id,))]
+            steps += [{"do": "put", "path": _removed(id), "text": ""}]
+            steps += [{"do": "remove", "path": path} for path in (*paths, _log(id))]
+        if steps:
+            _put(self._own / "unfinished.json", json.dumps(steps).encode())
+            self._finish()
+            changed = [step["path"] for step in steps if step["path"].endswith((".md", ".jsonl"))]
+            self._reread({path: self._stamp(path) for path in changed})
+        if gone:
+            self._read.clear()
+            self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone])
+            self._db.execute("INSERT INTO found (found) VALUES ('rebuild')")  # so that no trace of it is left there
+
+    def _check_free(self, id: str, path: str) -> None:
+        """No other entry has the file.  On some systems, one whose name has big letters could."""
+        if self._at(path).exists() and not self._db.execute("SELECT 1 FROM entry WHERE id = ?", (id,)).fetchone():
+            raise Refused(f"the file {path} belongs to another entry")
+
+    def _finish(self) -> None:
+        """Do what is written down, also if a crash stopped it earlier.  Doing it twice changes nothing."""
+        plan = self._own / "unfinished.json"
+        try:
+            steps = [(self._file(step["path"]), step) for step in json.loads(plan.read_bytes())]
+        except FileNotFoundError:
+            return
+        except (AttributeError, LookupError, TypeError, ValueError) as error:
+            raise Refused(f"{plan} can't be carried out, so look at it and then delete it: {error}") from error
+        for path, step in steps:
+            path.parent.mkdir(exist_ok=True)
+            if step["do"] == "put":
+                _put(path, step["text"].encode())
+            elif step["do"] == "remove":
+                path.unlink(missing_ok=True)
+            else:
+                with path.open("r+b" if path.exists() else "w+b") as file:
+                    file.seek(step["from"])
+                    file.write(base64.b64decode(step["data"]))
+                    file.truncate()
+        plan.unlink()
+
+    # The index
+
+    def _open(self) -> sqlite3.Connection:
+        self._own.mkdir(exist_ok=True)
+        if not (self._own / ".gitignore").exists():
+            _put(self._own / ".gitignore", b"*\n")
+        try:
+            return self._connect()
+        except sqlite3.DatabaseError as error:
+            if not _damaged(error):
+                raise
+            (self._own / "index.sqlite").unlink()  # all but the counts can be built again
+            return self._connect()
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self._own / "index.sqlite", timeout=WAIT, isolation_level=None, check_same_thread=False)
+        try:
+            db.execute("PRAGMA trusted_schema = OFF")
+            db.execute("PRAGMA secure_delete = ON")
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("PRAGMA user_version").fetchone()[0] != _INDEX:
+                for name in ("found", "piece", "cites", "tied", "entry", "file"):
+                    db.execute(f"DROP TABLE IF EXISTS {name}")
+                for table in f"{_TABLES}{_USES}".split(";"):
+                    db.execute(table)
+                db.execute(f"PRAGMA user_version = {_INDEX}")
+        except BaseException:
+            db.close()
+            raise
+        return db
+
+    def _refresh(self) -> None:
+        """Read again what has changed since the last time."""
+        now = {}
+        for place in PLACES:
+            with contextlib.suppress(FileNotFoundError), os.scandir(self.root / place) as found:
+                for each in found:
+                    if each.name.endswith((".md", ".jsonl")) and each.name not in ("index.md", "log.md"):
+                        if any("\ud800" <= sign <= "\udfff" for sign in each.name):  # it isn't written in UTF-8
+                            raise Refused(f"the name of the file {each.name!r} in /{place}/ can't be read")
+                        with contextlib.suppress(FileNotFoundError):  # somebody has just deleted it
+                            about = each.stat(follow_symlinks=False)
+                            now[f"/{place}/{each.name}"] = f"{about.st_mtime_ns} {about.st_size}"
+        before = dict(self._db.execute("SELECT path, stamp FROM file"))
+        self._reread(dict.fromkeys(before.keys() - now.keys()) | dict(now.items() - before.items()))
+
+    def _stamp(self, path: str) -> str | None:
+        try:
+            about = self._at(path).lstat()
+        except FileNotFoundError:
+            return None
+        return f"{about.st_mtime_ns} {about.st_size}"
+
+    def _reread(self, changed: Mapping[str, str | None]) -> None:
+        """Take changed files into the index.  Those that are gone have no stamp."""
+        self._db.executemany("DELETE FROM file WHERE path = ?", [(path,) for path in changed])
+        rows = [(path, id_at(path), stamp) for path, stamp in changed.items() if stamp]
+        self._db.executemany("INSERT INTO file VALUES (?, ?, ?)", rows)
+        for id in set(map(id_at, changed)):
+            self._forget(id)
+            own = self._db.execute("SELECT path FROM file WHERE id = ? ORDER BY path", (id,)).fetchall()
+            self._learn(id, [path for (path,) in own])
+
+    def _forget(self, id: str) -> None:
+        rows = self._db.execute("SELECT number, text FROM piece WHERE id = ?", (id,)).fetchall()
+        self._db.executemany("INSERT INTO found (found, rowid, text) VALUES ('delete', ?, ?)", rows)
+        for table in ("piece", "cites", "tied", "entry"):
+            self._db.execute(f"DELETE FROM {table} WHERE id = ?", (id,))
+
+    def _learn(self, id: str, paths: Sequence[str]) -> None:
+        """Take the files of an entry into the index.  Of one that can't be read, the index only says so."""
+        if not paths:
+            return
+        notes = [path for path in paths if path.endswith(".md")]
+        try:
+            if len(notes) != 1:
+                raise ValueError("two files have this id" if notes else "there is no entry beside this log")
+            if any(path != _log(id) for path in paths if path not in notes):
+                raise ValueError("a log belongs into the folder of the episodes")
+            entry = files.read(self._text(notes[0]), notes[0])
+            if entry.id != id:
+                raise ValueError(f"the entry in it has the id {entry.id}")
+            texts = pieces(entry, _events(self._file(_log(id)).read_bytes())[0] if _log(id) in paths else {})
+        except ValueError as error:
+            unknown = [self._at(path) for path in notes]
+            rule = any(_not_a_file(each) or b"Rule" in each.read_bytes() for each in unknown)  # it may be one
+            # Nobody knows whether it is local only, so it is.
+            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, rule, True, 0, 0, str(error)))
+            return
+        rank = HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
+        row = (id, notes[0], entry.key, bool(entry.rule), entry.local_only, rank, age(entry), None)
+        self._db.execute(_ENTRY, row)
+        links = {(id, other) for source in entry.sources if (other := cited(source.resource)) and other != id}
+        self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
+        ties = {(id, other) for other in (*entry.replaces, successor(entry)) if other}
+        self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
+        for place, text in texts.items():
+            made = self._db.execute("INSERT INTO piece (id, place, text) VALUES (?, ?, ?)", (id, place, text))
+            self._db.execute("INSERT INTO found (rowid, text) VALUES (?, ?)", (made.lastrowid, text))
+
+    def _entries(self, query: str, *values: str) -> list[Entry]:
+        ids = [id for (id,) in self._db.execute(query, values).fetchall()]
+        return [entry for id in ids if (entry := self.get(id))]
+
+    def _at(self, path: str) -> Path:
+        """Where a file of the memory is.  The path may come from the index or a plan that somebody else has made."""
+        if not _is_ours(path):
+            raise ValueError(f"{path} is no file of a memory")
+        return self.root / path.removeprefix("/")
+
+    def _file(self, path: str) -> Path:
+        at = self._at(path)
+        if wrong := _not_a_file(at):
+            raise ValueError(f"it is {wrong}")
+        return at
+
+    def _text(self, path: str) -> str:
+        return self._file(path).read_text("utf-8")
+
+
+def _look(root: Path) -> None:
+    """Refused if the folder is no memory, because an empty answer would hide that."""
+    for at in [root / name for name in ("index.md", ".agent-memory", *PLACES, "removed")]:
+        if at.is_symlink():
+            raise Refused(f"{at} is a link, and none is followed")
+    try:
+        for at in (root / ".agent-memory").iterdir():
+            if wrong := _not_a_file(at):
+                raise Refused(f"{at} is {wrong}")
+    except FileNotFoundError:
+        pass
+    try:
+        fields, _ = okf.read((root / "index.md").read_text("utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        raise Refused(f"there is no memory in {root}") from None
+    except ValueError as error:
+        raise Refused(f"{root / 'index.md'} can't be read: {error}") from None
+    if fields.get(MARK) != LAYOUT:
+        raise Refused(f"{root / 'index.md'} doesn't say that this is a memory with the layout {LAYOUT}")
+
+
+def _damaged(error: Exception) -> bool:
+    codes = (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+    return isinstance(error, sqlite3.Error) and getattr(error, "sqlite_errorcode", None) in codes
+
+
+def _events(data: bytes) -> tuple[dict[int, Event], int, bytes]:
+    """The events of a log, where to add more, and what has to come before them."""
+    end = data.rfind(b"\n") + 1
+    lines = data[:end].splitlines()
+    more = b""
+    if data[end:].strip():
+        try:  # an editor may leave out the end of the last line, and so may a crash, which leaves half of it
+            json.loads(data[end:])
+        except ValueError:
+            pass
+        else:
+            lines.append(data[end:])
+            end, more = len(data), b"\n"
+    found: dict[int, Event] = {}
+    for number, line in enumerate(lines, 1):
+        if line.strip():
+            event = json.loads(line)
+            if event_problem(event):
+                raise ValueError(f"line {number} is no event")
+            if found.setdefault(event["seq"], event) != event:
+                raise ValueError(f"line {number} is another event with the number {event['seq']}")
+    return found, end, more
+
+
+def _put(path: Path, data: bytes) -> None:
+    """Write a file in one step, so that nobody ever sees half of it."""
+    new = path.with_name(f".{path.name}.{os.getpid()}.new")
+    new.unlink(missing_ok=True)
+    with new.open("xb") as file:  # never one that is there, because it could be a link
+        file.write(data)
+    for wait in (0.01, 0.1, 0.5, None):
+        try:
+            os.replace(new, path)
+            return
+        except PermissionError:  # on Windows, as long as another program has the file open
+            if wait is None:
+                new.unlink()
+                raise
+            time.sleep(wait)
+
+
+def _not_a_file(at: Path) -> str:
+    """What is there instead of a file.  A link could lead to any file of this machine, and a pipe never ends."""
+    try:
+        mode = at.lstat().st_mode
+    except FileNotFoundError:
+        return ""
+    return "" if stat.S_ISREG(mode) else "a link, and none is followed" if stat.S_ISLNK(mode) else "no file"
+
+
+def _is_ours(path: str) -> bool:
+    """It is the path of a file that a memory can have."""
+    top, place, name = path.split("/") if path.count("/") == 2 else ("no", "", "")
+    return not top and place in (*PLACES, "removed") and name not in ("", ".", "..") and not set(name) & {"\\", ":"}
+
+
+def _log(id: str) -> str:
+    return f"/{files.FOLDERS['Episode']}/{id}.jsonl"
+
+
+def _removed(id: str) -> str:
+    return f"/removed/{hashlib.sha256(id.encode()).hexdigest()[:32]}"
+
+
+def _list(ids: Iterable[str]) -> str:
+    return json.dumps(sorted(ids))

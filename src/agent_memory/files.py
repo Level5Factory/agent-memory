@@ -4,6 +4,7 @@ What OKF has a field for goes there, so that any OKF tool understands it.  The r
 x-agent-memory-, which OKF leaves to us and asks other tools to keep.  docs/ARCHITECTURE.md holds the table.
 """
 
+import difflib
 import posixpath
 import re
 from collections.abc import Iterable, Mapping
@@ -16,6 +17,7 @@ from agent_memory.entry import Author, Confirmation, Entry, Rule, Source, Status
 
 OWN = "x-agent-memory-"
 FOLDERS = {"Decision": "decisions", "Episode": "episodes", "Summary": "summaries", "Fact": "facts", "Rule": "rules"}
+OTHER = "other"  # the folder for all other types
 OKF_STATUS: dict[Status, str] = {
     "assumed": "draft",
     "disputed": "draft",
@@ -31,12 +33,14 @@ _OURS: dict[str, Any] = dict.fromkeys(
     ("id", "key", "scope", "settled_by", "words", "true_from", "true_until", "learned_at", "dropped_at"), str
 ) | {"confidence": int | float}
 
+# A field whose name starts like ours, or that only leaves the start away and says who may see the entry.
+_LIKE_OURS = re.compile(r"x?-?agent-?mem[a-z]*-?(.+)|(local-?only)")
 _LISTED = ("status", "decided_by", "vendor", "model", "replaces", "labels", "local_only", "rule")
 
 
 def path(type: str, id: str) -> str:
     """Where an entry is kept, from the top of the record.  An entry and its replacement have the same type."""
-    return f"/{FOLDERS.get(type, 'other')}/{id}.md"
+    return f"/{FOLDERS.get(type, OTHER)}/{id}.md"
 
 
 def id_at(path: str) -> str:
@@ -215,10 +219,12 @@ def _own(name: str) -> str:
 
 def _check_spelling(rest: Mapping[str, Any], names: Iterable[str]) -> None:
     """If local_only were passed over because of its underscore, a hosted model could see the entry."""
-    ours = {_own(name) for name in names}
+    ours = [name.replace("_", "-") for name in names]
     for name in rest:
-        if (meant := name.casefold().replace("_", "-")) in ours:
-            raise ValueError(f"{name} has to be written {meant}")
+        if (said := _LIKE_OURS.fullmatch(name.casefold().replace("_", "-"))) and (
+            meant := difflib.get_close_matches(said[1] or said[2], ours, n=1, cutoff=0.8)
+        ):
+            raise ValueError(f"{name} has to be written {OWN}{meant[0]}")
 
 
 def _with(ours: Mapping[str, Any], other: Any) -> dict[str, Any]:

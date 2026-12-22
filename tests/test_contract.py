@@ -141,6 +141,14 @@ def mixes_runs_that_differ_in_case(memory: InMemory) -> None:
     memory.record = lambda events, author, **more: original(small(events), author, **more)  # type: ignore[method-assign]
 
 
+@breaks("record_takes_any_run_name")
+def lets_a_run_into_another_one(memory: InMemory) -> None:
+    def same(kept: Any, events: Any, *args: Any) -> Any:
+        return replace(kept, ids=(events[0]["run"],)) if events[0]["run"].startswith("run-") else kept
+
+    after(memory, "record", same)
+
+
 @breaks("record_keeps_an_event_once")
 def takes_another_event_for_the_same_number(memory: InMemory) -> None:
     without(memory, "record", problem="")

@@ -56,6 +56,20 @@ If an extracted fact or skill turns out wrong, it is thrown away and rebuilt, be
 - **SQLite is only an index**, built from those files. Losing it costs nothing, and it needs no server.
 - **Vectors are made on the same machine** by a local open model, so no other service sees the text. The model's name is stored with the index, and changing the model rebuilds it.
 
+The folder looks like this:
+
+| Path | What it is |
+| --- | --- |
+| `index.md` | Says that this folder is a memory, and in which version. Without it, every call is refused, so a mistyped path never looks like an empty memory. |
+| `decisions/`, `rules/`, `facts/`, `summaries/`, `other/` | One Markdown file for each entry, named by its id |
+| `episodes/` | For each run, its entry and its log of events |
+| `removed/` | A mark for each purged entry. The mark's name is a hash, so it doesn't give the id away. |
+| `.agent-memory/` | The index and how often each entry was used. Git ignores it, so it stays on this machine. |
+
+- **People and other tools may change any file**, and the next call sees it. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. If it may be a rule, `preflight` answers "not checked".
+- **A change is done whole or not at all.** It is written down in one file first, and finished by the next call if the program stops halfway. A power failure can still damage a file.
+- **Only one program at a time uses the folder.** Others wait for up to five seconds and are then told so. This works on one machine, and not on a network drive.
+
 ## The record is written in OKF
 
 The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) is an open specification for knowledge that people and agents can both read: a folder of Markdown files, each with a few fields at its top. Memory writes its record in version 0.3, so any OKF tool and any vendor's agent can read it without this package.
