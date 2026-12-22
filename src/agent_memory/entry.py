@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from types import UnionType
 from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
-from agent_memory.okf import file_of, is_address, moment
+from agent_memory.okf import file_of, is_address, is_after, moment
 
 Status = Literal["assumed", "confirmed", "disputed", "superseded", "withdrawn", "archived"]
 SourceKind = Literal["check", "person", "tool", "model", "outside"]
@@ -109,9 +109,10 @@ def _is_name(text: str) -> bool:
 
 
 def _is_link(text: str) -> bool:
-    """It is an address, or a path from the top of the record that can't lead out of it."""
+    """It is an address, or a path from the top of the record that can't lead out of it, on Windows too."""
     top, *parts = file_of(text).split("/")
-    return is_address(text) or (not top and bool(parts) and not any(part in _NOWHERE or "\\" in part for part in parts))
+    safe = all(part.isprintable() and part not in _NOWHERE and not set(part) & {"\\", ":"} for part in parts)
+    return is_address(text) or (not top and bool(parts) and safe)
 
 
 def weight(by: str) -> int:
@@ -151,8 +152,10 @@ def problems(entry: Entry) -> list[str]:
         found.append("a source is neither an address nor a path from the top of the record")
     if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
         found.append("what replaced it is neither an id, nor an address or a path from the top of the record")
-    if entry.status == "confirmed" and not any(weight(event.by) for event in entry.confirmed):
-        found.append("it is confirmed, but by no person and by no check")
+    if entry.status == "confirmed" and not any(
+        weight(event.by) and _is_current(entry, event) for event in entry.confirmed
+    ):
+        found.append("it is confirmed, but by no person and no check since it was last changed")
     if (entry.status == "superseded") != bool(entry.replaced_by):
         found.append("the status superseded and the entry that replaced it go together")
     if entry.id in (*entry.replaces, entry.replaced_by):
@@ -163,8 +166,11 @@ def problems(entry: Entry) -> list[str]:
         found.append("the type Rule and what the rule looks for go together")
     if entry.rule and not entry.rule.tool and not any(entry.rule.contains):
         found.append("the rule would match every action")
-    if any("\ud800" <= sign <= "\udfff" for text in _texts(entry) for sign in text):
-        found.append("it holds half a character, which can't be written to a file")
+    try:
+        if any("\ud800" <= sign <= "\udfff" for text in _texts(entry) for sign in text):
+            found.append("it holds half a character, which can't be written to a file")
+    except RecursionError:
+        found.append("a value in it holds itself, or nests too deep")
     return found
 
 
@@ -217,6 +223,14 @@ def _fits(value: Any, kind: Any) -> bool:
 
 
 _SPANS = (("true_from", "true_until"), ("learned_at", "dropped_at"))
+
+
+def _is_current(entry: Entry, event: Confirmation) -> bool:
+    """It was made after the last change, by the rule for OKF files: what has no author and no time never changed."""
+    try:
+        return is_after(event.at, entry.written_at) if entry.written_at else not entry.author.name
+    except ValueError:  # which is named already
+        return True
 
 
 def _is_after(entry: Entry, first: str, last: str) -> bool:

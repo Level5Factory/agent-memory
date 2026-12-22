@@ -17,6 +17,10 @@ RULE = Entry(
 )
 
 
+NESTED: list[Any] = []
+NESTED.append(NESTED)
+
+
 @pytest.mark.parametrize(
     ("change", "said"),
     [
@@ -33,6 +37,11 @@ RULE = Entry(
         ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
         ({"confirmed": (Confirmation(by="", at="2026-01-01"),)}, "by whom"),
         ({"status": "confirmed"}, "by no person"),
+        *(
+            ({"status": "confirmed", "written_at": changed, "confirmed": (Confirmation(by="human:a", at=at),)}, "since")
+            for changed, at in (("2026-01-02T10:00:00Z", "2026-01-02T09:00:00Z"), ("2026-01-02", "2026-01-02"))
+        ),
+        ({"other": {"a": NESTED}}, "holds itself"),
         ({"status": "confirmed", "confirmed": (Confirmation(by="an-agent/1", at="2026-01-01"),)}, "by no person"),
         ({"status": "done"}, "status"),
         ({"scope": "world"}, "scope"),
@@ -56,6 +65,10 @@ RULE = Entry(
                 "/..?x",
                 "/..%5Ca",
                 "/.#x",
+                "/C:/a",
+                "/c%3A/a",
+                "/a%00",
+                "/a%0Ab",
             )
         ),
         ({"sources": (Source(resource="/a", kind="rumour"),)}, "kind"),  # type: ignore[arg-type]

@@ -138,11 +138,13 @@ def current(fields: Mapping[str, Any]) -> list[str]:
     events = listed(fields, "verified")
     if "generated" in given(fields):
         changed = fields["generated"].get("at")
-        if not changed:
-            return []
-        rest = timedelta(days=0 if "T" in changed else 1)
-        events = [event for event in events if moment(event["at"]) - moment(changed) >= rest]
+        events = [event for event in events if changed and is_after(event["at"], changed)]
     return [event["by"] for event in events]
+
+
+def is_after(confirmed: str, changed: str) -> bool:
+    """A confirmation certainly came after a change, or at the same moment."""
+    return moment(confirmed) - moment(changed) >= timedelta(days=0 if "T" in changed else 1)
 
 
 def tier(fields: Mapping[str, Any]) -> str:

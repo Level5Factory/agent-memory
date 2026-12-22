@@ -151,10 +151,13 @@ def _replacement(entry: Entry) -> str:
 
 
 def _replaced_by(resource: str, type: str, at: str) -> str:
-    """The id of the entry that replaced this one, or the whole path or address if that is no entry of its type."""
+    """The id of the entry that replaced this one, or the whole link if that is no entry of the same type."""
     resource = _from_top(resource, at)
+    if at and okf.file_of(resource) == at:
+        raise ValueError("it replaces itself")
     id = cited(resource)
-    return id if id and resource in (path(type, id), quote(path(type, id))) else resource
+    is_entry = id and path(type, id) in (resource, okf.file_of(resource)) and not set(resource) & {"?", "#"}
+    return id if id and is_entry else resource
 
 
 def _status(found: Mapping[str, Any]) -> Status:
@@ -164,11 +167,11 @@ def _status(found: Mapping[str, Any]) -> Status:
         raise ValueError(f"{_own('status')} is {ours!r}, and not one of {', '.join(get_args(Status))}")
     if "superseded_by" in found:
         return "superseded"
-    if ours != "superseded" and OKF_STATUS.get(cast(Status, ours)) == said:
+    if ours not in (None, "superseded", "confirmed") and OKF_STATUS[cast(Status, ours)] == said:
         return cast(Status, ours)
     if said == "deprecated":
         return "withdrawn"
-    sure = any(weight(name) for name in okf.current(found))
+    sure = any(weight(name) for name in okf.current(found))  # and so a change after the confirmation counts
     return "confirmed" if said == "stable" and sure else "assumed"
 
 

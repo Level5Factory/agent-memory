@@ -103,7 +103,8 @@ def test_one_item_and_nothing_are_read_as_the_specification_says() -> None:
         ('status: "stable"', "status: deprecated", "withdrawn"),
         ('status: "stable"', "status: draft", "assumed"),
         ('status: "stable"', "status: deprecated\nsuperseded_by: /decisions/d-2.md", "superseded"),
-        ('"at": "2026-03-02T09:00:00Z"', '"at": "2026-04-01"', "confirmed"),  # ours still says so, and OKF agrees
+        ('"at": "2026-03-02T09:00:00Z"', '"at": "2026-04-01"', "assumed"),  # nobody has confirmed what it says now
+        ('"at": "2026-03-02T09:00:00Z"', '"at": "2026-03-02T09:01:00Z"', "confirmed"),
         ('x-agent-memory-status: "confirmed"\n', "", "confirmed"),
     ],
 )
@@ -147,6 +148,8 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ('x-agent-memory-rule: {"answer": "warn", "tool": "a", "contains": [], "unless": "b"}', "unless"),
         ('x-agent-memory-labels: {"a": 1}', "labels"),
         ("status: deprecated\nsuperseded_by: 5", "superseded_by"),
+        ("status: deprecated\nsuperseded_by: a.md", "replaces itself"),
+        ('status: deprecated\nsuperseded_by: "/%61.md"', "replaces itself"),
         ('status: deprecated\nx-agent-memory-status: "archvied"', "'archvied', and not one of"),
         ("x-agent-memory-status: 5", "5, and not one of"),
         ('x-agent-memory-id: "../../b"', "can't name a file"),
@@ -214,6 +217,8 @@ sources: [{{"resource": "/a.md", "x-empty": null}}]
         ("New%20one.md", "New one"),
         ("New%20one.md#why", "/other/New%20one.md#why"),
         ("a%23b.md", "a#b"),
+        ("/other/n%65w%2D1.md", "new-1"),
+        ("Plan%20(v2)%e6%89%8b.md", "Plan (v2)手"),  # other tools write some signs as they are, and use small letters
         ("../rules/a.md", "/rules/a.md"),
     ):
         near = files.read(text.format(by=json.dumps(by)), "/other/old.md")
