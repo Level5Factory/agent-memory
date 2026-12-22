@@ -1,7 +1,8 @@
 """What another program sends becomes an entry, or a mistake that it can read."""
 
 import json
-from dataclasses import fields
+from collections.abc import Iterator
+from dataclasses import fields, replace
 from typing import Any
 
 import pytest
@@ -10,6 +11,7 @@ from agent_memory import wire
 from agent_memory.api import (
     Answer,
     Author,
+    Confirmation,
     Entry,
     Explained,
     Found,
@@ -64,6 +66,58 @@ def test_an_answer_as_a_model_sees_it() -> None:
     assert 3 * len(text) < 2 * len(wire.compact(wire.answer(Explained(entry=new, history=(old, new), use=use))))
     assert wire.text(Found(entries=(new, old))) == f"{shown(new, ())}\n\n{shown(old, ())}"
     assert wire.text(Preflight(answer="deny", rules=(old,))) == f"deny\n\n{shown(old, ())}"
+
+
+def leaves(value: Any) -> Iterator[str]:
+    """All that JSON data holds, also the names of fields that somebody else made up."""
+    if isinstance(value, dict):
+        yield from (name for name in value if name.startswith("x-"))
+        value = list(value.values())
+    if isinstance(value, list):
+        for inner in value:
+            yield from leaves(inner)
+    else:
+        yield json.dumps(value).strip('"')
+
+
+def test_a_person_sees_all_of_an_entry_before_a_yes() -> None:
+    source = Source(resource="/d-8.md", kind="tool", id="s-1", title="Notes", other={"x-page": ["nine"]})
+    new = Entry(
+        id="d-1",
+        type="Rule",
+        title="Leave the newt",
+        author=Author(name="example-agent/1.0", vendor="example-labs", model="example-1"),
+        written_at="2026-01-01",
+        body="It sleeps.",
+        description="On newts",
+        key="pond.newt",
+        status="superseded",
+        scope="organization",
+        sources=(Source(resource="https://example.com/pond", kind="outside"), source),
+        confirmed=(Confirmation(by="human:ada", at="2026-01-02", other={"x-seen": "by day"}),),
+        settled_by="process:tests",
+        decided_by="human:bo",
+        words="Let it sleep.",
+        true_from="2026-01-03",
+        true_until="2026-01-04",
+        learned_at="2026-01-05",
+        dropped_at="2026-01-06",
+        confidence=0.25,
+        replaces=("d-0",),
+        replaced_by="d-2",
+        check_again="2026-01-07",
+        tags=("wet",),
+        labels={"x-depth": "3 m"},
+        local_only=True,
+        rule=Rule(answer="deny", tool="net", contains=("dip",)),
+        other={"x-more": {"x-inner": 7}},
+    )
+    for made in (new, new.author, source, new.confirmed[0], new.rule):
+        assert made and all(getattr(made, each.name) for each in fields(made)), "a new field is missing in this test"
+    for changed in (new, replace(new, words=""), replace(new, sources=(source,)), replace(new, confidence=0.0)):
+        text = wire.text(Explained(entry=changed))
+        assert [leaf for leaf in leaves(wire.data(changed)) if leaf not in text] == []
+        assert changed.confidence or '"confidence":0.0' in text
 
 
 @pytest.mark.parametrize(

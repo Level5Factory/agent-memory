@@ -14,7 +14,7 @@ from agent_memory import __version__, folder, project, wire
 from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
 from agent_memory.policy import PARTS
-from agent_memory.store import Refused, Store, plain
+from agent_memory.store import EPISODE, Refused, Store, plain
 
 DONE, STOP, NOT_DONE = 0, 1, 2
 CODES = f"""\
@@ -179,7 +179,8 @@ def _settle(arguments: argparse.Namespace) -> int:
         found = memory.explain(arguments.id, HERE)
         if not found.entry:
             raise Refused(found.problem or f"there is no entry {arguments.id}")
-        return wire.text(replace(found, use=Use()))  # which can change at any time
+        text = wire.text(replace(found, use=Use()))  # which can change at any time
+        return f"{text}\n\nIts events are not shown here." if found.entry.type == EPISODE else text
 
     _ask_a_person(arguments.by, f"{arguments.status} {arguments.id}", about)
     return _answer(memory.settle(arguments.id, arguments.status, arguments.by, at=now()))

@@ -43,6 +43,7 @@ GIVEN = {
     "rule": "for a Rule: the answer, and the tool and the texts that it looks for",
 }
 _SHOWN = {"id", "type", "title", "status", "written_at", "true_from", "true_until", "body", "sources", "replaces"}
+_EMPTY: tuple[Any, ...] = (None, "", [], {}, False)
 _LISTS = ("replaces", "tags")
 _TRUTHS = ("local_only",)
 
@@ -59,7 +60,7 @@ def data(value: Any) -> Any:
     """An answer or an entry as JSON data, without the fields that are empty."""
     if is_dataclass(value) and not isinstance(value, type):
         pairs = ((each.name, data(getattr(value, each.name))) for each in fields(value))
-        return {name: inner for name, inner in pairs if inner not in (None, "", [], {}, False)}
+        return {name: inner for name, inner in pairs if inner not in _EMPTY or isinstance(inner, float)}  # not 0.0
     if isinstance(value, Mapping):
         return {name: data(inner) for name, inner in value.items()}
     if isinstance(value, list | tuple):
@@ -114,11 +115,16 @@ def line(entry: Entry) -> str:
 
 
 def _explained(given: Explained) -> Iterator[str]:
-    """The entry as always, all that isn't in there, and one line for each that it replaced or that replaced it."""
+    """The entry as always, all that isn't in there, and one line for each that it replaced or that replaced it.
+
+    A person confirms what they see here, so nothing in the entry may be missing.
+    """
     if given.removed:
         yield "It was purged."
     if given.entry:
         known = _SHOWN | ({"words", "decided_by"} if given.entry.words else set())
+        if any(data(source).keys() - {"resource", "kind"} for source in given.entry.sources):
+            known -= {"sources"}  # their titles, and what other tools wrote there, are only here
         more = {name: value for name, value in data(given.entry).items() if name not in known}
         lines = [shown(given.entry, ()), f"More: {compact(more)}"]
         if use := data(given.use):

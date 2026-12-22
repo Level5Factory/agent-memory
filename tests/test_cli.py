@@ -190,6 +190,14 @@ def test_a_person_sees_what_the_yes_is_for(run: Command, tmp_path: Path, monkeyp
         "sources": [{"resource": "/decisions/d-1.md", "kind": "outside"}],
     }
     assert run("propose", *AUTHOR, given=DECISION | citing)[0] == 0
+    citing["sources"] = [{"resource": "https://example.com/pond", "kind": "outside", "title": "Never feed it"}]
+    assert run("propose", *AUTHOR, given=DECISION | citing | {"id": "d-3"})[0] == 0
+    error = run("settle", "d-3", "confirmed", *person, given="no\n", terminal=True)[2]
+    assert "Never feed it" in error and "events" not in error
+    event = {"v": 1, "run": "a1", "seq": 1, "at": "2026-03-01T10:00:00Z", "kind": "step", "data": {}}
+    assert run("record", *AUTHOR, given=event)[0] == 0
+    error = run("settle", "a1", "confirmed", *person, given="no\n", terminal=True)[2]
+    assert "Its events are not shown here." in error
     path = next((tmp_path / "kept").rglob("d-1.md"))
 
     class Changed(Terminal):
