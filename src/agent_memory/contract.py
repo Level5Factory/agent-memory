@@ -215,6 +215,9 @@ def recall_finds_by_words(make: Make) -> None:
     memory.record([event("a1", 1, text="walrus"), event("a1", 2, "task-closed")], AGENT)
     text = memory.recall("walrus", 1000, HERE).items[0].text
     must("2026-03-02T09:01" in text, f"it doesn't show when the step was: {text}")
+    propose(memory, entry("d-3", title="Sweep the Straße by the café"))
+    for word in ("STRASSE", "cafe", "cafe\u0301"):
+        must(recalled(memory, word) == ["d-3"], f"it doesn't find {word}, because it is written in another way")
 
 
 @promise

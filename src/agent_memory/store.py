@@ -11,6 +11,7 @@ import re
 import threading
 import time
 import traceback
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -66,7 +67,15 @@ A = TypeVar("A", bound=Answer)
 
 
 class Refused(Exception):
-    """Why a call could not be done."""
+    """Why a call could not be done.
+
+    `about` says more, such as the name of a file.  No answer has it, because the name can say a lot, and nobody knows
+    who may see a file that can't be read.
+    """
+
+    def __init__(self, why: str, about: str = "") -> None:
+        super().__init__(f"{why}: {about}" if about else why)
+        self.why = why
 
 
 @dataclass(frozen=True)
@@ -107,8 +116,8 @@ class Shelf(Protocol):
         """These ids, and those of all that cites one of them, directly or through others."""
 
     def search(self, words: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
-        """The pieces that hold one of the words.  First comes the one whose words have the most `rarity` together, then
-        what is confirmed, then the newest.
+        """The pieces that hold one of the words, as `words` splits a text.  First comes the one whose words have the
+        most `rarity` together, then what is confirmed, then the newest.
 
         How long a piece is and how often it says a word doesn't count, because most are short, and what is said twice
         is no better an answer.  The entries with the ids in `hidden` count for nothing, also not for how rare a word
@@ -142,7 +151,7 @@ def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], 
                 with self.shelf.use():
                     return act(self, *args, **more)
             except Refused as error:
-                return failed(str(error))
+                return failed(error.why)
             except UnicodeEncodeError:
                 return failed("half a character can't be looked up")
             except Exception as error:  # its text could hold what a reader may not see
@@ -501,7 +510,10 @@ def newest_first(entries: Iterable[Entry]) -> list[Entry]:
 
 
 def words(text: str) -> list[str]:
-    return sorted(set(re.findall(r"\w+", text.casefold())))
+    """The words of a question, or of a text that is searched.  Big letters and accents don't count."""
+    if not text.isascii():
+        text = "".join(sign for sign in unicodedata.normalize("NFKD", text) if not unicodedata.combining(sign))
+    return sorted(set(re.findall(r"[^\W_]+", text.casefold())))
 
 
 def rarity(having: int, total: int) -> int:

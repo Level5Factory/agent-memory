@@ -230,7 +230,8 @@ def _meant(name: str, names: tuple[str, ...]) -> str:
     if "local_only" in names:
         ours["local"] = "local_only"
     before, end = said[:-9], said[-9:]
-    if "local" in ours and difflib.get_close_matches(end, ["localonly"], cutoff=0.8):  # who may see the entry
+    is_close = difflib.get_close_matches(end, ["localonly"], cutoff=0.8)
+    if "local" in ours and is_close and difflib.get_close_matches(end[-4:], ["only"], cutoff=0.75):  # not "locally"
         words = re.findall("[a-z]+", name.casefold())
         if before in ("", "x") or any(
             difflib.get_close_matches(each, words, cutoff=0.7) for each in ("agent", "memory")

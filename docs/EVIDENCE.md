@@ -34,7 +34,7 @@ The store in a folder, on the same machine and day, with 6,000 invented entries,
 | `recall` with a word that is in every event | 271 ms |
 | `preflight` | 35 ms, and 5 ms with 1,000 entries |
 | `record` with one event | 41 ms |
-| Building the index again from the files | 3.5 s |
+| Building the index again from the files | 6 s |
 
 Most of a short call goes into looking for files that somebody changed. So `preflight` keeps its promise of 10 ms up to about 1,000 entries, and phase 4 has to make it quicker for more.
 

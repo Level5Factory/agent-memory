@@ -33,7 +33,7 @@ from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, id_at, successor
 from agent_memory.policy import Policy
-from agent_memory.store import HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity
+from agent_memory.store import HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity, words
 
 LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
@@ -50,12 +50,17 @@ _TABLES = """
     );
     CREATE INDEX entry_key ON entry (key);
     CREATE TABLE cites (id TEXT NOT NULL, cited TEXT NOT NULL, PRIMARY KEY (cited, id)) WITHOUT ROWID;
+    CREATE INDEX cites_id ON cites (id);
     CREATE TABLE tied (id TEXT NOT NULL, other TEXT NOT NULL, PRIMARY KEY (other, id)) WITHOUT ROWID;
-    CREATE TABLE piece (number INTEGER PRIMARY KEY, id TEXT NOT NULL, place INTEGER NOT NULL, text TEXT NOT NULL);
+    CREATE INDEX tied_id ON tied (id);
+    CREATE TABLE piece (
+        number INTEGER PRIMARY KEY, id TEXT NOT NULL, place INTEGER NOT NULL, text TEXT NOT NULL, words TEXT NOT NULL
+    );
     CREATE INDEX piece_id ON piece (id);
-    CREATE VIRTUAL TABLE found USING fts5 (text, content='piece', content_rowid='number');
+    CREATE VIRTUAL TABLE found USING fts5 (words, content='piece', content_rowid='number', tokenize='ascii');
 """
 _ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+_UNREAD = "one of the files that this needs can't be read, and `problems` says which"
 _USES = """
     CREATE TABLE IF NOT EXISTS use (
         id TEXT PRIMARY KEY, recalled INTEGER NOT NULL, helped INTEGER NOT NULL, hurt INTEGER NOT NULL
@@ -154,8 +159,12 @@ class Files:
                     self._finish()
                     self._refresh()
                     yield
-            except (OSError, sqlite3.Error) as error:
-                raise Refused(f"the memory in {self.root} can't be used: {error}") from error
+            except OSError as error:
+                why = f"the memory in {self.root} can't be used: {error.strerror or type(error).__name__}"
+                raise Refused(why, str(error)) from error
+            except sqlite3.Error as error:
+                why = str(error) if hasattr(error, "sqlite_errorcode") else "its index is damaged"
+                raise Refused(f"the memory in {self.root} can't be used: {why}", str(error)) from error
 
     # What is asked of the files
 
@@ -167,12 +176,12 @@ class Files:
             return None
         path, problem, stamp = row
         if problem:
-            raise Refused(f"the file {path} can't be read")
+            raise Refused(_UNREAD, path)
         if self._read.get(path, ("",))[0] != stamp:
             try:
                 self._read[path] = (stamp, files.read(self._text(path), path))
             except (OSError, ValueError) as error:  # it was changed a moment ago
-                raise Refused(f"the file {path} can't be read: {error}") from error
+                raise Refused(_UNREAD, f"{path}: {error}") from error
         return self._read[path][1]
 
     def log(self, id: str) -> dict[int, Event]:
@@ -181,7 +190,7 @@ class Files:
         except FileNotFoundError:
             return {}
         except (RecursionError, ValueError) as error:
-            raise Refused(f"the file {_log(id)} can't be read: {error}") from error
+            raise Refused(_UNREAD, f"{_log(id)}: {error}") from error
 
     def is_gone(self, id: str) -> bool:
         return self._db.execute("SELECT 1 FROM file WHERE path = ?", (_removed(id),)).fetchone() is not None
@@ -202,8 +211,8 @@ class Files:
     def citing(self, ids: Collection[str]) -> set[str]:
         return {id for (id,) in self._db.execute(_CITING, (_list(ids),))}
 
-    def search(self, words: Collection[str], hidden: Collection[str]) -> list[Hit]:
-        told = {"phrases": _list([f'"{word}"' for word in words]), "hidden": _list(hidden)}
+    def search(self, wanted: Collection[str], hidden: Collection[str]) -> list[Hit]:
+        told = {"phrases": _list([f'"{word}"' for word in wanted]), "hidden": _list(hidden)}
         total = self._db.execute(_TOTAL, told).fetchone()[0]
         told["worth"] = json.dumps({phrase: rarity(count, total) for phrase, count in self._db.execute(_HAVING, told)})
         return [Hit(*row) for row in self._db.execute(_SEARCH, told)]
@@ -256,7 +265,9 @@ class Files:
                 try:
                     self._step(step)
                 except ValueError as error:
-                    raise Refused(f"the file {step['path']} can't be changed: {error}") from error
+                    raise Refused(
+                        "one of the files can't be changed, and `problems` says which", f"{step['path']}: {error}"
+                    ) from error
             self._put(self._own / "unfinished.json", json.dumps(steps).encode())
             self._finish()
             self._reread({step["path"]: self._stamp(step["path"]) for step in steps})
@@ -274,7 +285,7 @@ class Files:
         except FileNotFoundError:
             return
         except (RecursionError, TypeError, ValueError) as error:
-            raise Refused(f"{plan} can't be carried out, so look at it and then delete it: {error}") from error
+            raise Refused(f"{plan} can't be carried out, so look at it and then delete it", str(error)) from error
         for path, start, data in steps:
             if data is None:
                 path.unlink(missing_ok=True)
@@ -376,7 +387,9 @@ class Files:
                     if each.name in ("index.md", "log.md") or not (is_file or _is_folder(each)):
                         continue
                     if any("\ud800" <= sign <= "\udfff" for sign in each.name):  # it isn't written in UTF-8
-                        raise Refused(f"the name of the file {each.name!r} in /{place}/ can't be read")
+                        raise Refused(
+                            f"the name of a file in /{place}/ can't be read, and `problems` says which", repr(each.name)
+                        )
                     with contextlib.suppress(FileNotFoundError):  # somebody has just deleted it
                         about = each.stat(follow_symlinks=False)
                         path = f"/{place}/{each.name}" if is_file else f"/{place}/{each.name}/"
@@ -413,8 +426,8 @@ class Files:
             self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone if self.is_gone(id)])
 
     def _forget(self, id: str) -> None:
-        rows = self._db.execute("SELECT number, text FROM piece WHERE id = ?", (id,)).fetchall()
-        self._db.executemany("INSERT INTO found (found, rowid, text) VALUES ('delete', ?, ?)", rows)
+        rows = self._db.execute("SELECT number, words FROM piece WHERE id = ?", (id,)).fetchall()
+        self._db.executemany("INSERT INTO found (found, rowid, words) VALUES ('delete', ?, ?)", rows)
         for each in _FORGET:
             self._db.execute(each, (id,))
 
@@ -455,8 +468,9 @@ class Files:
         self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
         self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
         for place, text in texts.items():
-            made = self._db.execute("INSERT INTO piece (id, place, text) VALUES (?, ?, ?)", (id, place, text))
-            self._db.execute("INSERT INTO found (rowid, text) VALUES (?, ?)", (made.lastrowid, text))
+            said = " ".join(words(text))  # so that the search splits a text and a question in the same way
+            made = self._db.execute("INSERT INTO piece VALUES (NULL, ?, ?, ?, ?)", (id, place, text, said))
+            self._db.execute("INSERT INTO found (rowid, words) VALUES (?, ?)", (made.lastrowid, said))
 
     def _may_be_a_rule(self, path: str) -> bool:
         """What can't be read may be a rule, or hold one, unless it says clearly that it is something else."""

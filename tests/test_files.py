@@ -368,7 +368,8 @@ def test_the_id_of_what_replaced_an_entry(replaced_by: str, id: str) -> None:
 
 def test_a_field_that_is_not_ours_is_kept() -> None:
     lines = "x-other-tool-local-only: true\nx-agent-memory-colour: red\nlocal: true\nx-agent-model: a\nread-only: true"
+    lines += "\nlocally: true\nx-localy: true"
     entry = files.read(f"---\ntype: Decision\n{lines}\n---\n", "/a.md")
     others = {"x-other-tool-local-only": True, "x-agent-memory-colour": "red", "local": True}
-    assert entry.other == others | {"x-agent-model": "a", "read-only": True}
+    assert entry.other == others | {"x-agent-model": "a", "read-only": True, "locally": True, "x-localy": True}
     assert not entry.local_only and files.read(files.write(entry), "/a.md") == entry

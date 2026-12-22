@@ -193,6 +193,14 @@ def shows_no_status(memory: InMemory) -> None:
 
 
 @breaks("recall_finds_by_words")
+def finds_a_word_only_as_it_is_written(memory: InMemory) -> None:
+    def exact(answer: Any, query: str, *args: Any) -> Any:
+        return replace(answer, items=tuple(item for item in answer.items if query in item.text))
+
+    after(memory, "recall", exact)
+
+
+@breaks("recall_finds_by_words")
 def shows_no_dates(memory: InMemory) -> None:
     def undated(answer: Any, *args: Any) -> Any:
         items = tuple(replace(item, text=re.sub(r"2026-\S+", "", item.text)) for item in answer.items)

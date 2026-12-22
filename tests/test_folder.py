@@ -18,6 +18,8 @@ import pytest
 from agent_memory import contract, folder, okf
 from agent_memory.api import HERE, Action, Reader, Rule, Source, Use
 from agent_memory.contract import entry, event
+from agent_memory.standin import InMemory
+from agent_memory.store import Refused
 
 
 @pytest.fixture
@@ -158,6 +160,44 @@ def test_nor_does_any_other_damage_to_it_stay(root: Path, damage: str) -> None:
     first = memory.recall("otter shell", 1000, HERE)
     assert first.problem or first == before[0]
     assert answers(memory) == before
+
+
+SAME = [  # how a text writes a word, and how a question does
+    ("Straße", "STRASSE"),
+    ("Straße", "Straße"),
+    ("ﬁnd", "find"),
+    ("İstanbul", "istanbul"),
+    ("Zoë", "Zoe\u0308"),
+    ("Zoe\u0308", "zoe"),
+    ("ΣΊΣΥΦΟΣ", "Σίσυφος"),
+    ("deploy_region", "region"),
+    ("m²", "M2"),
+    ("\u212b", "\u00e5"),  # the sign for a very small length, and the letter
+    ("हिन्दी", "हिन्दी"),
+    ("สวัสดี", "สวัสดี"),
+    ("日本語", "日本語"),
+    ("𞤀𞤣𞤤𞤢𞤥", "𞤢𞤣𞤤𞤢𞤥"),
+    ("ᏣᎳᎩ", "ꮳꮃꭹ"),
+    ("Საქართველო", "საქართველო"),
+    ("𖹀𖹁", "𖹠𖹡"),
+    ("x٣", "X٣"),
+    ("①", "1"),
+]
+
+
+def test_a_word_is_found_however_it_is_written(root: Path) -> None:
+    memory, other = folder.Folder(root), InMemory()
+    for number, (text, _) in enumerate(SAME):
+        for each in (memory, other):
+            contract.propose(each, entry(f"d-{number}", title=f"The word {text}, among others"))
+            kept = each.record(
+                [event(f"a{number}", 1, text=text), event(f"a{number}", 2, "task-closed")], contract.AGENT
+            )
+            assert not kept.problem
+    for number, (_, question) in enumerate(SAME):
+        found = contract.recalled(memory, question, budget=100_000)
+        assert {f"d-{number}", f"a{number}"} <= set(found), question
+        assert found == contract.recalled(other, question, budget=100_000)
 
 
 def test_a_person_can_change_a_file(root: Path) -> None:
@@ -363,8 +403,8 @@ def test_what_belongs_to_no_file_is_not_shown(root: Path) -> None:
     memory = filled(root)
     before = memory.recall("otter ghost", 1000, HERE)
     with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db, db:
-        db.execute("INSERT INTO piece VALUES (99, 'ghost', 0, 'An otter ghost')")
-        db.execute("INSERT INTO found (rowid, text) VALUES (99, 'An otter ghost')")
+        db.execute("INSERT INTO piece VALUES (99, 'ghost', 0, 'An otter ghost', 'an ghost otter')")
+        db.execute("INSERT INTO found (rowid, words) VALUES (99, 'an ghost otter')")
         db.execute("CREATE TEMP TABLE new AS SELECT * FROM entry WHERE id = 'd-2'")
         db.execute("UPDATE new SET id = 'ghost', key = 'ghost'")
         db.execute("INSERT INTO entry SELECT * FROM new")
@@ -388,7 +428,9 @@ def test_a_name_that_is_not_in_utf_8_is_named(root: Path) -> None:
         Path(os.fsdecode(os.fsencode(root / "decisions") + b"/\xff.md")).touch()
     except OSError:
         pytest.skip("this system allows no such name")
-    assert "udcff" in memory.recall("feed", 1000, HERE).problem
+    assert "the name of a file in /decisions/ can't be read" in memory.recall("feed", 1000, HERE).problem
+    with pytest.raises(Refused, match="udcff"):
+        memory.problems()
 
 
 BROKEN = {
@@ -442,9 +484,44 @@ def test_a_rule_that_cannot_be_read_stops_the_check(root: Path, damage: str) -> 
     memory = filled(root)
     path = root / "rules" / "r-1.md"
     path.write_bytes(DAMAGES[damage](path.read_bytes()) + b"\n<<<<<<<")
-    check = memory.preflight(Action(tool="shell"), HERE)
-    assert check.answer == "not checked"
-    assert "/rules/r-1.md" in check.problem
+    for reader in (HERE, Reader(vendor=contract.ALLOWED)):
+        check = memory.preflight(Action(tool="shell"), reader)
+        assert check.answer == "not checked" and "can't be read" in check.problem
+    assert list(memory.problems()) == ["/rules/r-1.md"]
+
+
+def test_no_answer_has_the_name_of_a_file_that_cannot_be_read(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Such a file may be local only, and its name can say a lot."""
+    memory = filled(root)
+    rule = Rule(answer="deny", tool="shell")
+    contract.propose(memory, entry("our-secret-pond", type="Rule", rule=rule, local_only=True))
+    path = root / "rules" / "our-secret-pond.md"
+    sound = path.read_bytes()
+
+    def said() -> str:
+        hosted = Reader(vendor=contract.ALLOWED)
+        answers = [memory.recall("otter pond", 1000, hosted), memory.get("otter", hosted)]
+        answers += [memory.preflight(Action(tool="shell"), hosted), memory.explain("d-1", hosted)]
+        answers += [memory.record([event("a1", 1, text="The otter was hungry")], contract.AGENT)]
+        return repr(answers)
+
+    path.write_bytes(b"<<<<<<< ours\n" + sound)
+    assert said().count("can't be read") == 3 and "our-secret" not in said()
+    path.write_bytes(sound)
+    scan = os.scandir
+
+    def refuse(at: Any) -> Any:
+        if Path(at).name == "rules":
+            raise PermissionError(13, "Permission denied", str(path))
+        return scan(at)
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    assert said().count("Permission denied") == 5 and "our-secret" not in said()
+    monkeypatch.undo()
+    plan = [{"do": "burn", "path": "/rules/our-secret-pond.md"}, {"do": "remove", "path": "/our-secret-pond"}]
+    for step in plan:
+        (root / ".agent-memory" / "unfinished.json").write_text(json.dumps([step]), "utf-8")
+        assert said().count("can't be carried out") == 5 and "our-secret" not in said()
 
 
 @pytest.mark.parametrize("text", ["", "---\ntype: Ru", '---\ntype: "\\u0052ule"\n', "---\ntype: Rule\n", "\0" * 99])
@@ -721,12 +798,12 @@ def test_a_change_that_is_refused_is_not_tried_again(root: Path) -> None:
             (root / "episodes" / "d-3").rename(root / "episodes" / "d-3.jsonl")
 
     memory.shelf._refresh = later  # type: ignore[method-assign]
-    assert "/episodes/d-3.jsonl can't be changed: it is a link" in memory.purge(["d-3"], contract.PERSON).problem
+    assert "one of the files can't be changed" in memory.purge(["d-3"], contract.PERSON).problem
     (root / "episodes" / "d-3.jsonl").unlink()
     assert contract.recalled(memory, "count otters", budget=1000)[0] == "d-3"
 
 
-@pytest.mark.parametrize("error", [KeyboardInterrupt(), OSError("the disk is full")])
+@pytest.mark.parametrize("error", [KeyboardInterrupt(), OSError(28, "the disk is full")])
 def test_no_text_stays_behind_in_a_new_file(root: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
     memory = filled(root)
     replacing = os.replace
