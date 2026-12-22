@@ -1,9 +1,11 @@
 """What one memory holds, and what makes it a sound one."""
 
+import functools
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
-from typing import Any, Literal, get_args
+from types import UnionType
+from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
 from agent_memory.okf import moment
 
@@ -105,7 +107,9 @@ def weight(by: str) -> int:
 
 def problems(entry: Entry) -> list[str]:
     """Why the entry can't be kept as it is."""
-    found = []
+    found = [f"{name} is of the wrong type" for name, kind in _types(Entry) if not _fits(getattr(entry, name), kind)]
+    if found:
+        return found
     if not is_id(entry.id):
         found.append(f"the id {entry.id!r} has to be small letters, digits, dots and dashes, and safe as a file name")
     if not _TYPE.fullmatch(entry.type):
@@ -141,10 +145,7 @@ def problems(entry: Entry) -> list[str]:
         found.append("the confidence is not between 0 and 1")
     if (entry.type == "Rule") != (entry.rule is not None):
         found.append("the type Rule and what the rule looks for go together")
-    looks_for = (entry.rule.tool, *entry.rule.contains) if entry.rule else ()
-    if not all(isinstance(text, str) for text in (*looks_for, *entry.labels, *entry.labels.values())):
-        found.append("the labels and what a rule looks for have to be texts")
-    elif entry.rule and not any(looks_for):
+    if entry.rule and not entry.rule.tool and not any(entry.rule.contains):
         found.append("the rule would match every action")
     if any("\ud800" <= sign <= "\udfff" for text in _texts(entry) for sign in text):
         found.append("it holds half a character, which can't be written to a file")
@@ -158,6 +159,31 @@ def overlap(one: Entry, two: Entry) -> bool:
         return not (first.true_from and last.true_until) or moment(first.true_from) < moment(last.true_until)
 
     return starts_before_end(one, two) and starts_before_end(two, one)
+
+
+@functools.cache
+def _types(kind: type) -> tuple[tuple[str, Any], ...]:
+    return tuple(get_type_hints(kind).items())
+
+
+def _fits(value: Any, kind: Any) -> bool:
+    """The value is what the definition says.  One entry with something else in it could break every search."""
+    of, inner = get_origin(kind), get_args(kind)
+    if of is UnionType:
+        return any(_fits(value, each) for each in inner)
+    if of is tuple:
+        return isinstance(value, tuple) and all(_fits(each, inner[0]) for each in value)
+    if of is Mapping:
+        return isinstance(value, Mapping) and all(
+            _fits(name, inner[0]) and _fits(each, inner[1]) for name, each in value.items()
+        )
+    if is_dataclass(kind):
+        return isinstance(value, cast(type, kind)) and all(
+            _fits(getattr(value, name), each) for name, each in _types(cast(type, kind))
+        )
+    if kind is float:
+        return isinstance(value, int | float) and not isinstance(value, bool)
+    return kind is Any or isinstance(value, str if of is Literal else kind)
 
 
 _SPANS = (("true_from", "true_until"), ("learned_at", "dropped_at"))

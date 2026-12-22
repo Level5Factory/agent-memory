@@ -47,9 +47,14 @@ RULE = Entry(
         ({"rule": Rule(answer="deny")}, "every action"),
         ({"rule": Rule(answer="deny", contains=("",))}, "every action"),
         ({"rule": Rule(answer="allow", tool="a")}, "answer"),  # type: ignore[arg-type]
-        ({"rule": Rule(answer="deny", tool=5)}, "texts"),  # type: ignore[arg-type]
-        ({"rule": Rule(answer="deny", contains=(["a"],))}, "texts"),  # type: ignore[arg-type]
-        ({"labels": {"a": 1}}, "texts"),
+        ({"rule": Rule(answer="deny", tool=5)}, "rule is of the wrong type"),  # type: ignore[arg-type]
+        ({"rule": Rule(answer="deny", contains=(["a"],))}, "rule is of the wrong type"),  # type: ignore[arg-type]
+        ({"labels": {"a": 1}}, "labels is of the wrong type"),
+        ({"title": None}, "title is of the wrong type"),
+        ({"replaces": "d-1"}, "replaces is of the wrong type"),
+        ({"sources": ("/a.md",)}, "sources is of the wrong type"),
+        ({"confidence": "high"}, "confidence is of the wrong type"),
+        ({"confidence": True}, "confidence is of the wrong type"),
         ({"labels": {"a": "\ud800"}}, "half a character"),
     ],
 )
