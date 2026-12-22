@@ -1,5 +1,6 @@
 """An entry comes back from its file as it was, and what can't be read is said and not guessed."""
 
+import json
 from dataclasses import replace
 from typing import Any
 
@@ -46,6 +47,14 @@ SMALL = Entry(id="r-1", type="Rule", title="Ask", author=Author(name="human:jo")
               rule=Rule(answer="ask", tool="shell", contains=("push", "--force")))  # fmt: skip
 
 
+@pytest.mark.parametrize("entry", [FULL, SMALL, replace(SMALL, body="\n\nnot stripped\n\n")])
+def test_an_entry_comes_back(entry: Entry) -> None:
+    text = files.write(entry)
+    assert files.read(text) == entry
+    assert files.read("\ufeff" + text.replace("\n", "\r\n")) == entry  # as Git and editors on Windows leave it
+    assert okf.problems(okf.read(text)[0]) == []
+
+
 def test_other_tools_understand_the_file() -> None:
     fields, body = okf.read(files.write(FULL))
     assert body == FULL.body
@@ -56,6 +65,97 @@ def test_other_tools_understand_the_file() -> None:
     ours = {name for name in fields if name.startswith("x-agent-memory-")}
     known = {"type", "title", "description", "stale_after", "tags", "status", "superseded_by", "generated", "verified"}
     assert set(fields) - ours == known | {"sources", "resource", "x-other-tool"}
+
+
+def test_a_file_of_another_tool_is_read() -> None:
+    text = """---
+type: Playbook
+title: Restart the queue
+status: stable
+tags: ["ops"]
+generated: {"by": "docs-agent/1.0", "at": "2026-01-01"}
+verified: {"by": "human:sam", "at": "2026-01-02T00:00:00Z"}
+stale_after: 2027-01-07
+sources: [{"resource": "../notes/queue.md#a/../b"}, {"resource": "/a.md"}, {"resource": "https://example.com"}]
+---
+
+Turn it off and on.
+"""
+    entry = files.read(text, "/playbooks/restart.md")
+    assert [each.resource for each in entry.sources] == ["/notes/queue.md#a/../b", "/a.md", "https://example.com"]
+    assert (entry.id, entry.type, entry.status, entry.check_again) == ("restart", "Playbook", "confirmed", "2027-01-07")
+    assert entry.weight == 2
+    assert files.read(files.write(entry)) == entry
+
+
+def test_one_item_and_nothing_are_read_as_the_specification_says() -> None:
+    empty = "".join(f"{name}: null\n" for name in ("title", "description", "stale_after", "generated", "superseded_by"))
+    entry = files.read(
+        f'---\ntype: Fact\n{empty}tags: ops\nsources: {{"resource": "/a.md"}}\nx-b: null\n---\n', "/c.md"
+    )
+    assert (entry.id, entry.title, entry.tags, entry.sources[0].resource) == ("c", "c", ("ops",), "/a.md")
+    assert entry.other == {"x-b": None}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "status"),
+    [
+        ('status: "stable"', "status: deprecated", "withdrawn"),
+        ('status: "stable"', "status: draft", "assumed"),
+        ('status: "stable"', "status: deprecated\nsuperseded_by: /decisions/d-2.md", "superseded"),
+        ('"at": "2026-03-02T09:00:00Z"', '"at": "2026-04-01"', "confirmed"),  # ours still says so, and OKF agrees
+        ('x-agent-memory-status: "confirmed"\n', "", "confirmed"),
+    ],
+)
+def test_a_change_by_hand_counts(before: str, after: str, status: str) -> None:
+    entry = replace(FULL, status="confirmed", replaced_by="")
+    text = files.write(entry)
+    assert before in text
+    assert files.read(text.replace(before, after, 1)).status == status
+
+
+def test_a_confirmation_from_before_a_change_does_not_count() -> None:
+    text = files.write(replace(FULL, status="confirmed", replaced_by=""))
+    text = text.replace('x-agent-memory-status: "confirmed"\n', "").replace("T09:00:00Z", "T10:00:00Z", 1)
+    assert files.read(text).status == "assumed"
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        ("x-agent-memory-confidence: NaN", "confidence"),
+        ("x-agent-memory-confidence: 7", "confidence"),
+        ("x-agent-memory-confidence: true", "confidence"),
+        ('x-agent-memory-local-only: "true"', "local-only"),
+        ("x-agent-memory-local-only: yes", "line 3"),
+        ("tags: [1]", "tags"),
+        ('x-agent-memory-labels: ["a"]', "labels"),
+        ("title: 5", "title"),
+        ("status: retired", "status"),
+        ("superseded_by: /a.md", "superseded_by"),
+        ("stale_after: 2026-02-30", "stale_after"),
+        ('generated: {"by": "a", "at": "2026-01-01T00:00:00"}', "generated"),
+        ('verified: [{"by": "human:a"}]', "verified"),
+        ('sources: [{"id": "a"}]', "source"),
+        ('sources: [{"resource": "../b.md"}]', "out of the record"),
+        ("sources: 5", "source"),
+        ('x-agent-memory-rule: {"answer": "warn"}', "tool"),
+        ('x-agent-memory-rule: {"answer": "warn", "tool": 5, "contains": []}', "tool"),
+        ('x-agent-memory-rule: {"answer": "warn", "tool": "a", "contains": [], "unless": "b"}', "unless"),
+        ('x-agent-memory-labels: {"a": 1}', "labels"),
+        ("status: deprecated\nsuperseded_by: /rules/b.md", "no entry of the same type"),
+        ("status: deprecated\nsuperseded_by: 5", "superseded_by"),
+    ],
+)
+def test_what_can_not_be_read_is_said(line: str, said: str) -> None:
+    with pytest.raises(okf.NotRead, match=said):
+        files.read(f"---\ntype: Decision\n{line}\n---\n", "/a.md")
+
+
+@pytest.mark.parametrize("text", ["", "# Only text\n", "---\ntype: A\n", "---\n---\n", '---\ntitle: "a"\n---\n'])
+def test_what_is_no_entry_is_refused(text: str) -> None:
+    with pytest.raises(okf.NotRead):
+        files.read(text, "/a.md")
 
 
 @pytest.mark.parametrize(
@@ -77,3 +177,34 @@ def test_an_unsound_entry_is_not_written(change: dict[str, Any], said: str) -> N
     assert problems(SMALL) == []
     with pytest.raises(ValueError, match=said):
         files.write(replace(SMALL, **change))
+
+
+def test_what_another_tool_wrote_is_written_back() -> None:
+    text = """---
+type: Playbook
+status: deprecated
+superseded_by: {by}
+x-empty: null
+sources: [{{"resource": "/a.md", "x-empty": null}}]
+---
+"""
+    for by in ("/playbooks/new.md", "https://example.com/new", "urn:example:new", "/other/new.md"):
+        entry = files.read(text.format(by=json.dumps(by)), "/playbooks/old.md")
+        fields = okf.read(files.write(entry))[0]
+        assert (entry.status, fields["superseded_by"]) == ("superseded", by)
+        assert fields["x-empty"] is None and fields["sources"][0]["x-empty"] is None
+        assert "tags" not in fields
+        assert files.read(files.write(entry), "/playbooks/old.md") == entry
+    near = files.read(text.format(by="new.md"), "/other/old.md")
+    assert near.replaced_by == "new"
+
+
+def test_the_id_in_a_link() -> None:
+    for path, id in {
+        "/facts/a.md": "a",
+        "/facts/a.jsonl.md": "a.jsonl",
+        "/episodes/a.jsonl": "a",
+        "/a.md#b": "a",
+    }.items():
+        assert files.cited(path) == id
+    assert files.cited("https://example.com/a.md") is None
