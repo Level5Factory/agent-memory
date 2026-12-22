@@ -218,11 +218,15 @@ def test_a_bad_suggestion_is_refused(run: Command, given: str) -> None:
 
 def test_problems_names_the_files_that_cannot_be_read(tmp_path: Path, run: Command) -> None:
     run("propose", *AUTHOR, given=DECISION)
-    assert run("problems")[:2] == (0, {})
+    assert run("problems", *HERE)[:2] == (0, {})
     [path] = [path for path in (tmp_path / "kept").rglob("*.md") if path.stem == "d-1"]
     path.write_text("---\ntype: [\n---\n", "utf-8")
-    code, found, _ = run("problems")
+    code, found, _ = run("problems", *HERE)
     assert code == 2 and any("d-1" in name for name in found)
+    for more in ([], ["--vendor", "example-labs"], [*HERE, "--vendor", "example-labs"]):
+        with pytest.raises(SystemExit) as stop:  # nobody knows what is in them, so no hosted model gets their names
+            run("problems", *more)
+        assert stop.value.code == 2
     code, found, _ = run("recall", "newt", *HERE)
     assert code == 2 and "can't be read" in found["problem"]
 

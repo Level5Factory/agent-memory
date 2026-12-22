@@ -1,7 +1,6 @@
 """What another program sends becomes an entry, or a mistake that it can read."""
 
 import json
-import re
 from dataclasses import fields
 from typing import Any
 
@@ -95,11 +94,11 @@ def test_no_label_can_look_like_an_entry() -> None:
         assert json.loads(wire.compact(labels)) == labels
 
 
-def test_nothing_that_is_kept_can_control_a_terminal() -> None:
-    bad = "The newt\x1b[2J \x9b2J sleeps\x08\x7f"
+def test_nothing_that_is_kept_can_hide_from_a_person() -> None:
+    bad = "The newt\x1b[2J \x9b2J sleeps\x08\x7f, \u202etac\u202c \u2066a\u2069 \U000e0041\U000e007f"
     new = entry("d-1", title=bad, body=f"{bad}\n\tat noon", words=bad, decided_by=bad, labels={"a": bad})
     for text in (wire.text(Explained(entry=new)), wire.wide(wire.data(new)), shown(new, [bad])):
-        assert not re.search("[\x00-\x08\x0b-\x1f\x7f-\x9f]", text) and "newt" in text
+        assert "newt" in text and all(sign in "\t\n\ufffd" or sign.isprintable() for sign in text)
     assert "\n> \tat noon\n" in shown(new, ())
     assert json.loads(wire.wide(wire.data(new)))["title"] == bad
 

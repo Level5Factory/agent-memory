@@ -114,7 +114,9 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("ids", nargs="+", metavar="ID")
     command.add_argument("--by", required=True, help=f"{PERSON} and a name")
 
-    add("problems", _problems, "list the files that can't be read, and why")
+    command = add("problems", _problems, "list the files that can't be read, and why, for whoever repairs them")
+    # Nobody knows what is in them, so no hosted model may get their names.
+    command.add_argument("--here", action="store_true", required=True, help="only somebody on this machine sees it")
     return parser
 
 

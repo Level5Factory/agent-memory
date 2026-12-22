@@ -62,7 +62,8 @@ _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
-_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")  # all but a tab and the end of a line
+# What controls a terminal, can end a line, turns the direction of a text, or can hold a text that nobody sees.
+UNSEEN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
@@ -612,7 +613,7 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
 
     Of an episode with a log, only the events that were found are shown.  The log, its only source, has the same name.
     A model pays for every sign, so there is no more than it needs: `explain` has all the rest.  A person may read it
-    in a terminal before saying yes, so what controls one is shown as another sign.
+    in a terminal before saying yes, so what would hide something from them is shown as another sign.
     """
     if events:
         days = [""] + [event[:DAY] for event in events]  # each is told once
@@ -703,7 +704,7 @@ def _day(at: str) -> str:
 
 
 def _plain(lines: Sequence[str]) -> str:
-    return _CONTROLS.sub("\ufffd", "\n".join(lines))
+    return UNSEEN.sub("\ufffd", "\n".join(lines))
 
 
 def _line(text: str) -> str:
