@@ -15,6 +15,22 @@ Published results from 2025 and 2026 point the same way: keep the evidence, add 
 | Forget by outcome as well as by age | Removing memories that kept leading to bad results raised accuracy in three of four agents when the check was reliable, and was hit and miss when it was not ([Xiong et al.](https://arxiv.org/html/2505.16067v2)). |
 | Leave out the LoCoMo benchmark | An audit found 6.4% of its answers wrong, and its automatic judge accepted 63% of deliberately wrong answers ([Penfield Labs](https://penfieldlabs.substack.com/p/we-audited-locomo-64-of-the-answer)). |
 
+## What memory has to beat
+
+`python -m bench` asks questions about invented histories. Facts change in them, some are told late, some are put right, and every right answer is known. These are the scores of the three baselines on 22 December 2026, for 643 questions about five histories:
+
+| What the model gets to read | Right | How it is now | How it was | What was known then | Two facts together | Tokens for a question |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nothing | 7.3% | 0% | 0% | 0% | 0% | 0 |
+| The full history | 100% | 100% | 100% | 100% | 100% | 28,457 |
+| Keyword search, 500 tokens | 69.1% | 81% | 69% | 64% | 8% | 487 |
+| Keyword search, 2,000 tokens | 94.7% | 100% | 91% | 93% | 90% | 1,969 |
+
+- **No model took part.** The answer is worked out from the statements that the text holds, as a model without any mistake would do it. So the scores say whether the right text was found, and a real model will score lower. The full history in particular says nothing about how well a model finds its way through it.
+- **Without memory, 7.3% are right** because nobody ever said the answer, and "unknown" is correct.
+- **False claims do harm.** If each is planted five times and the model believes all it reads, the full history falls to 83.0% and keyword search with 500 tokens to 40.3%. Both then answer every question wrongly that a false claim is about, 47 of which were right without memory. A false claim also spoils answers that only lead through it: from the full history, a quarter of those that need two facts are wrong then.
+- **So structure has to pay at a small budget**: on questions about the past, and on those that need two facts. With 2,000 tokens for so short a history there is little left to gain.
+
 ## Storage
 
 A test on 22 December 2026 with 100,000 invented memories, on a machine with 4 cores, gave these median times in SQLite. The text and vectors were random, so real data will differ.

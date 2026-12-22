@@ -160,7 +160,7 @@ Vendors charge much less for the start of a prompt that they have seen before, b
 | Part | Where it goes | Why it stays the same |
 | --- | --- | --- |
 | `standing` | At the start, after the instructions and the tools and before the task. An agent asks once for a run and keeps the text, even if memory changes in the meantime. | It has no numbers of use and no present time in it, and a new entry comes after all others. If the budget is too small for all, a new entry pushes out the oldest and the start changes, so give it a budget that is large enough. |
-| `recall`, and an answer of `preflight` that isn't clear | At the end, in the newest message. What is above is never written anew. | The text of an entry changes only with the entry, so what the prompt holds already can be left out |
+| `recall`, and an answer of `preflight` that isn't clear | At the end, in the newest message. What is above is never written anew. | The text of an entry changes only with the entry, so what the prompt holds already can be left out. The one exception is an episode: another question can bring up other events of the same run, so compare its text and not only its id |
 
 If an entry replaces others, its text says which, so an agent that has read the old one knows that it no longer holds. As long as nobody has confirmed it, the text says "would replace", because the old one still holds. The list of tools of the MCP server is the same for a project as long as its settings are.
 

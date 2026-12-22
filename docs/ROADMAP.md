@@ -82,13 +82,14 @@ It stays only if the recall is better with it than without, at the same token bu
 
 Memory counts as better only when it solves more tasks than the simpler version at the same token budget, without breaking tasks that worked before.
 
-- **Baselines.** The three in issue 4. The full history is a hard one, because many test histories now fit in one context window.
+- **The judge.** `python -m bench` runs any store against the three baselines in issue 4: `python -m bench --store agent_memory.standin:InMemory`. It is in this repository and not in the package. The first scores are in [EVIDENCE.md](EVIDENCE.md#what-memory-has-to-beat).
+- **Baselines.** The full history is a hard one, because many test histories now fit in one context window.
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.
-- **When a difference counts.** Each comparison runs at least three times, and the gain is larger than the spread between runs.
+- **When a difference counts.** Each comparison runs on at least three histories, with a real model at least three times on each, and the gain is larger than the spread between all of these runs.
 
-Every pull request runs the tests that need no model. Tests that call a model run only at a gate, once a small sample has shown the likely cost and the owner has seen it.
+Every pull request runs the tests that need no model. Tests that call a model run only at a gate, once a small sample has shown the likely cost and the owner has seen it. The judge sends nothing before a limit is set, and asks through any program that reads a prompt and prints an answer.
 
 ## Risks
 
