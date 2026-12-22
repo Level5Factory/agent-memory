@@ -140,6 +140,24 @@ def test_an_index_that_breaks_later_is_built_again(root: Path) -> None:
     assert answers(memory) == before
 
 
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "UPDATE found_data SET block = substr(block, 1, length(block) / 2) WHERE id > 10",  # in the search index
+        "DELETE FROM found_data WHERE id > 10",
+        "UPDATE piece SET text = CAST(x'ff' AS TEXT)",
+        "DROP TABLE piece",
+    ],
+)
+def test_nor_does_any_other_damage_to_it_stay(root: Path, damage: str) -> None:
+    memory = filled(root)
+    before = answers(memory)
+    with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db, db:
+        db.execute(damage)
+    assert memory.recall("otter shell", 1000, HERE).problem
+    assert answers(memory) == before
+
+
 def test_a_person_can_change_a_file(root: Path) -> None:
     memory = filled(root)
     path = root / "decisions" / "d-2.md"
@@ -400,8 +418,16 @@ def test_a_folder_in_a_folder_is_said_out_loud(root: Path) -> None:
     assert memory.problems() == {"/decisions/2026/": "it is a folder, and nothing in it is read"}
     assert memory.recall("feed", 1000, Reader(vendor=contract.ALLOWED)).items
     assert not memory.propose(entry("2026")).problem
+    assert memory.preflight(Action(tool="shell"), HERE).answer == "not checked"  # a rule could be in there
+    (root / "decisions" / "2026" / "d-9.md").unlink()
+    (root / "decisions" / "2026").rmdir()
     assert memory.preflight(Action(tool="shell"), HERE).answer == "ask"
-    (root / "rules" / "ours").mkdir()
+
+
+def test_an_ending_in_big_letters_is_said_out_loud(root: Path) -> None:
+    memory = filled(root)
+    (root / "rules" / "r-1.md").rename(root / "rules" / "r-1.MD")
+    assert memory.problems() == {"/rules/r-1.MD": "its name has to end in small letters, in .md or .jsonl"}
     assert memory.preflight(Action(tool="shell"), HERE).answer == "not checked"
 
 
@@ -450,6 +476,14 @@ def test_a_folder_that_is_no_memory_is_refused(tmp_path: Path, text: str | None)
     assert memory.recall("otter", 1000, HERE).problem
     assert memory.record([event("a1", 1)], contract.AGENT).problem
     assert [path.name for path in tmp_path.iterdir()] == (["index.md"] if text else [])
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="this system has no such pipes")
+def test_a_pipe_is_no_memory(root: Path) -> None:
+    """Whoever reads one waits until somebody writes into it."""
+    (root / "index.md").unlink()
+    os.mkfifo(root / "index.md")
+    assert "index.md is no file" in folder.Folder(root).recall("otter", 1000, HERE).problem
 
 
 def test_create_keeps_what_is_there(root: Path) -> None:
@@ -567,6 +601,55 @@ def test_what_was_purged_does_not_come_back_with_its_file(root: Path) -> None:
     answer = memory.recall("xylophone", 1000, HERE)
     assert not answer.items and "1 of the files can't be read" in answer.problem
     assert memory.problems() == {"/decisions/very-private.md": "it was purged, so it has to be deleted here too"}
+
+
+def test_a_mark_alone_is_enough(root: Path) -> None:
+    """If an entry was purged elsewhere and changed here, Git brings the mark and keeps the file."""
+    memory = private(root)
+    memory.feedback(["very-private"], "helped")
+    path = root / "decisions" / "very-private.md"
+    before = path.read_bytes(), path.stat().st_mtime_ns
+    mark = root / folder._removed("very-private").removeprefix("/")
+    mark.parent.mkdir()
+    mark.touch()
+    assert (path.read_bytes(), path.stat().st_mtime_ns) == before
+    answer = memory.recall("xylophone", 1000, HERE)
+    assert not answer.items and "1 of the files can't be read" in answer.problem
+    assert memory.explain("very-private", HERE).removed
+    assert b"xylophone" not in (root / ".agent-memory" / "index.sqlite").read_bytes().lower()
+    path.unlink()
+    assert not memory.recall("xylophone", 1000, HERE).problem
+    with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db:
+        assert not db.execute("SELECT * FROM use WHERE id = 'very-private'").fetchall()
+
+
+def test_a_mark_that_somebody_takes_back_counts_no_more(root: Path) -> None:
+    memory = private(root)
+    path = root / "decisions" / "very-private.md"
+    data = path.read_bytes()
+    assert memory.purge(["very-private"], contract.PERSON).ids
+    path.write_bytes(data)
+    assert not memory.recall("xylophone", 1000, HERE).items
+    (root / folder._removed("very-private").removeprefix("/")).unlink()
+    assert contract.recalled(memory, "xylophone") == ["very-private"]
+
+
+def test_a_change_that_is_refused_is_not_tried_again(root: Path) -> None:
+    memory = filled(root)
+    contract.propose(memory, entry("d-3", title="Count the otters"))
+    link(root / "episodes" / "d-3.jsonl", root / "index.md")
+    (root / "episodes" / "d-3.jsonl").rename(root / "episodes" / "d-3")  # so that it hides nothing yet
+    look = memory.shelf._refresh
+
+    def later() -> None:
+        look()
+        with contextlib.suppress(FileNotFoundError):
+            (root / "episodes" / "d-3").rename(root / "episodes" / "d-3.jsonl")
+
+    memory.shelf._refresh = later  # type: ignore[method-assign]
+    assert "/episodes/d-3.jsonl can't be changed: it is a link" in memory.purge(["d-3"], contract.PERSON).problem
+    (root / "episodes" / "d-3.jsonl").unlink()
+    assert contract.recalled(memory, "count otters", budget=1000)[0] == "d-3"
 
 
 @pytest.mark.parametrize("error", [KeyboardInterrupt(), OSError("the disk is full")])

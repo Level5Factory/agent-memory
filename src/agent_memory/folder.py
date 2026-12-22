@@ -36,6 +36,7 @@ from agent_memory.store import HOLDS, Hit, Refused, Store, age, event_problem, p
 LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
 PLACES = (*files.FOLDERS.values(), files.OTHER)
+REMOVED = "removed"
 WAIT = 5.0  # seconds for another process that is using the folder
 _INDEX = 1  # changes with the tables below, and then the index is built again
 _TABLES = """
@@ -89,6 +90,21 @@ _SEARCH = """
     FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id
     ORDER BY worth DESC, entry.rank, age, piece.id, place DESC
 """
+
+
+# These say something about the machine or about another program.  All others mean that the index is not sound.
+_PASSING = {
+    sqlite3.SQLITE_PERM,
+    sqlite3.SQLITE_BUSY,
+    sqlite3.SQLITE_LOCKED,
+    sqlite3.SQLITE_NOMEM,
+    sqlite3.SQLITE_READONLY,
+    sqlite3.SQLITE_INTERRUPT,
+    sqlite3.SQLITE_IOERR,
+    sqlite3.SQLITE_FULL,
+    sqlite3.SQLITE_CANTOPEN,
+    sqlite3.SQLITE_PROTOCOL,
+}
 
 
 class Folder(Store):
@@ -165,7 +181,7 @@ class Files:
             raise Refused(f"the file {_log(id)} can't be read: {error}") from error
 
     def is_gone(self, id: str) -> bool:
-        return self._at(_removed(id)).exists()
+        return self._db.execute("SELECT 1 FROM file WHERE path = ?", (_removed(id),)).fetchone() is not None
 
     def with_key(self, key: str) -> list[Entry]:
         return self._entries("SELECT id FROM entry WHERE key = ? AND problem IS NULL", key)
@@ -233,10 +249,14 @@ class Files:
             steps += [{"do": "put", "path": _removed(id), "text": ""}]
             steps += [{"do": "remove", "path": path} for path in (*paths, _log(id))]
         if steps:
+            for step in steps:  # before they are written down, because then every call would try them again
+                try:
+                    self._step(step)
+                except ValueError as error:
+                    raise Refused(f"the file {step['path']} can't be changed: {error}") from error
             self._put(self._own / "unfinished.json", json.dumps(steps).encode())
             self._finish()
-            changed = [step["path"] for step in steps if step["path"].endswith((".md", ".jsonl"))]
-            self._reread({path: self._stamp(path) for path in changed})
+            self._reread({step["path"]: self._stamp(step["path"]) for step in steps})
 
     def _check_free(self, id: str, path: str) -> None:
         """No other entry has the file.  On some systems, one whose name has big letters could."""
@@ -345,10 +365,10 @@ class Files:
     def _refresh(self) -> None:
         """Read again what has changed since the last time."""
         now = {}
-        for place in PLACES:
+        for place in (*PLACES, REMOVED):
             with contextlib.suppress(FileNotFoundError), os.scandir(self.root / place) as found:
                 for each in found:
-                    is_file = each.name.endswith((".md", ".jsonl"))
+                    is_file = place == REMOVED or each.name.casefold().endswith((".md", ".jsonl"))
                     if each.name in ("index.md", "log.md") or not (is_file or _is_folder(each)):
                         continue
                     if any("\ud800" <= sign <= "\udfff" for sign in each.name):  # it isn't written in UTF-8
@@ -369,17 +389,22 @@ class Files:
 
     def _reread(self, changed: Mapping[str, str | None]) -> None:
         """Take changed files into the index.  Those that are gone have no stamp."""
-        ids = {path: path if path.endswith("/") else id_at(path) for path in changed}  # a folder has only its path
+        marks = {path for path in changed if path.startswith(f"/{REMOVED}/")}
+        # A mark and a folder belong to no entry, so they have only their paths.
+        ids = {path: path if path in marks or path.endswith("/") else id_at(path) for path in changed}
         self._db.executemany("DELETE FROM file WHERE path = ?", [(path,) for path in changed])
         rows = [(path, ids[path], stamp) for path, stamp in changed.items() if stamp]
         self._db.executemany("INSERT INTO file VALUES (?, ?, ?)", rows)
         for path in changed:
             self._read.pop(path, None)
-        for id in set(ids.values()):
+        # A mark can come alone, for example if Git kept the file because it was changed here.
+        known = self._db.execute("SELECT id FROM file UNION SELECT id FROM use").fetchall() if marks else []
+        marked = {id for (id,) in known if _removed(id) in marks}
+        for id in {id for path, id in ids.items() if path not in marks} | marked:
             self._forget(id)
             own = self._db.execute("SELECT path FROM file WHERE id = ? ORDER BY path", (id,)).fetchall()
             self._learn(id, [path for (path,) in own])
-        if gone := {ids[path] for path, stamp in changed.items() if not stamp}:
+        if gone := marked | {ids[path] for path, stamp in changed.items() if not stamp}:
             # Something may have been purged, here or on another machine, and only this leaves no trace of its words.
             self._db.execute("INSERT INTO found (found) VALUES ('rebuild')")
             self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone if self.is_gone(id)])
@@ -398,6 +423,8 @@ class Files:
         try:
             if id.endswith("/"):
                 raise ValueError("it is a folder, and nothing in it is read")
+            if not all(path.endswith((".md", ".jsonl")) for path in paths):
+                raise ValueError("its name has to end in small letters, in .md or .jsonl")
             if self.is_gone(id):
                 raise ValueError("it was purged, so it has to be deleted here too")
             if len(notes) != 1:
@@ -429,9 +456,11 @@ class Files:
             self._db.execute("INSERT INTO found (rowid, text) VALUES (?, ?)", (made.lastrowid, text))
 
     def _may_be_a_rule(self, path: str) -> bool:
-        """A file that can't be read may be a rule, unless it says clearly that it is something else."""
-        if path.startswith("/rules/") or not path.endswith(".md"):
-            return path.startswith("/rules/")
+        """What can't be read may be a rule, or hold one, unless it says clearly that it is something else."""
+        if path.startswith("/rules/") or path.endswith("/"):
+            return True
+        if path.endswith(".jsonl"):
+            return False
         try:
             text = self._text(path)
         except (OSError, ValueError):
@@ -460,7 +489,7 @@ class Files:
 
 def _look(root: Path) -> None:
     """Refused if the folder is no memory, because an empty answer would hide that."""
-    for at in [root / name for name in ("index.md", ".agent-memory", *PLACES, "removed")]:
+    for at in [root / name for name in ("index.md", ".agent-memory", *PLACES, REMOVED)]:
         if at.is_symlink():
             raise Refused(f"{at} is a link, and none is followed")
     try:
@@ -470,6 +499,8 @@ def _look(root: Path) -> None:
     except FileNotFoundError:
         pass
     try:
+        if wrong := _not_a_file(root / "index.md"):
+            raise Refused(f"{root / 'index.md'} is {wrong}")
         fields, _ = okf.read((root / "index.md").read_text("utf-8"))
     except (FileNotFoundError, NotADirectoryError):
         raise Refused(f"there is no memory in {root}") from None
@@ -479,9 +510,12 @@ def _look(root: Path) -> None:
         raise Refused(f"{root / 'index.md'} doesn't say that this is a memory with the layout {LAYOUT}")
 
 
-def _damaged(error: Exception) -> bool:
-    codes = (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
-    return isinstance(error, sqlite3.Error) and getattr(error, "sqlite_errorcode", None) in codes
+def _damaged(error: sqlite3.Error) -> bool:
+    """The index is not sound.  In doubt it is so, because all but the counts can be built again from the files."""
+    code = getattr(error, "sqlite_errorcode", None)
+    if code is None:
+        return isinstance(error, sqlite3.OperationalError)  # a text in it is not UTF-8
+    return code & 0xFF not in _PASSING  # the rest of the code only says more about the same kind
 
 
 def _events(data: bytes) -> tuple[dict[int, Event], int, bytes]:
@@ -545,7 +579,7 @@ def _not_a_file(at: Path) -> str:
 def _is_ours(path: str) -> bool:
     """It is the path of a file that a memory can have."""
     top, place, name = path.split("/") if path.count("/") == 2 else ("no", "", "")
-    return not top and place in (*PLACES, "removed") and name not in ("", ".", "..") and not set(name) & {"\\", ":"}
+    return not top and place in (*PLACES, REMOVED) and name not in ("", ".", "..") and not set(name) & {"\\", ":"}
 
 
 def _log(id: str) -> str:
@@ -553,7 +587,7 @@ def _log(id: str) -> str:
 
 
 def _removed(id: str) -> str:
-    return f"/removed/{hashlib.sha256(id.encode()).hexdigest()[:32]}"
+    return f"/{REMOVED}/{hashlib.sha256(id.encode()).hexdigest()[:32]}"
 
 
 def _list(ids: Iterable[str]) -> str:
