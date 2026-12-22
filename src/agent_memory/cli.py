@@ -55,16 +55,18 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--project", type=Path, default=Path(), metavar="FOLDER", help="here, unless given")
         return command
 
-    def read(command: argparse.ArgumentParser) -> None:
+    def read(command: argparse.ArgumentParser, text: bool = True) -> None:
         who = command.add_mutually_exclusive_group(required=True)
         who.add_argument("--vendor", help="the vendor of the hosted model that gets to see the answer")
         who.add_argument("--here", action="store_true", help="only a person or a model on this machine sees it")
-        command.add_argument("--text", action="store_true", help="give the text for a prompt")
+        if text:
+            command.add_argument("--text", action="store_true", help="give the text for a prompt")
 
-    def write(command: argparse.ArgumentParser) -> None:
-        needed = command.prog.split()[-1] != "mcp"
+    def write(command: argparse.ArgumentParser, always: bool = True) -> None:
         about = "the program that writes, such as example-agent/1.0"
-        command.add_argument("--author", required=needed, default="mcp", help=about)
+        command.add_argument(
+            "--author", required=always, default="", help=about if always else f"{about}; --write needs it"
+        )
         command.add_argument("--author-vendor", default="", metavar="VENDOR", help="the vendor of its model")
         command.add_argument("--author-model", default="", metavar="MODEL", help="its model")
 
@@ -119,8 +121,8 @@ def _parser() -> argparse.ArgumentParser:
 
     command = add("mcp", _mcp, "serve agents over the Model Context Protocol, on the standard input and output")
     command.add_argument("--write", action="store_true", help="let them suggest and dispute entries, and give feedback")
-    write(command)
-    read(command)
+    write(command, always=False)
+    read(command, text=False)
 
     command = add("problems", _problems, "list the files that can't be read, and why, for whoever repairs them")
     # Nobody knows what is in them, so no hosted model may get their names.
@@ -213,6 +215,10 @@ def _purge(arguments: argparse.Namespace) -> int:
 
 
 def _mcp(arguments: argparse.Namespace) -> int:
+    if arguments.write and not arguments.author.strip():
+        raise Refused("--write needs --author with the name of the agent, such as example-agent/1.0")
+    if not arguments.write and any((arguments.author, arguments.author_vendor, arguments.author_model)):
+        raise Refused("who writes only counts with --write, and without it nothing can be written")
     author = _author(arguments) if arguments.write else None
     Server(_memory(arguments), _reader(arguments), author, now).serve(sys.stdin, sys.stdout)
     return DONE

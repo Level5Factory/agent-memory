@@ -216,6 +216,44 @@ def test_only_the_parts_that_are_on_are_offered() -> None:
         assert ("rule" in propose["inputSchema"]["properties"]) == has_rules
 
 
+def test_nothing_is_offered_or_named_that_could_only_fail() -> None:
+    server = serve(filled("runs"), author=AGENT)
+    assert tools(server) == ["recall", "explain", "dispute", "feedback"]  # there are no suggestions without their part
+    for each in ("decisions", "runs"):
+        server = serve(filled(each))
+        said = ask(server, "server/discover")["instructions"]
+        older = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+        assert server.answer(json.dumps(older))["result"]["instructions"] == said
+        assert "Before a task, recall" in said and ("ask once" in said) == ("standing" in tools(server))
+
+
+@pytest.mark.parametrize("settings", [None, "folder = 3"])
+def test_a_memory_that_cannot_be_used_says_so_in_every_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str | None
+) -> None:
+    """If the tools were missing, an agent could take that for a project without rules."""
+    monkeypatch.setenv(project.SWITCH, "on" if settings else "off")
+    (tmp_path / project.SETTINGS).write_text(settings or "", "utf-8")
+    server = serve(project.memory(tmp_path))
+    given = {"recall": {"query": "newt"}, "get": {"key": "newt"}, "explain": {"id": "d-1"}, "check": {"tool": "net"}}
+    assert tools(server) == list(READING)
+    for tool in READING:
+        text = use(server, tool, **given.get(tool, {}))[0]
+        assert ("it doesn't say in which folder" if settings else "switched off here") in text, tool
+
+
+def test_a_mistake_in_memory_itself_does_not_end_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: Any) -> Any:
+        raise KeyError("the newt is secret")
+
+    memory = filled()
+    server = serve(memory)
+    monkeypatch.setattr(memory, "recall", fail)
+    found = ask(server, "tools/call", name="recall", arguments={"query": "newt"})
+    assert found["code"] == -32603 and "KeyError in test_server.py" in found["message"]
+    assert "secret" not in found["message"] and tools(server)
+
+
 def test_what_an_agent_can_say_is_what_an_entry_takes() -> None:
     assert SAID.keys() <= wire.GIVEN.keys()
 
@@ -247,7 +285,7 @@ def test_an_agent_cannot_settle_anything() -> None:
     assert use(server, "feedback", ids="d-1", outcome="helped")[1]
     assert use(server, "feedback", ids=[1], outcome="helped")[1]
     assert use(server, "feedback", ids=["d-1"], outcome="great")[1]
-    for name in ("human:ada", " Human:ada", "process:tests"):
+    for name in ("human:ada", " Human:ada", "process:tests", " "):
         with pytest.raises(Refused):
             serve(memory, author=Author(name=name))
 
@@ -281,6 +319,9 @@ def test_a_dispute_does_not_tell_which_hidden_entry_replaced_this_one() -> None:
     for reader in (HOSTED, HERE):
         text, failed = use(serve(memory, reader, AGENT), "dispute", id="d-1")
         assert failed and "was replaced" in text and "d-7" not in text
+        given = {"type": "Decision", "title": f"Wake the newt {reader}", "sources": SOURCES, "replaces": ["d-1"]}
+        text, failed = use(serve(memory, reader, AGENT), "propose", **given)
+        assert not failed and "d-7" not in text
 
 
 def test_a_suggestion_with_a_secret_is_refused_and_not_repeated() -> None:
@@ -298,6 +339,23 @@ def test_one_line_for_each_answer() -> None:
     first, second, third = [json.loads(line) for line in out.getvalue().splitlines()]
     assert first["id"] == 1 and second["error"]["code"] == -32700 and "id" not in second
     assert third == [first]
+
+
+@pytest.mark.parametrize(
+    ("more", "why"),
+    [
+        (["--write"], "--write needs --author"),
+        (["--write", "--author", " "], "--write needs --author"),
+        (["--write", "--author-vendor", "example"], "--write needs --author"),
+        (["--write", "--author", "human:ada"], "an author is a program"),
+        (["--author", "example-agent/1.0"], "only counts with --write"),
+        (["--author-model", "example"], "only counts with --write"),
+    ],
+)
+def test_who_writes_has_to_be_said(more: list[str], why: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["mcp", "--here", *more]) == 2
+    said = capsys.readouterr()
+    assert why in json.loads(said.err)["problem"] and not said.out
 
 
 def test_the_program(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

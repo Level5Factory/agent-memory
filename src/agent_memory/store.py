@@ -185,17 +185,17 @@ def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], 
             except UnicodeEncodeError:
                 return failed("half a character can't be looked up")
             except Exception as error:  # its text could hold what a reader may not see
-                return failed(f"memory itself failed, with {type(error).__name__} {_place(error)}")
+                return failed(failure(error))
 
         return safe
 
     return wrap
 
 
-def _place(error: Exception) -> str:
-    """Where it happened, which says nothing about what is in memory."""
+def failure(error: Exception) -> str:
+    """What failed and where, which says nothing about what is in memory."""
     last = traceback.extract_tb(error.__traceback__)[-1]
-    return f"in {Path(last.filename).name}, line {last.lineno}"
+    return f"memory itself failed, with {type(error).__name__} in {Path(last.filename).name}, line {last.lineno}"
 
 
 class Store:

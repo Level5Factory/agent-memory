@@ -98,7 +98,8 @@ agent-memory mcp --vendor anthropic --project /path/to/orchard
 
 - **Who names the vendor.** Whoever sets up the agent, in the command. The model can't change it.
 - **What it offers.** `recall` and `explain`, `standing` and `get` if the part "decisions" or "rules" is on, and `check` if the part "rules" is on.
-- **Writing.** Off by default. With `--write --author example-agent/1.0`, the agent can also suggest an entry, dispute one that is only assumed, and say whether a memory helped. No tool confirms, withdraws or purges anything.
+- **Writing.** Off by default. With `--write --author example-agent/1.0`, the agent can also suggest an entry in that name if the part "decisions" or "rules" is on, dispute one that is only assumed, and say whether a memory helped. No tool confirms, withdraws or purges anything.
+- **If memory can't be used**, because a settings file has a mistake or `AGENT_MEMORY` is off, all tools for reading are there, and each says why.
 - **Settings count from its start.** The server reads `memory.toml` and `agent-policy.toml` once. After a change, such as a vendor that is taken out, start the agent again.
 - **Versions of the protocol.** 2026-07-28, and the older ones back to 2024-11-05, because agents don't all change at the same time.
 

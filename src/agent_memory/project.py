@@ -50,9 +50,9 @@ def memory(start: str | os.PathLike[str] = ".") -> Store:
         root, policy = _settings(settings)
         return Store(Files(root), _policy(settings.with_name(VENDORS), policy))
     except Refused as error:
-        return Store(_Closed(error.why, error.about), Policy(parts=()))
+        return Store(_Closed(error.why, error.about), Policy())  # with all parts, so that none seems switched off
     except (OSError, RuntimeError, ValueError) as error:  # RuntimeError is for the home of an unknown user
-        return Store(_Closed(f"{SETTINGS} can't be used: {reason(error)}", str(error)), Policy(parts=()))
+        return Store(_Closed(f"{SETTINGS} can't be used: {reason(error)}", str(error)), Policy())
 
 
 def find(start: Path) -> Path:
