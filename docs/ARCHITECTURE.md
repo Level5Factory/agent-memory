@@ -73,7 +73,7 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 
 - **Our keys start with `x-agent-memory-`.** OKF promises never to define an `x-` key, and tells tools to keep keys they don't know. Version 0.3 puts off time ranges to a later version. Once OKF has them, memory uses its fields.
 - **Only a person's real confirmation writes `human:`** in `verified`, because OKF tools show such an entry as reviewed by a person.
-- **A file of another tool may have any type, and any name that is safe on every system.** What it doesn't say, such as when it was last changed, stays unknown and is never made up. A new entry has to say it.
+- **A file of another tool may have any type, and any name that is safe on every system.** What it doesn't say, such as when it was last changed, stays unknown and is never made up. A new entry has to say it. The same holds for a source that is only described in words, such as "all queries in project X": it is kept, and a new entry needs one that can be followed.
 - **An episode is two files.** The raw events are JSON Lines, which OKF calls an asset. The entry beside them is written when the session closes, and points to them.
 - **There is one `index.md`, written once.** OKF also allows an index in every folder and a `log.md`. Every session would change those and merges would clash, so only an export has them.
 - **The core needs no YAML library.** It writes each value as JSON, which is valid YAML, and reads that and plain words. It reports any other line as not read, and never guesses. An optional extra reads all of YAML.

@@ -34,6 +34,8 @@ NESTED.append(NESTED)
         ({"true_from": "2026-02-01", "true_until": "2026-01-01"}, "true_from is after true_until"),
         ({"title": "", "dropped_at": "?", "learned_at": "2026-01-01"}, "it has no title; dropped_at"),
         ({"title": "", "true_from": "2026-02-01", "true_until": "2026-01-01"}, "no title; true_from is after"),
+        ({"learned_at": "2026-03-03", "dropped_at": "2026-03-02"}, "learned_at is after"),
+        ({"learned_at": "2026-03-02T09:05:00Z", "dropped_at": "2026-03-02T09:04:59Z"}, "learned_at is after"),
         ({"confirmed": (Confirmation(by="human:a", at="noon"),)}, "confirmation"),
         ({"confirmed": (Confirmation(by="", at="2026-01-01"),)}, "by whom"),
         ({"status": "confirmed"}, "by no person"),
@@ -58,7 +60,6 @@ NESTED.append(NESTED)
                 "/a%ff.md",
                 "/a/../b",
                 "/a/..",
-                "/a/",
                 "/",
                 "a.md",
                 "//a",
@@ -102,6 +103,7 @@ def test_what_is_wrong_is_named(change: dict[str, Any], said: str) -> None:
         ({"type": "Q&A"}, "capital letter"),
         ({"author": Author(name=""), "written_at": ""}, "who wrote"),
         ({"written_at": ""}, "when it was written"),
+        ({"sources": (Source(resource="all queries in project X", kind="outside"),)}, "somebody can follow"),
     ],
 )
 def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[str, Any], said: str) -> None:
@@ -109,6 +111,10 @@ def test_a_new_entry_has_to_say_more_than_a_file_of_another_tool(change: dict[st
     assert missing(fact) == []
     assert problems(replace(fact, **change)) == []
     assert said in "; ".join(missing(replace(fact, **change)))
+
+
+def test_what_ends_on_a_day_may_end_late_on_it() -> None:
+    assert problems(replace(RULE, learned_at="2026-03-02T09:05:00Z", dropped_at="2026-03-02")) == []
 
 
 def test_an_id_can_name_a_file_everywhere() -> None:

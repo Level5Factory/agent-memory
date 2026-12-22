@@ -157,6 +157,10 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ('status: deprecated\nsuperseded_by: "/%61.md"', "replaces itself"),
         ('status: deprecated\nx-agent-memory-status: "archvied"', "'archvied', and not one of"),
         ("x-agent-memory-status: 5", "5, and not one of"),
+        ("x-agent-memory-local_only: true", "x-agent-memory-local_only has to be written x-agent-memory-local-only"),
+        ("X-Agent-Memory-True-From: 2026-01-01", "has to be written x-agent-memory-true-from"),
+        ('sources: [{"resource": "/b.md", "x-agent-memory-Kind": "person"}]', "written x-agent-memory-kind"),
+        ('sources: [{"resource": "//example.com/b.md"}]', "neither an address"),
         ('x-agent-memory-id: "../../b"', "can't name a file"),
     ],
 )
@@ -260,6 +264,10 @@ def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
         ("#why", "/facts/d-1.md#why"),
         ("/b//c.md", "/b/c.md"),
         ("https://example.com/a/../b", "https://example.com/a/../b"),
+        ("../tables/", "/tables/"),
+        ("/tables/", "/tables/"),
+        ("all queries in BigQuery project X", "all queries in BigQuery project X"),  # it describes, and is no link
+        ("every file in ../a/b", "every file in ../a/b"),
     ],
 )
 def test_a_link_starts_at_the_folder_of_its_file(link: str, leads_to: str) -> None:

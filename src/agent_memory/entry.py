@@ -4,10 +4,11 @@ import functools
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
+from datetime import timedelta
 from types import UnionType
 from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
-from agent_memory.okf import file_of, is_address, is_after, moment
+from agent_memory.okf import file_of, is_address, is_after, is_scope, moment
 
 Status = Literal["assumed", "confirmed", "disputed", "superseded", "withdrawn", "archived"]
 SourceKind = Literal["check", "person", "tool", "model", "outside"]
@@ -20,6 +21,7 @@ _ID = re.compile(r"[a-z0-9]([a-z0-9._-]{0,98}[a-z0-9])?", re.ASCII)
 _RESERVED = re.compile(r"index|log|(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.ASCII)  # by OKF, and by Windows
 _NOWHERE = ("", ".", "..")  # as a part of a path
 _UNSAFE = re.compile(r'[<>:"/\\|?*]|^[. ]|[. ]$')
+_HALF = re.compile("[\ud800-\udfff]")  # of a character, which Python allows and no file can hold
 _TYPE = re.compile(r"[A-Z][A-Za-z]*( [A-Za-z]+)*", re.ASCII)
 
 
@@ -34,7 +36,7 @@ class Author:
 
 @dataclass(frozen=True, kw_only=True)
 class Source:
-    resource: str  # the path of another entry, such as /episodes/a1.md, or an address
+    resource: str  # the path of another entry, such as /episodes/a1.md, or an address; other tools also use words
     kind: SourceKind
     id: str = ""
     title: str = ""
@@ -77,7 +79,7 @@ class Entry:
     decided_by: str = ""  # an agent's own decision is a suggestion until a person confirms it
     words: str = ""  # exactly what the person said
     true_from: str | None = None
-    true_until: str | None = None
+    true_until: str | None = None  # the first moment at which it is no longer true, so a date is not part of it
     learned_at: str | None = None
     dropped_at: str | None = None
     confidence: float | None = None
@@ -109,13 +111,18 @@ def _is_name(text: str) -> bool:
 
 
 def _is_link(text: str) -> bool:
-    """It is an address, or a path from the top of the record that can't lead out of it, on Windows too."""
+    """It is an address, or a path from the top of the record that can't lead out of it, on Windows too.
+
+    With a / at the end, it is the path of a folder.
+    """
     if is_address(text):
         return True
     try:
         top, *parts = file_of(text).split("/")
     except ValueError:
         return False
+    if len(parts) > 1 and not parts[-1]:
+        parts.pop()
     safe = all(part.isprintable() and part not in _NOWHERE and not set(part) & {"\\", ":"} for part in parts)
     return not top and bool(parts) and safe
 
@@ -153,7 +160,7 @@ def problems(entry: Entry) -> list[str]:
     ):
         if value not in allowed:
             found.append(f"the {name} is {value!r}, and not one of {', '.join(allowed)}")
-    if not all(_is_link(source.resource) for source in entry.sources):
+    if not all(_is_link(source.resource) or is_scope(source.resource) for source in entry.sources):
         found.append("a source is neither an address nor a path from the top of the record")
     found += [f"it replaces {id!r}, which can't be the id of an entry" for id in entry.replaces if not _is_name(id)]
     if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
@@ -173,7 +180,7 @@ def problems(entry: Entry) -> list[str]:
     if entry.rule and not entry.rule.tool and not any(entry.rule.contains):
         found.append("the rule would match every action")
     try:
-        if any("\ud800" <= sign <= "\udfff" for text in _texts(entry) for sign in text):
+        if any(_HALF.search(text) for text in _texts(entry)):
             found.append("it holds half a character, which can't be written to a file")
     except RecursionError:
         found.append("a value in it holds itself, or nests too deep")
@@ -191,6 +198,8 @@ def missing(entry: Entry) -> list[str]:
         found.append("it doesn't say who wrote it")
     if not entry.written_at:
         found.append("it doesn't say when it was written")
+    if any(is_scope(source.resource) for source in entry.sources):
+        found.append("a source is only described, and has to be an address or a path that somebody can follow")
     return found
 
 
@@ -238,9 +247,12 @@ def _is_current(entry: Entry, event: Confirmation) -> bool:
 
 
 def _is_after(entry: Entry, first: str, last: str) -> bool:
+    """The start certainly comes after the end.  If the end is a date, it may be any time of that day."""
     start, end = getattr(entry, first), getattr(entry, last)
     try:
-        return bool(start and end) and moment(start) > moment(end)
+        if not start or not end:
+            return False
+        return moment(start) > moment(end) if "T" in end else moment(start) - moment(end) >= timedelta(days=1)
     except ValueError:  # which is named already
         return False
 

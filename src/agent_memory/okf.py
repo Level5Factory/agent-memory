@@ -100,7 +100,7 @@ def problems(fields: Mapping[str, Any], files: Collection[str] | None = None) ->
     for source in listed(fields, "sources"):
         if not isinstance(source, dict) or not _says(source.get("resource")):
             found.append("a source has no resource")
-        elif files is not None:
+        elif files is not None and not is_scope(source["resource"]):
             found += _link("source", source["resource"], files)
     if "stale_after" in fields and not _is_moment(fields["stale_after"]):
         found.append("stale_after is no time")
@@ -158,6 +158,14 @@ def tier(fields: Mapping[str, Any]) -> str:
 def is_address(link: str) -> bool:
     """It leads out of the folder, such as https://example.com."""
     return bool(_ADDRESS.match(link))
+
+
+def is_scope(source: str) -> bool:
+    """It is no link, but says in words where something comes from, such as "all queries in project X".
+
+    The specification doesn't say how to tell.  A link can't hold a space, which has to be written %20, so words do.
+    """
+    return not source.startswith("/") and not is_address(source) and len(source.split()) > 1
 
 
 def file_of(link: str) -> str:
