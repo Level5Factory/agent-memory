@@ -10,6 +10,7 @@ import re
 from collections.abc import Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import unquote
 
 VERSION = "0.3"
 STATUSES = ("draft", "stable", "deprecated")
@@ -82,17 +83,22 @@ def read(text: str) -> tuple[dict[str, Any], str]:
 
 
 def problems(fields: Mapping[str, Any], files: Collection[str] | None = None) -> list[str]:
-    """What breaks a rule of the specification.  With the paths of a folder's files, its links are checked too."""
+    """What breaks a rule of the specification.
+
+    With the paths of all files of a folder from its top, such as /notes/a.md, it also looks for the files to which
+    `sources` and `superseded_by` lead, as `file_of` reads these links.  It looks neither for a place in a file, after
+    the sign #, nor for links in the text.
+    """
     fields = given(fields)
     found = []
-    if not isinstance(fields.get("type"), str) or not fields["type"].strip():
+    if not _says(fields.get("type")):
         found.append("type is missing")
     if "generated" in fields:
         found += _signed("generated", fields["generated"], needs_time=False)
     for event in listed(fields, "verified"):
         found += _signed("verified", event, needs_time=True)
     for source in listed(fields, "sources"):
-        if not isinstance(source, dict) or not isinstance(source.get("resource"), str) or not source["resource"]:
+        if not isinstance(source, dict) or not _says(source.get("resource")):
             found.append("a source has no resource")
         elif files is not None:
             found += _link("source", source["resource"], files)
@@ -132,11 +138,13 @@ def current(fields: Mapping[str, Any]) -> list[str]:
     events = listed(fields, "verified")
     if "generated" in given(fields):
         changed = fields["generated"].get("at")
-        if not changed:
-            return []
-        rest = timedelta(days=0 if "T" in changed else 1)
-        events = [event for event in events if moment(event["at"]) - moment(changed) >= rest]
+        events = [event for event in events if changed and is_after(event["at"], changed)]
     return [event["by"] for event in events]
+
+
+def is_after(confirmed: str, changed: str) -> bool:
+    """A confirmation certainly came after a change, or at the same moment."""
+    return moment(confirmed) - moment(changed) >= timedelta(days=0 if "T" in changed else 1)
 
 
 def tier(fields: Mapping[str, Any]) -> str:
@@ -147,13 +155,32 @@ def tier(fields: Mapping[str, Any]) -> str:
     return "machine-confirmed" if by else "unverified"
 
 
+def is_address(link: str) -> bool:
+    """It leads out of the folder, such as https://example.com."""
+    return bool(_ADDRESS.match(link))
+
+
+def file_of(link: str) -> str:
+    """The path of the file that a link leads to: what stands before a ? or #, with a space for %20 and so on.
+
+    It is a ValueError if that is no text in UTF-8, such as %ff, because nobody can say which file is meant.
+    """
+    try:
+        return unquote(re.split("[?#]", link, maxsplit=1)[0], errors="strict")
+    except UnicodeDecodeError:
+        raise ValueError(f"the link {link} is not in UTF-8") from None
+
+
 def _link(what: str, link: str, files: Collection[str]) -> list[str]:
-    """What is wrong with a link: to an address nothing, and to a file, or a place in one, that it is not there."""
-    if _ADDRESS.match(link):
+    """What is wrong with a link: that its file is not there, or was not looked for.  An address is always right."""
+    if is_address(link):
         return []
     if not link.startswith("/"):
         return [f"the {what} {link} was not looked for, because it doesn't start at the top with /"]
-    return [] if link.partition("#")[0] in files else [f"the {what} {link} is not there"]
+    try:
+        return [] if file_of(link) in files else [f"the {what} {link} is not there"]
+    except ValueError as error:
+        return [str(error)]
 
 
 def _json(value: Any, depth: int = 0) -> str:
@@ -194,6 +221,10 @@ def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return dict(pairs)
 
 
+def _says(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _is_moment(value: object) -> bool:
     try:
         return isinstance(value, str) and bool(moment(value))
@@ -202,7 +233,7 @@ def _is_moment(value: object) -> bool:
 
 
 def _signed(name: str, event: object, *, needs_time: bool) -> list[str]:
-    if not isinstance(event, dict) or not isinstance(event.get("by"), str) or not event["by"]:
+    if not isinstance(event, dict) or not _says(event.get("by")):
         return [f"{name} doesn't say by whom"]
     if ("at" in given(event) or needs_time) and not _is_moment(event.get("at")):
         return [f"{name} doesn't say when"]

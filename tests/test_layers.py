@@ -4,6 +4,7 @@ import ast
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,9 @@ def imported(tree: ast.AST) -> set[str]:
             assert node.level == 0, "write imports in full, so that this test can read them"
             assert node.module
             names |= {f"{node.module}.{alias.name}" for alias in node.names}
+        elif isinstance(node, ast.Name | ast.Attribute):
+            name = node.id if isinstance(node, ast.Name) else node.attr
+            assert name not in ("__import__", "import_module"), "write an import that this test can read"
     return names
 
 
@@ -55,7 +59,7 @@ def problems(part: str, code: str) -> list[str]:
             if top not in sys.stdlib_module_names:
                 found.append(f"{part} imports {name}, which is not in the standard library")
         elif other in LAYERS and LAYERS.index(other) >= LAYERS.index(part):
-            found.append(f"{part} imports {other}, which is not below it")
+            found.append(f"{part} imports {other}, which is not above it in the table")
     return found
 
 
@@ -99,12 +103,18 @@ def test_importing_starts_nothing() -> None:
 
 
 @pytest.mark.parametrize(
-    "code",
+    ("code", "event"),
     [
-        "import threading; threading.Thread(target=int).start()",
-        "import subprocess; subprocess.run([sys.executable, '-c', ''])",
-        "import socket; socket.socket().close()",
+        ("import threading; threading.Thread(target=int).start()", "thread"),
+        ("import subprocess; subprocess.run([sys.executable, '-c', ''])", "subprocess.Popen"),
+        ("import socket; socket.socket().close()", "socket.__new__"),
     ],
 )
-def test_a_start_is_noticed(code: str) -> None:
-    assert run(code).returncode == 1
+def test_a_start_is_noticed(code: str, event: str) -> None:
+    done = run(code)
+    assert done.returncode == 1 and event in done.stderr and "Traceback" not in done.stderr
+
+
+def test_the_package_installs_nothing_else() -> None:
+    project = tomllib.loads((SOURCE.parent.parent / "pyproject.toml").read_text("utf-8"))["project"]
+    assert project["dependencies"] == [] and "dependencies" not in project["dynamic"]
