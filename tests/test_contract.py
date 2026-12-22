@@ -1,5 +1,6 @@
 """The in-memory store keeps every promise, and each case catches a store that breaks its promise."""
 
+import re
 from collections.abc import Callable, Collection
 from dataclasses import replace
 from typing import Any
@@ -10,14 +11,13 @@ from agent_memory import contract
 from agent_memory.api import HERE
 from agent_memory.entry import Author, Entry
 from agent_memory.policy import Policy
-from agent_memory.standin import InMemory
-from agent_memory.store import newest_first
+from agent_memory.standin import InMemory, cites
+from agent_memory.store import Scratch, newest_first
 
 
 @pytest.mark.parametrize("case", contract.CASES, ids=lambda case: case.name)
 def test_the_store_in_memory(case: contract.Case) -> None:
-    make: Any = InMemory  # it doesn't have all calls yet
-    case.run(make)
+    case.run(InMemory)
 
 
 def test_what_another_tool_wrote() -> None:
@@ -69,6 +69,42 @@ def without(memory: InMemory, call: str, **values: Any) -> None:
     after(memory, call, lambda answer, *args, **more: replace(answer, **values))
 
 
+@breaks("recorded_events_come_back")
+def forgets_episodes(memory: InMemory) -> None:
+    then(memory, "record", memory.shelf.entries.clear)
+
+
+@breaks("record_takes_any_run_name")
+def mixes_runs_that_differ_in_case(memory: InMemory) -> None:
+    original = memory.record
+    small: Any = lambda events: [{**event, "run": event["run"].lower()} for event in events]  # noqa: E731
+    memory.record = lambda events, author, **more: original(small(events), author, **more)  # type: ignore[method-assign]
+
+
+@breaks("record_keeps_an_event_once")
+def takes_another_event_for_the_same_number(memory: InMemory) -> None:
+    without(memory, "record", problem="")
+
+
+@breaks("record_keeps_an_event_once")
+def refuses_a_batch_that_is_sent_again(memory: InMemory) -> None:
+    def again(kept: Any, events: Any, *args: Any, **more: Any) -> Any:
+        kept_as = memory.shelf.logs.get(events[0]["run"], {}).get(events[0]["seq"])
+        return kept if kept_as == events[0] else replace(kept, problem="another event has this number")
+
+    after(memory, "record", again)
+
+
+@breaks("record_never_stops_a_run")
+def raises_on_a_bad_event(memory: InMemory) -> None:
+    def strict(kept: Any, *args: Any, **more: Any) -> Any:
+        if kept.problem:
+            raise ValueError(kept.problem)
+        return kept
+
+    after(memory, "record", strict)
+
+
 @breaks("a_name_that_fits_in_no_file_is_refused")
 def keeps_whatever_a_call_made(memory: InMemory) -> None:
     memory._keep = memory.shelf.save  # type: ignore[method-assign]
@@ -80,9 +116,46 @@ def lets_nobody_dispute(memory: InMemory) -> None:
     memory._unsettled = lambda *args: "" if not args[3] else original(*args)  # type: ignore[method-assign]
 
 
+@breaks("recall_finds_by_words")
+def shows_no_status(memory: InMemory) -> None:
+    def bare(answer: Any, *args: Any) -> Any:
+        return replace(answer, items=tuple(replace(item, text=item.entry.title) for item in answer.items))
+
+    after(memory, "recall", bare)
+
+
+@breaks("recall_finds_by_words")
+def shows_no_dates(memory: InMemory) -> None:
+    def undated(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=re.sub(r"2026-\S+", "", item.text)) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", undated)
+
+
+@breaks("an_entry_looks_like_no_other")
+def shows_the_body_as_it_is(memory: InMemory) -> None:
+    def bare(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=item.text + "\n" + item.entry.body) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", bare)
+
+
+@breaks("recall_keeps_to_the_budget")
+def ignores_the_budget(memory: InMemory) -> None:
+    original = memory.recall
+    memory.recall = lambda query, budget, reader: original(query, 10**9, reader)  # type: ignore[method-assign]
+
+
+@breaks("recall_keeps_to_the_budget")
+def says_nothing_of_what_it_left_out(memory: InMemory) -> None:
+    without(memory, "recall", left_out=0)
+
+
 @breaks("nothing_found_is_not_a_failure")
 def says_that_nothing_was_found_when_broken(memory: InMemory) -> None:
-    without(memory, "get", problem="")
+    without(memory, "recall", problem="")
 
 
 @breaks("nothing_found_is_not_a_failure")
@@ -93,6 +166,48 @@ def calls_an_empty_answer_a_failure(memory: InMemory) -> None:
 @breaks("nothing_found_is_not_a_failure")
 def calls_an_unknown_id_a_failure(memory: InMemory) -> None:
     after(memory, "explain", lambda answer, *args: answer if answer.entry else replace(answer, problem="no such id"))
+
+
+@breaks("recall_leaves_out_what_no_longer_holds")
+def never_marks_what_was_replaced(memory: InMemory) -> None:
+    def undo(kept: Any, *args: Any, **more: Any) -> Any:
+        for id, entry in memory.shelf.entries.items():
+            if entry.status == "superseded":
+                memory.shelf.entries[id] = replace(entry, status="confirmed")
+        return kept
+
+    after(memory, "settle", undo)
+
+
+@breaks("recall_leaves_out_what_no_longer_holds")
+def revives_a_run_that_goes_on(memory: InMemory) -> None:
+    def revive(kept: Any, *args: Any, **more: Any) -> Any:
+        for id in kept.ids:
+            if id in memory.shelf.entries:
+                memory.shelf.entries[id] = replace(memory.shelf.entries[id], status="assumed")
+        return kept
+
+    after(memory, "record", revive)
+
+
+@breaks("preflight_gives_the_strictest_answer")
+def answers_with_the_mildest_rule(memory: InMemory) -> None:
+    after(memory, "preflight", lambda got, *args: replace(got, answer="warn") if got.answer == "deny" else got)
+
+
+@breaks("preflight_never_passes_unchecked")
+def passes_when_broken(memory: InMemory) -> None:
+    after(memory, "preflight", lambda got, *args: replace(got, answer="clear") if got.answer == "not checked" else got)
+
+
+@breaks("an_unconfirmed_rule_only_warns")
+def lets_a_suggestion_stop_an_action(memory: InMemory) -> None:
+    after(memory, "preflight", lambda got, *args: replace(got, answer="deny") if got.answer == "warn" else got)
+
+
+@breaks("feedback_is_counted")
+def loses_feedback(memory: InMemory) -> None:
+    then(memory, "feedback", memory.shelf.uses.clear)
 
 
 @breaks("get_finds_exactly_the_key")
@@ -151,9 +266,65 @@ def takes_anybody_for_a_person(memory: InMemory) -> None:
     memory.settle = lambda id, status, by, *, at: original(id, status, "human:x", at=at)  # type: ignore[method-assign]
 
 
+@breaks("consolidating_never_changes_an_episode")
+def rewrites_episodes(memory: InMemory) -> None:
+    def shorten(kept: Any) -> Any:
+        for id, entry in memory.shelf.entries.items():
+            memory.shelf.entries[id] = replace(entry, body="a summary")
+        return kept
+
+    after(memory, "consolidate", shorten)
+
+
+@breaks("a_purge_leaves_nothing")
+def purges_only_what_was_named(memory: InMemory) -> None:
+    original = memory.purge
+
+    def purge(ids: Any, by: str) -> Any:
+        others = {id: entry for id, entry in memory.shelf.entries.items() if id not in ids}
+        kept = original(ids, by)
+        memory.shelf.entries |= others if kept.ids else {}
+        return kept
+
+    memory.purge = purge  # type: ignore[method-assign]
+
+
+@breaks("a_purge_leaves_nothing")
+def keeps_the_id_of_what_was_purged(memory: InMemory) -> None:
+    memory.shelf.tied = lambda ids: []  # type: ignore[method-assign]
+
+
+@breaks("a_purge_leaves_nothing")
+def forgets_that_something_was_purged(memory: InMemory) -> None:
+    then(memory, "purge", memory.shelf.gone.clear)
+
+
+@breaks("a_purge_takes_no_decision_along_unasked")
+def purges_everything_unasked(memory: InMemory) -> None:
+    original = memory.purge
+
+    def purge(ids: Any, by: str) -> Any:
+        return original([*ids, *(id for id, each in memory.shelf.entries.items() if cites(each, ids))], by)
+
+    memory.purge = purge  # type: ignore[method-assign]
+
+
 @breaks("an_unlisted_vendor_gets_nothing")
 def serves_every_vendor(memory: InMemory) -> None:
     memory.policy = Policy(("Example Labs", "Other Labs"))
+
+
+@breaks("a_secret_is_never_kept")
+def keeps_secrets_in_events(memory: InMemory) -> None:
+    original = memory.record
+
+    def record(events: Any, author: Any, **more: Any) -> Any:
+        kept = original(events, author, **more)
+        for id in kept.ids:
+            memory.shelf.logs[id] = {event["seq"]: event for event in events}
+        return kept
+
+    memory.record = record  # type: ignore[method-assign]
 
 
 @breaks("a_secret_is_never_kept")
@@ -175,8 +346,33 @@ def shows_what_cites_a_local_entry(memory: InMemory) -> None:
 
 
 @breaks("local_only_stays_here")
+def misses_a_mark_that_comes_later(memory: InMemory) -> None:
+    original = memory.record
+
+    def record(events: Any, author: Any, *, local_only: bool = False) -> Any:
+        return original(events, author, local_only=local_only and events[0]["run"] not in memory.shelf.logs)
+
+    memory.record = record  # type: ignore[method-assign]
+
+
+@breaks("local_only_stays_here")
 def shows_the_ids_of_local_entries(memory: InMemory) -> None:
     memory._view = lambda entry, hidden: entry  # type: ignore[method-assign]
+
+
+@breaks("local_only_stays_here")
+def says_how_many_hidden_entries_match(memory: InMemory) -> None:
+    def count(answer: Any, query: str, budget: int, reader: Any) -> Any:
+        hidden = [memory.shelf.entries[id] for id in memory._hidden(reader)]
+        return replace(answer, left_out=answer.left_out + sum(query in entry.title.lower() for entry in hidden))
+
+    after(memory, "recall", count)
+
+
+@breaks("the_scratchpad_ends_with_the_session")
+def keeps_working_values(memory: InMemory) -> None:
+    memory.scratchpad = Scratch(now=lambda: 0.0)
+    memory.scratchpad.clear = lambda session: None  # type: ignore[method-assign]
 
 
 def test_every_case_has_a_fault() -> None:
@@ -185,7 +381,7 @@ def test_every_case_has_a_fault() -> None:
 
 @pytest.mark.parametrize(("name", "change"), [(name, change) for name, all in FAULTS.items() for change in all])
 def test_a_fault_is_caught(name: str, change: Change) -> None:
-    def make(vendors: Collection[str] | None, *, broken: bool = False) -> Any:  # it doesn't have all calls yet
+    def make(vendors: Collection[str] | None, *, broken: bool = False) -> InMemory:
         memory = InMemory(vendors, broken=broken)
         change(memory)
         return memory

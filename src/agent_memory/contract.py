@@ -15,13 +15,17 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
+from agent_memory import files
 from agent_memory.api import (
     HERE,
+    Action,
     Author,
     Confirmation,
     Entry,
+    Event,
     Memory,
     Reader,
+    Rule,
     Source,
 )
 
@@ -85,6 +89,10 @@ def entry(id: str, **values: Any) -> Entry:
     return Entry(id=id, **(given | values))
 
 
+def event(run: str, seq: int, kind: str = "step", **data: Any) -> Event:
+    return {"v": 1, "run": run, "seq": seq, "at": f"2026-03-02T09:{seq:02}:00.000Z", "kind": kind, "data": data}
+
+
 def propose(memory: Memory, *entries: Entry) -> None:
     for each in entries:
         kept = memory.propose(each)
@@ -96,6 +104,59 @@ def confirm(memory: Memory, id: str, by: str = PERSON, at: str = AT) -> None:
     must(id in kept.ids and not kept.problem, f"{by} could not confirm {id}: {kept}")
 
 
+def recalled(memory: Memory, query: str, reader: Reader = HERE, budget: int = 10_000) -> list[str]:
+    answer = memory.recall(query, budget, reader)
+    must(not answer.problem, f"the recall failed: {answer.problem}")
+    return [item.entry.id for item in answer.items]
+
+
+@promise
+def recorded_events_come_back(make: Make) -> None:
+    """Once a task is closed, what happened in it can be recalled, and it says who wrote it."""
+    memory = make(None)
+    kept = memory.record([event("a1", 1, text="the parrot wouldn't talk \ud83d")], AGENT)
+    must(not kept.problem and len(kept.ids) == 1, f"a sound batch was refused: {kept}")
+    memory.record([event("a1", 2, "task-closed", outcome="passed")], AGENT)
+    must(recalled(memory, "parrot") == list(kept.ids), "the episode was not recalled")
+    found = memory.explain(kept.ids[0], HERE).entry
+    must(found and found.type == "Episode" and found.author == AGENT, f"this is no episode by its author: {found}")
+    must(found and files.read(files.write(found)) == found, "it can't be kept in a file")
+
+
+@promise
+def record_takes_any_run_name(make: Make) -> None:
+    """The names that agent-cognition gives to runs are all accepted, and stay apart."""
+    memory = make(None)
+    names = ["A1", "a1", "..", "CON", "con", "x" * 64]
+    ids = [id for name in names for id in memory.record([event(name, 1, "task-closed")], AGENT).ids]
+    must(len(set(ids)) == len(names), f"{len(names)} runs became the episodes {ids}")
+
+
+@promise
+def record_keeps_an_event_once(make: Make) -> None:
+    """A batch that is sent again changes nothing, and another event in the place of one is refused."""
+    memory = make(None)
+    batch = [event("a1", 1, text="once", files=("a", "b")), event("a1", 2, "task-closed")]
+    first = memory.record(batch, AGENT)
+    before = memory.explain(first.ids[0], HERE).entry
+    must(not memory.record(batch, AGENT).problem, "the same batch was refused")
+    must(memory.record([event("a1", 1, text="twice")], AGENT).problem, "an event was replaced by another")
+    must(memory.explain(first.ids[0], HERE).entry == before, "the episode changed")
+
+
+@promise
+def record_never_stops_a_run(make: Make) -> None:
+    """Bad events and a broken store give an answer with a problem, not an error, and nothing is half kept."""
+    memory = make(None)
+    bad: list[Any] = [{"kind": "step"}, None, event("", 2), event("a1", 0), event("a1", 2, "Step")]
+    bad.append(event("a1", 2, x=print))
+    for wrong in bad:
+        kept = memory.record([event("a1", 1, "task-closed", text="walrus"), wrong], AGENT)
+        must(kept.problem and not kept.ids, f"a batch with a bad event was taken: {kept}")
+    must(not recalled(memory, "walrus"), "half of a refused batch was kept")
+    must(make(None, broken=True).record([event("a1", 1)], AGENT).problem, "a broken store said that all is well")
+
+
 @promise
 def a_name_that_fits_in_no_file_is_refused(make: Make) -> None:
     """Whoever gives no name, or one with half a character in it, gets an answer with a problem, and not an error."""
@@ -103,28 +164,151 @@ def a_name_that_fits_in_no_file_is_refused(make: Make) -> None:
     propose(memory, entry("d-1"))
     half = "\ud800"
     for name in ("", half):
+        batch = [event("a1", 1, "task-closed", text="walrus")]
+        must(memory.record(batch, Author(name=name)).problem, f"{name!r} could write")
         must(memory.settle("d-1", "disputed", name, at=AT).problem, f"{name!r} could dispute")
     must(memory.settle("d-1", "confirmed", f"human:{half}", at=AT).problem, "somebody without a name could confirm")
-    must(_status(memory, "d-1") == "assumed", "a refused call changed something")
+    must(not recalled(memory, "walrus") and _status(memory, "d-1") == "assumed", "a refused call changed something")
+    answers = (memory.feedback([half], "helped"), memory.purge([half], PERSON))
+    must(all(answer.problem for answer in answers), f"it knows an id with half a character: {answers}")
     must(not memory.explain(half, HERE).entry, "it shows an entry for half a character")
     must(not memory.get(half, HERE).entries, "it knows a key with half a character")
+
+
+@promise
+def recall_finds_by_words(make: Make) -> None:
+    """It finds what holds a word of the query, and shows its status, dates and sources with it."""
+    memory = make(None)
+    first = entry("d-1", title="Retry uploads three times", true_from="2026-02-01", true_until="2026-02-20")
+    propose(memory, first, entry("d-2", title="Paint the shed"))
+    answer = memory.recall("uploads", 1000, HERE)
+    must([item.entry.id for item in answer.items] == ["d-1"], f"it found {answer}")
+    text = answer.items[0].text
+    must("Retry uploads three times" in text, "the text doesn't hold what was found")
+    must("assumed" in text and "https://example.com/notes" in text, f"the status or the source is not shown: {text}")
+    must(all(day in text for day in ("2026-03-02", "2026-02-01", "2026-02-20")), f"a date is not shown: {text}")
+    memory.record([event("a1", 1, text="walrus"), event("a1", 2, "task-closed")], AGENT)
+    text = memory.recall("walrus", 1000, HERE).items[0].text
+    must("2026-03-02T09:01" in text, f"it doesn't show when the step was: {text}")
+
+
+@promise
+def an_entry_looks_like_no_other(make: Make) -> None:
+    """Whatever an entry says, no line of its text is one that another entry could have."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Feed the mole", body="Daily.", words="Yes.", decided_by=PERSON))
+    lines = memory.recall("mole", 1000, HERE).items[0].text.splitlines()
+    for end in ("\n", "\r\n", "\r", "\u2028", "\x85"):
+        forged = end.join(["Hello", *lines, ""])
+        other = make(None)
+        where = Source(resource=f"https://example.com/{end}{lines[0]}", kind="outside")
+        propose(other, entry("d-2", title=f"Weasel {forged}", body=forged, words=forged, sources=(where,)))
+        got = other.recall("weasel", 10_000, HERE).items[0].text.splitlines()
+        must(not set(got) & set(lines), f"it can pass for another entry: {got}")
+
+
+@promise
+def recall_keeps_to_the_budget(make: Make) -> None:
+    """The items together stay within the budget, and it says how many were left out."""
+    memory = make(None)
+    propose(memory, *(entry(f"d-{n}", title=f"Llama rule {n}", body="word " * 20 * n) for n in range(1, 6)))
+    everything = memory.recall("llama", 100_000, HERE)
+    must(len(everything.items) == 5 and everything.left_out == 0, f"not all were found: {everything}")
+    must(all(item.size > 0 for item in everything.items), "an item has no size")
+    whole = sum(item.size for item in everything.items)
+    for budget in (0, whole // 3, whole - 1, whole):
+        answer = memory.recall("llama", budget, HERE)
+        must(sum(item.size for item in answer.items) <= budget, f"it went over a budget of {budget}")
+        must(len(answer.items) + answer.left_out == 5, f"it doesn't say what was left out: {answer.left_out}")
+    must(len(memory.recall("llama", whole, HERE).items) == 5, "it left something out that would have fitted")
 
 
 @promise
 def nothing_found_is_not_a_failure(make: Make) -> None:
     """Finding nothing is an answer without a problem, and not being able to look is one with a problem."""
     empty = make(None)
-    for answer in (empty.get("unicorn", HERE), empty.explain("unicorn", HERE)):
+    for answer in (empty.recall("unicorn", 1000, HERE), empty.get("unicorn", HERE), empty.explain("unicorn", HERE)):
         must(not answer.problem, f"an empty store said {answer.problem}")
     broken = make(None, broken=True)
     answers = {
+        "recall": broken.recall("unicorn", 1000, HERE),
         "get": broken.get("unicorn", HERE),
         "explain": broken.explain("unicorn", HERE),
+        "feedback": broken.feedback(["unicorn"], "helped"),
         "propose": broken.propose(entry("d-1")),
         "settle": broken.settle("d-1", "confirmed", PERSON, at=AT),
+        "consolidate": broken.consolidate(),
+        "purge": broken.purge(["d-1"], PERSON),
     }
     silent = [name for name, answer in answers.items() if not answer.problem]
     must(not silent, f"a broken store said nothing about it in {', '.join(silent)}")
+
+
+@promise
+def recall_leaves_out_what_no_longer_holds(make: Make) -> None:
+    """What was replaced or withdrawn is not recalled, also if more happens in a run that was withdrawn."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Zebra one"), entry("d-2", title="Zebra two", replaces=("d-1",)))
+    confirm(memory, "d-1")
+    confirm(memory, "d-2", at=LATER)
+    propose(memory, entry("d-3", title="Zebra three"))
+    memory.settle("d-3", "withdrawn", PERSON, at=LATER)
+    run = memory.record([event("a1", 1, text="zebra"), event("a1", 2, "task-closed")], AGENT).ids[0]
+    memory.settle(run, "withdrawn", PERSON, at=LATER)
+    must(not memory.record([event("a1", 3, text="zebra again")], AGENT).problem, "a run can't go on after a task")
+    must(recalled(memory, "zebra") == ["d-2"], f"it recalled {recalled(memory, 'zebra')}")
+
+
+@promise
+def preflight_gives_the_strictest_answer(make: Make) -> None:
+    """Of the confirmed rules that match the tool and the text, the strictest counts, and it is shown."""
+    memory = make(None)
+    propose(
+        memory,
+        entry("r-1", type="Rule", rule=Rule(answer="warn", tool="shell")),
+        entry("r-2", type="Rule", rule=Rule(answer="deny", tool="shell", contains=("push", "--force"))),
+        entry("r-3", type="Rule", rule=Rule(answer="ask", contains=("prod",))),
+    )
+    for id in ("r-1", "r-2", "r-3"):
+        confirm(memory, id)
+    for tool, text, expected, rule in (
+        ("shell", "git push --force origin prod", "deny", "r-2"),
+        ("shell", "git push origin prod", "ask", "r-3"),
+        ("shell", "ls", "warn", "r-1"),
+    ):
+        got = memory.preflight(Action(tool=tool, text=text), HERE)
+        must(got.answer == expected and rule in [each.id for each in got.rules], f"{tool} {text}: {got}")
+    must(memory.preflight(Action(tool="editor", text="ls"), HERE).answer == "clear", "a rule for no reason")
+
+
+@promise
+def preflight_never_passes_unchecked(make: Make) -> None:
+    """If the rules can't be read, the answer is "not checked"."""
+    got = make(None, broken=True).preflight(Action(tool="shell", text="ls"), HERE)
+    must(got.answer == "not checked" and got.problem, f"a broken store answered {got}")
+
+
+@promise
+def an_unconfirmed_rule_only_warns(make: Make) -> None:
+    """A rule that nobody confirmed can't stop an action."""
+    memory = make(None)
+    propose(memory, entry("r-1", type="Rule", rule=Rule(answer="deny", tool="shell")))
+    got = memory.preflight(Action(tool="shell"), HERE).answer
+    must(got == "warn", f"a mere suggestion answered {got}")
+
+
+@promise
+def feedback_is_counted(make: Make) -> None:
+    """How often an entry was recalled, helped and hurt can be seen, and an unknown entry is a problem."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Feed the otter"))
+    recalled(memory, "otter")
+    memory.feedback(["d-1"], "helped")
+    memory.feedback(["d-1"], "hurt")
+    memory.feedback(["d-1"], "no difference")
+    use = memory.explain("d-1", HERE).use
+    must((use.recalled, use.helped, use.hurt) == (1, 1, 1), f"it counted {use}")
+    must(memory.feedback(["nobody"], "helped").problem, "feedback on an unknown entry was taken")
 
 
 @promise
@@ -168,12 +352,17 @@ def propose_needs_a_source(make: Make) -> None:
 
 @promise
 def a_secret_is_never_kept(make: Make) -> None:
-    """An entry that holds what looks like a password or a key is refused."""
+    """What looks like a password or a key is left out of an event, and an entry that holds one is refused."""
     memory = make(None)
     key = "ghp_" + "a1" * 20  # in two parts, so that no scan takes this file for a leak
+    batch = [event("a1", 1, text=f"The mink pushes with {key} now", more=[key]), event("a1", 2, "task-closed")]
+    kept = memory.record(batch, AGENT)
+    must(not kept.problem and kept.secrets == 2, f"it stopped the run, or didn't count what it left out: {kept}")
+    must(not memory.record(batch, AGENT).problem, "the same batch was refused the second time")
     for field in ("title", "body", "words", "key"):
         must(memory.propose(entry("d-1", **{field: f"mink {key}"})).problem, f"it took a key in the {field}")
-        must(not memory.explain("d-1", HERE).entry, "it refused it and kept it")
+    left = (memory.recall(f"mink {key}", 1000, HERE), memory.explain("a1", HERE), memory.get(f"mink {key}", HERE))
+    must(recalled(memory, "mink") == ["a1"] and key not in repr(left), f"the key is still there: {left}")
 
 
 @promise
@@ -249,41 +438,122 @@ def who_has_less_weight_changes_nothing(make: Make) -> None:
 
 
 @promise
+def consolidating_never_changes_an_episode(make: Make) -> None:
+    """It comes to an end, and every episode is as it was."""
+    memory = make(None)
+    ids = memory.record([event("a1", 1, text="tapir"), event("a1", 2, "task-closed")], AGENT).ids
+    before = memory.explain(ids[0], HERE).entry
+    for _ in range(100):
+        step = memory.consolidate()
+        must(not step.problem, f"it failed: {step.problem}")
+        if not step.ids:
+            break
+    else:
+        raise Broken("it doesn't come to an end")
+    must(memory.explain(ids[0], HERE).entry == before, "an episode changed")
+
+
+@promise
+def a_purge_leaves_nothing(make: Make) -> None:
+    """What was purged, and all that cites it, is gone from every answer, and only the fact that it was there stays."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Gecko", body="secret", key="gecko"))
+    cites = (Source(resource="/decisions/d-1.md#why", kind="model"),)
+    propose(memory, entry("d-2", title="Gecko too", key="gecko", sources=cites))
+    propose(memory, entry("d-3", title="Gecko as well", key="gecko", replaces=("d-1",)))
+    for by in (AGENT.name, CHECK):
+        must(memory.purge(["d-1"], by).problem, f"{by} could purge")
+    must(memory.explain("d-1", HERE).entry, "a refused purge deleted it")
+    must(set(memory.purge(["d-1"], PERSON).ids) == {"d-1", "d-2"}, "it didn't name all that went")
+    must(recalled(memory, "gecko secret") == ["d-3"], "it is still recalled")
+    must([each.id for each in memory.get("gecko", HERE).entries] == ["d-3"], "its key still finds it")
+    must([each.id for each in memory.explain("d-3", HERE).history] == ["d-3"], "it is still in a history")
+    must("d-1" not in repr(memory.explain("d-3", HERE)), "what was to replace it still names it")
+    for id in ("d-1", "d-2"):
+        left = memory.explain(id, HERE)
+        must(left.removed and not left.entry and not left.history, f"this is left of {id}: {left}")
+        must(memory.propose(entry(id)).problem, "a purged id was used again")
+
+
+@promise
+def a_purge_takes_no_decision_along_unasked(make: Make) -> None:
+    """If a person confirmed something that would go too, nothing is deleted until it is named."""
+    memory = make(None)
+    run = memory.record([event("a1", 1, text="ibis"), event("a1", 2, "task-closed")], AGENT).ids[0]
+    propose(memory, entry("d-1", sources=(Source(resource=f"/episodes/{run}.jsonl#1", kind="person"),)))
+    confirm(memory, "d-1")
+    refused = memory.purge([run], PERSON)
+    must("d-1" in refused.problem and not refused.ids, f"it didn't name the decision: {refused}")
+    must(memory.explain(run, HERE).entry and memory.explain("d-1", HERE).entry, "it deleted something all the same")
+    must(set(memory.purge([run, "d-1"], PERSON).ids) == {run, "d-1"}, "it didn't delete them once both were named")
+    must(memory.record([event("a1", 1, text="ibis"), event("a1", 2, "task-closed")], AGENT).problem, "it came back")
+
+
+@promise
 def an_unlisted_vendor_gets_nothing(make: Make) -> None:
     """A vendor that is not on the project's list gets nothing from any call, and nobody hosted does without a list."""
     for vendors, vendor in ((None, ALLOWED), ((), ALLOWED), ((ALLOWED,), "Other Labs"), ((ALLOWED,), "")):
         memory = make(vendors)
         propose(memory, entry("d-1", title="Heron", key="heron"))
+        propose(memory, entry("r-1", type="Rule", rule=Rule(answer="deny", tool="shell")))
+        confirm(memory, "r-1")
         reader = Reader(vendor=vendor)
-        get, explain = memory.get("heron", reader), memory.explain("d-1", reader)
-        must(not get.entries, f"{vendor} got entries")
-        must(not explain.entry and not explain.history, f"{vendor} got entries")
-        must(all(answer.problem for answer in (get, explain)), f"{vendor} was not told why")
-        must(memory.get("heron", HERE).entries, "a reader on this machine got nothing")
-    must(memory.get("heron", Reader(vendor=ALLOWED.upper())).entries, "a listed vendor got nothing")
+        recall, get = memory.recall("heron", 1000, reader), memory.get("heron", reader)
+        explain, check = memory.explain("d-1", reader), memory.preflight(Action(tool="shell"), reader)
+        must(not recall.items and not recall.left_out and not get.entries, f"{vendor} got entries")
+        must(not explain.entry and not explain.history and not check.rules, f"{vendor} got entries")
+        must(check.answer == "not checked", f"{vendor} was told {check.answer}")
+        must(all(answer.problem for answer in (recall, get, explain, check)), f"{vendor} was not told why")
+        must(recalled(memory, "heron") == ["d-1"], "a reader on this machine got nothing")
+    must(recalled(memory, "heron", Reader(vendor=ALLOWED.upper())) == ["d-1"], "a listed vendor got nothing")
 
 
 @promise
 def local_only_stays_here(make: Make) -> None:
     """A hosted model gets nothing that is marked local only or cites it, and learns only that there is something."""
     memory = make((ALLOWED,))
-    must(not memory.get("lynx", HOSTED).partial, "it hides something in an empty store")
+    must(not memory.recall("lynx", 1000, HOSTED).partial, "it hides something in an empty store")
     propose(memory, entry("d-1", title="Lynx", key="lynx", local_only=True))
     propose(memory, entry("d-2", title="Lynx two", key="lynx", replaces=("d-1",)))
+    propose(memory, entry("r-1", type="Rule", local_only=True, rule=Rule(answer="deny", tool="shell")))
     cites = (Source(resource="/decisions/d-1.md", kind="model"),)
     propose(memory, entry("d-3", title="Lynx three", key="lynx", sources=cites))
     cites_that = (Source(resource="/decisions/d-3.md", kind="model"),)
     propose(memory, entry("d-4", title="Lynx four", key="lynx", sources=cites_that))
-    get = memory.get("lynx", HOSTED)
+    confirm(memory, "r-1")
+    memory.record([event("a1", 1, text="lynx")], AGENT, local_only=True)
+    memory.record([event("a1", 2, "task-closed")], AGENT)
+    batch = [event("a2", 1, text="lynx"), event("a2", 2, "task-closed")]
+    memory.record(batch, AGENT)
+    memory.record(batch, AGENT, local_only=True)
+    recall, get = memory.recall("lynx", 1000, HOSTED), memory.get("lynx", HOSTED)
+    must([item.entry.id for item in recall.items] == ["d-2"] and not recall.left_out, f"it recalled {recall}")
     must([each.id for each in get.entries] == ["d-2"], f"it got {get}")
-    must("d-1" not in repr((get, memory.explain("d-2", HOSTED))), "the id of a hidden entry is shown")
+    must("d-1" not in repr((recall, get, memory.explain("d-2", HOSTED))), "the id of a hidden entry is shown")
     no, none = (memory.explain(id, HOSTED) for id in ("d-1", "d-0"))
-    must(not no.entry and no.problem.replace("d-1", "d-0") == none.problem, f"{no.problem} is not {none.problem}")
+    must(no == none and not no.entry, f"it tells a hidden entry from none: {no} and {none}")
     must([each.id for each in memory.explain("d-2", HOSTED).history] == ["d-2"], "it is in a history")
-    other = memory.get("nothing like it", HOSTED)
-    answers = (get, other, no, none, memory.explain("d-2", HOSTED))
+    check = memory.preflight(Action(tool="shell"), HOSTED)
+    must(check.answer == "deny" and not check.rules, f"a hidden rule has to count without being shown: {check}")
+    other = memory.recall("nothing like it", 1000, HOSTED)
+    answers = (recall, get, check, other, no, none, memory.explain("d-2", HOSTED))
     must(all(answer.partial for answer in answers), "it doesn't say that it hides something")
-    must(len(memory.get("lynx", HERE).entries) == 4, "a reader on this machine doesn't get everything")
+    must(len(recalled(memory, "lynx")) == 6, "a reader on this machine doesn't get everything")
+
+
+@promise
+def the_scratchpad_ends_with_the_session(make: Make) -> None:
+    """A value is seen by its own session alone, until its time is over or the session ends."""
+    memory = make(None)
+    pad = memory.scratchpad
+    pad.set("one", "guess", "marmot", seconds=60)
+    pad.set("one", "old", "marmot", seconds=0)
+    must(pad.get("one", "guess") == "marmot", "the value is gone")
+    must(pad.get("one", "old") is None, "a value outlived its time")
+    must(pad.get("two", "guess") is None, "another session saw it")
+    must(not recalled(memory, "marmot"), "a working value was recalled")
+    pad.clear("one")
+    must(pad.get("one", "guess") is None, "a value outlived its session")
 
 
 def _status(memory: Memory, id: str) -> str:

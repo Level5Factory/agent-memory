@@ -100,6 +100,7 @@ class Kept(Answer):
     """What a call wrote, changed or removed.  With a problem it is empty: a call is done whole or not at all."""
 
     ids: tuple[str, ...] = ()
+    secrets: int = 0  # how many passwords and keys were left out of the events
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -165,14 +166,17 @@ class Memory(Protocol):
         """Add what happened to the episodes, and answer with their ids.
 
         It never raises an error, so it can't stop a run.  An event that is there already is kept once, so a batch can
-        be sent again.  Once a `task-closed` event is in, the episode can be recalled.
+        be sent again.  Once a `task-closed` event is in, the episode can be recalled.  What looks like a password or a
+        key is left out of the events before they are written.
         """
 
     def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
         """The most useful entries for a query, which together stay within the budget in tokens.
 
-        Only what holds now: nothing that was superseded, withdrawn or archived.  Each text shows the entry's status and
-        sources, and nothing that an entry says can look like another entry.
+        Of an episode, the text shows only the events that fit the query.
+
+        Only what holds now: nothing that was superseded, withdrawn or archived.  Each text shows the entry's status,
+        dates and sources, and nothing that an entry says can look like another entry.
 
         This holds for every call with a reader: a hosted one gets nothing at all if its vendor is not on the project's
         list, and never an entry that is marked local only or cites one that is, nor its id.

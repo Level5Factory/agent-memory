@@ -74,7 +74,7 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 - **Our keys start with `x-agent-memory-`.** OKF promises never to define an `x-` key, and tells tools to keep keys they don't know. Version 0.3 puts off time ranges to a later version. Once OKF has them, memory uses its fields.
 - **Only a person's real confirmation writes `human:`** in `verified`, because OKF tools show such an entry as reviewed by a person.
 - **A file of another tool may have any type, and any name that is safe on every system.** What it doesn't say, such as when it was last changed, stays unknown and is never made up. A new entry has to say it. The same holds for a source that is only described in words, such as "all queries in project X": it is kept, and a new entry needs one that can be followed.
-- **An episode is two files.** The raw events are JSON Lines, which OKF calls an asset. The entry beside them is written when the session closes, and points to them.
+- **An episode is two files.** The raw events are JSON Lines, which OKF calls an asset. The entry beside them says who wrote them, from when to when the run lasted, and whether it is local only.
 - **There is one `index.md`, written once.** OKF also allows an index in every folder and a `log.md`. Every session would change those and merges would clash, so only an export has them.
 - **The core needs no YAML library.** It writes each value as JSON, which is valid YAML, and reads that and plain words. It reports any other line as not read, and never guesses. An optional extra reads all of YAML.
 - **Skills stay in the Agent Skills format.** OKF tools pass over a `SKILL.md`, because it has no `type`. An OKF entry beside it holds its status and sources.
@@ -116,8 +116,8 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 
 | Call | What it does | Promise |
 | --- | --- | --- |
-| `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. |
-| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status and sources | Never exceeds the budget by its own estimate |
+| `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out. |
+| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. | Never exceeds the budget by its own estimate |
 | `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, under 10 ms. A rule that nobody confirmed can only warn. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, the current one first | Always the same order, and withdrawn entries are marked |

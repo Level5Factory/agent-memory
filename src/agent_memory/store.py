@@ -4,26 +4,49 @@ A shelf only keeps and finds things.  All rules are here, so that they are writt
 """
 
 import functools
-from collections.abc import Callable, Collection, Iterable, Sequence
+import hashlib
+import json
+import re
+import time
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import UTC
 from typing import Any, Concatenate, ParamSpec, Protocol, TypeVar, get_args
 
 from agent_memory import files, scan
 from agent_memory.api import (
+    Action,
     Answer,
+    Author,
     Confirmation,
     Entry,
+    Event,
     Explained,
     Found,
+    Item,
     Kept,
+    Outcome,
+    Preflight,
     Reader,
+    Recalled,
     Settled,
+    Source,
+    Use,
+    size,
 )
-from agent_memory.entry import missing, overlap, problems, weight
+from agent_memory.entry import is_id, missing, overlap, problems, weight
 from agent_memory.files import successor
 from agent_memory.okf import moment
 from agent_memory.policy import Policy
+
+HOLDS = ("confirmed", "assumed", "disputed")
+STRICTEST = ("deny", "ask", "warn")
+CLOSED = "task-closed"
+LONG = 600  # letters of an event that are shown in one piece
+ENOUGH = 20  # entries in a row that don't fit, before the search for smaller ones ends
+_RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
+_KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
@@ -33,15 +56,36 @@ class Refused(Exception):
     """Why a call could not be done."""
 
 
+@dataclass(frozen=True)
+class Hit:
+    """A piece that a search found: an event of an episode, or any other entry as a whole."""
+
+    id: str
+    place: int  # among the pieces of its entry
+    text: str
+
+
 class Shelf(Protocol):
-    """Where entries are kept.  A method that can't do its work raises Refused."""
+    """Where entries, and the logs of runs, are kept.  A method that can't do its work raises Refused."""
 
     def use(self) -> AbstractContextManager[None]:
         """Nobody else changes anything as long as this lasts.  Everything below happens within it."""
 
     def get(self, id: str) -> Entry | None: ...
 
+    def log(self, id: str) -> Mapping[int, Event]:
+        """The events of an episode by their number."""
+
+    def is_gone(self, id: str) -> bool:
+        """It was purged."""
+
     def with_key(self, key: str) -> Iterable[Entry]: ...
+
+    def rules(self) -> Iterable[Entry]:
+        """Every entry with a rule.  Refused if one of them can't be read."""
+
+    def tied(self, ids: Collection[str]) -> Iterable[Entry]:
+        """The entries that name one of these as what they replace, or as what replaced them."""
 
     def local_only(self) -> Collection[str]:
         """The ids of the entries that are marked local only."""
@@ -49,8 +93,24 @@ class Shelf(Protocol):
     def citing(self, ids: Collection[str]) -> set[str]:
         """These ids, and those of all that cites one of them, directly or through others."""
 
-    def save(self, entries: Iterable[Entry]) -> None:
-        """Keep these entries, all of them or none."""
+    def search(self, words: Collection[str]) -> Iterable[Hit]:
+        """The pieces that hold one of the words, the best first."""
+
+    def save(
+        self,
+        entries: Iterable[Entry] = (),
+        events: Mapping[str, Sequence[Event]] | None = None,
+        gone: Collection[str] = (),
+    ) -> None:
+        """Keep these entries, add these events to their logs, and purge these ids.  All of it is done, or nothing."""
+
+    def used(self, id: str) -> Use: ...
+
+    def count(self, uses: Mapping[str, Use]) -> None:
+        """Keep how often entries were used."""
+
+    def unread(self) -> int:
+        """How many entries can't be read, so that they are missing in every answer."""
 
 
 def call(failed: Callable[[str], A]) -> Callable[[Callable[Concatenate[Any, P], A]], Callable[Concatenate[Any, P], A]]:
@@ -76,6 +136,99 @@ class Store:
     def __init__(self, shelf: Shelf, policy: Policy) -> None:
         self.shelf = shelf
         self.policy = policy
+        self.scratchpad = Scratch()
+
+    @call(lambda problem: Kept(problem=problem))
+    def record(self, events: Sequence[Event], author: Author, *, local_only: bool = False) -> Kept:
+        new: dict[str, dict[int, Event]] = {}
+        logs: dict[str, Mapping[int, Event]] = {}
+        secrets = 0
+        for place, event in enumerate(events, 1):
+            wrong = event_problem(event)
+            if not wrong:
+                id, seq = episode_id(event["run"]), event["seq"]
+                ours: Event = json.loads(json.dumps(event))  # a copy, whatever happens to theirs
+                ours["data"], count = scan.cleaned(ours["data"])
+                secrets += count
+                if id not in logs:
+                    logs[id] = self.shelf.log(id)
+                before = logs[id].get(seq) or new.get(id, {}).get(seq)
+                if before and before != ours:
+                    wrong = f"run {event['run']} has another event with the number {seq}"
+                elif self.shelf.is_gone(id):
+                    wrong = f"run {event['run']} was purged"
+                elif not logs[id] and self.shelf.get(id):
+                    wrong = f"another entry has the id {id}"
+                new.setdefault(id, {})[seq] = ours
+            if wrong:
+                raise Refused(f"event {place} of the batch: {wrong}")
+        entries = [self._episode(id, logs[id], added, author, local_only) for id, added in new.items()]
+        more = {id: [added[seq] for seq in sorted(added) if seq not in logs[id]] for id, added in new.items()}
+        self._keep(entries, {id: added for id, added in more.items() if added})
+        return Kept(ids=tuple(new), secrets=secrets)
+
+    @call(lambda problem: Recalled(problem=problem))
+    def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
+        self._admit(reader)
+        hidden = self._hidden(reader)
+        hits = [hit for hit in self.shelf.search(words(query)) if hit.id not in hidden]
+        entries: dict[str, Entry] = {}
+        chosen: dict[str, dict[int, str]] = {}
+        items: dict[str, Item] = {}
+        left, misses = budget, 0
+        for hit in hits:
+            if misses == ENOUGH:
+                break
+            if hit.id not in entries:
+                entries[hit.id] = self._view(self._entry(hit.id), hidden)
+            pieces = chosen.get(hit.id, {}) | {hit.place: hit.text}
+            text = shown(entries[hit.id], [pieces[place] for place in sorted(pieces)])
+            need = size(text + "\n\n") - (items[hit.id].size if hit.id in items else 0)
+            if need > left:
+                misses += 1
+                continue
+            left, misses = left - need, 0
+            chosen[hit.id] = pieces
+            items[hit.id] = Item(entry=entries[hit.id], text=text, size=size(text + "\n\n"))
+        uses = {id: self.shelf.used(id) for id in items}
+        self.shelf.count({id: replace(use, recalled=use.recalled + 1) for id, use in uses.items()})
+        return Recalled(
+            items=tuple(items.values()),
+            left_out=len({hit.id for hit in hits}) - len(items),
+            partial=bool(hidden),
+            problem=self._missing(),
+        )
+
+    @call(lambda problem: Preflight(answer="not checked", problem=problem))
+    def preflight(self, action: Action, reader: Reader) -> Preflight:
+        self._admit(reader)
+        matching = [
+            (entry.rule.answer if entry.status == "confirmed" else "warn", entry)
+            for entry in newest_first(self.shelf.rules())
+            if entry.rule
+            and entry.status in HOLDS
+            and entry.rule.tool in ("", action.tool)
+            and all(text in action.text for text in entry.rule.contains)
+        ]
+        hidden = self._hidden(reader)
+        answer = next((each for each in STRICTEST if any(each == given for given, _ in matching)), "clear")
+        behind = [entry for given, entry in matching if given == answer and entry.id not in hidden]
+        return Preflight(
+            answer=answer,  # type: ignore[arg-type]  # one of STRICTEST, or clear
+            rules=tuple(self._view(entry, hidden) for entry in behind),
+            partial=bool(hidden),
+        )
+
+    @call(lambda problem: Kept(problem=problem))
+    def feedback(self, ids: Sequence[str], outcome: Outcome) -> Kept:
+        if outcome not in get_args(Outcome):
+            raise Refused(f"the outcome is {outcome!r}, and not one of {', '.join(get_args(Outcome))}")
+        uses = {self._entry(id).id: self.shelf.used(id) for id in ids}
+        more = {"helped": Use(helped=1), "hurt": Use(hurt=1)}.get(outcome, Use())
+        self.shelf.count(
+            {id: replace(use, helped=use.helped + more.helped, hurt=use.hurt + more.hurt) for id, use in uses.items()}
+        )
+        return Kept(ids=tuple(uses))
 
     @call(lambda problem: Found(problem=problem))
     def get(self, key: str, reader: Reader) -> Found:
@@ -84,7 +237,7 @@ class Store:
         entries = [entry for entry in newest_first(self.shelf.with_key(key) if key else ()) if entry.id not in hidden]
         entries.sort(key=lambda entry: entry.status != "confirmed")
         found = tuple(self._view(entry, hidden) for entry in entries)
-        return Found(entries=found, partial=bool(hidden))
+        return Found(entries=found, partial=bool(hidden), problem=self._missing())
 
     @call(lambda problem: Kept(problem=problem))
     def propose(self, entry: Entry) -> Kept:
@@ -98,7 +251,7 @@ class Store:
                 wrong += [f"it seems to hold {secret}" for secret in scan.found(files.write(entry))]
             except ValueError as error:
                 wrong.append(f"it can't be written to a file: {error}")
-        if not wrong and self.shelf.get(entry.id):
+        if not wrong and (self.shelf.is_gone(entry.id) or self.shelf.get(entry.id)):
             wrong.append(f"the id {entry.id} is taken")
         for id in entry.replaces if not wrong else ():
             old = self.shelf.get(id)
@@ -132,17 +285,43 @@ class Store:
     @call(lambda problem: Explained(problem=problem))
     def explain(self, id: str, reader: Reader) -> Explained:
         self._admit(reader)
+        if self.shelf.is_gone(id):
+            return Explained(removed=True)
         hidden = self._hidden(reader)
         entry = None if id in hidden else self.shelf.get(id)
         if not entry:
             return Explained(partial=bool(hidden))
         history = tuple(self._view(each, hidden) for each in self._chain(entry) if each.id not in hidden)
-        return Explained(entry=self._view(entry, hidden), history=history, partial=bool(hidden))
+        use = self.shelf.used(id)
+        return Explained(entry=self._view(entry, hidden), history=history, use=use, partial=bool(hidden))
 
-    def _keep(self, entries: Sequence[Entry]) -> None:
+    @call(lambda problem: Kept(problem=problem))
+    def consolidate(self) -> Kept:
+        return Kept()  # there is nothing to derive yet
+
+    @call(lambda problem: Kept(problem=problem))
+    def purge(self, ids: Sequence[str], by: str) -> Kept:
+        if weight(by) < 2:
+            raise Refused("only a person may purge")
+        for id in ids:
+            self._entry(id)
+        gone = self.shelf.citing(ids)
+        if kept := sorted(id for id in gone - set(ids) if self._entry(id).weight == 2):
+            raise Refused(f"a person confirmed {', '.join(kept)}, which would go too: name them as well")
+        left = []
+        for each in self.shelf.tied(gone):
+            if each.id not in gone:  # an id can say a lot, so none stays
+                each = replace(each, replaces=tuple(id for id in each.replaces if id not in gone))
+                if successor(each) in gone:  # that is gone, but this doesn't make the entry true again
+                    each = replace(each, status="withdrawn", replaced_by="")
+                left.append(each)
+        self.shelf.save(left, gone=gone)
+        return Kept(ids=tuple(sorted(gone)))
+
+    def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:
             raise Refused("; ".join(wrong))
-        self.shelf.save(entries)
+        self.shelf.save(entries, events)
 
     def _admit(self, reader: Reader) -> None:
         if problem := self.policy.refusal(reader):
@@ -161,6 +340,42 @@ class Store:
         """The entry without the ids of hidden ones, because an id can say a lot."""
         replaces = tuple(id for id in entry.replaces if id not in hidden)
         return replace(entry, replaces=replaces, replaced_by="" if successor(entry) in hidden else entry.replaced_by)
+
+    def _missing(self) -> str:
+        count = self.shelf.unread()
+        return f"{count} of the files can't be read, so what is in them is missing here" if count else ""
+
+    def _episode(
+        self, id: str, log: Mapping[int, Event], added: Mapping[int, Event], author: Author, local_only: bool
+    ) -> Entry:
+        """The entry of a run, once these events are in its log.  It lasts from its first event to its last one, and as
+        long as no task was closed, it has no end.
+        """
+        events = {**log, **added}
+        times = sorted((each["at"] for each in events.values()), key=moment)
+        tasks = sum(each["kind"] == CLOSED for each in events.values())
+        old = self.shelf.get(id)
+        entry = old or Entry(
+            id=id,
+            type="Episode",
+            title=f"Run {next(iter(events.values()))['run']}",
+            author=author,
+            written_at=times[-1],
+            sources=(Source(resource=f"/episodes/{id}.jsonl", kind="tool"),),
+        )
+        entry = replace(entry, local_only=entry.local_only or local_only)
+        if added.keys() <= log.keys():
+            return entry
+        return replace(
+            entry,
+            body=f"Events: {len(events)}. Tasks closed: {tasks}.",
+            # What somebody settled stays, but nobody has confirmed what is new.
+            status="assumed" if entry.status == "confirmed" else entry.status,
+            written_at=times[-1],
+            learned_at=times[0],
+            true_from=times[0],
+            true_until=times[-1] if tasks else None,
+        )
 
     def _unsettled(self, entry: Entry, old: Sequence[Entry], status: str, by: str, at: str) -> str:
         """Why the entry can't be settled like this."""
@@ -204,6 +419,103 @@ class Store:
         return [*reversed(newest_first(before.values())), *after]
 
 
+class Scratch:
+    def __init__(self, now: Callable[[], float] = time.monotonic) -> None:
+        self._now = now
+        self._values: dict[str, dict[str, tuple[str, float]]] = {}
+
+    def get(self, session: str, name: str) -> str | None:
+        value, until = self._values.get(session, {}).get(name, (None, 0.0))
+        return value if self._now() < until else None
+
+    def set(self, session: str, name: str, value: str, *, seconds: float) -> None:
+        self._values.setdefault(session, {})[name] = (value, self._now() + seconds)
+
+    def clear(self, session: str) -> None:
+        self._values.pop(session, None)
+
+
 def newest_first(entries: Iterable[Entry]) -> list[Entry]:
     """Those of which nobody knows when they were written come last."""
     return sorted(entries, key=lambda entry: (-moment(entry.written_at or "0001-01-02").timestamp(), entry.id))
+
+
+def words(text: str) -> list[str]:
+    return sorted(set(re.findall(r"\w+", text.casefold())))
+
+
+def pieces(entry: Entry, log: Mapping[int, Event]) -> list[str]:
+    """What a search looks through.  It is empty as long as the entry can't be recalled."""
+    if entry.status not in HOLDS or (log and entry.true_until is None):
+        return []
+    if log:
+        return [part for seq in sorted(log) for part in _told(log[seq])]
+    return ["\n".join((entry.title, entry.description, entry.body, entry.words, entry.key, *entry.tags))]
+
+
+def shown(entry: Entry, events: Sequence[str]) -> str:
+    """The entry as a model gets to see it.  What it says is information, so its status, dates and sources come too.
+
+    Of an episode, only the events that were found are shown.  Its log, the only source, has the same name.
+    """
+    if entry.type == "Episode" and entry.body.startswith("Events: "):
+        return "\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {event}" for event in events)])
+    dates = {"written": entry.written_at, "true from": entry.true_from, "true until": entry.true_until}
+    about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
+    lines = [f"[{entry.id}] {_line(entry.title)} ({', '.join(about)})"]
+    if entry.words:
+        lines.append(f'{_line(entry.decided_by)} said: "{_line(entry.words)}"')
+    lines += [f"> {line}" for line in entry.body.strip().splitlines()]  # so that it can't look like another entry
+    lines.append("Sources: " + ", ".join(f"{_line(source.resource)} ({source.kind})" for source in entry.sources))
+    return "\n".join(lines)
+
+
+def episode_id(run: str) -> str:
+    """The id of a run's episode: the run itself if it can be the name of a file everywhere."""
+    if is_id(run):
+        return run
+    return "run-" + hashlib.sha256(run.encode()).hexdigest()[:20]
+
+
+def event_problem(event: Any) -> str:
+    """Why something is no event, or nothing if it is one."""
+    if not isinstance(event, Mapping) or set(event) != {"v", "run", "seq", "at", "kind", "data"}:
+        return "an event has the fields v, run, seq, at, kind and data"
+    if event["v"] != 1:
+        return "only version 1 is known"
+    if not isinstance(event["run"], str) or not _RUN.fullmatch(event["run"]):
+        return "the run is no name that can be kept"
+    if not isinstance(event["seq"], int) or isinstance(event["seq"], bool) or event["seq"] < 1:
+        return "the number is not 1 or more"
+    if not isinstance(event["kind"], str) or not _KIND.fullmatch(event["kind"]):
+        return "the kind is not in small letters and dashes"
+    if not isinstance(event["data"], Mapping):
+        return "the data is no object"
+    try:
+        moment(event["at"])
+    except (TypeError, ValueError):
+        return "the time is not a date and time"
+    try:
+        json.dumps(event["data"], allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        return "the data can't be written as JSON"
+    return ""
+
+
+def _told(event: Event) -> Iterable[str]:
+    """What an event says, on one line, and on several if it is long."""
+    data = event["data"]
+    text = data["text"] if data.keys() == {"text"} and isinstance(data["text"], str) else None
+    text = json.dumps(data, ensure_ascii=False) if text is None else text
+    text = _line(text.encode("utf-8", "backslashreplace").decode())  # half a character fits in no file
+    head = f"{moment(event['at']).astimezone(UTC):%Y-%m-%dT%H:%MZ} {event['kind']}:"
+    while len(text) > LONG:
+        cut = text.rfind(" ", LONG // 2, LONG)
+        cut = cut if cut > 0 else LONG
+        yield f"{head} {text[:cut]}"
+        text = text[cut:].lstrip()
+    yield f"{head} {text}"
+
+
+def _line(text: str) -> str:
+    return " ".join(text.split())

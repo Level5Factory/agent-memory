@@ -1,12 +1,12 @@
 """A memory that keeps nothing: for tests, and to build against.  Its search only counts words."""
 
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 
-from agent_memory.api import Entry
-from agent_memory.files import cited
+from agent_memory.api import Entry, Event, Use
+from agent_memory.files import cited, successor
 from agent_memory.policy import Policy
-from agent_memory.store import Refused, Store
+from agent_memory.store import HOLDS, Hit, Refused, Store, newest_first, pieces, words
 
 
 class InMemory(Store):
@@ -22,6 +22,9 @@ class Dicts:
     def __init__(self, broken: bool = False) -> None:
         self.broken = broken
         self.entries: dict[str, Entry] = {}
+        self.logs: dict[str, dict[int, Event]] = {}
+        self.uses: dict[str, Use] = {}
+        self.gone: set[str] = set()
 
     @contextmanager
     def use(self) -> Iterator[None]:
@@ -32,8 +35,20 @@ class Dicts:
     def get(self, id: str) -> Entry | None:
         return self.entries.get(id)
 
+    def log(self, id: str) -> Mapping[int, Event]:
+        return self.logs.get(id, {})
+
+    def is_gone(self, id: str) -> bool:
+        return id in self.gone
+
     def with_key(self, key: str) -> list[Entry]:
         return [entry for entry in self.entries.values() if entry.key == key]
+
+    def rules(self) -> list[Entry]:
+        return [entry for entry in self.entries.values() if entry.rule]
+
+    def tied(self, ids: Collection[str]) -> list[Entry]:
+        return [entry for entry in self.entries.values() if {successor(entry), *entry.replaces} & set(ids)]
 
     def local_only(self) -> list[str]:
         return [entry.id for entry in self.entries.values() if entry.local_only]
@@ -44,8 +59,36 @@ class Dicts:
             found |= more
         return found
 
-    def save(self, entries: Iterable[Entry]) -> None:
+    def search(self, words_: Collection[str]) -> list[Hit]:
+        found = []
+        for entry in newest_first(self.entries.values()):
+            for place, text in enumerate(pieces(entry, self.log(entry.id))):
+                if count := len(set(words_) & set(words(text))):
+                    found.append((-count, HOLDS.index(entry.status), Hit(entry.id, place, text)))
+        return [hit for _, _, hit in sorted(found, key=lambda each: each[:2])]
+
+    def save(
+        self,
+        entries: Iterable[Entry] = (),
+        events: Mapping[str, Sequence[Event]] | None = None,
+        gone: Collection[str] = (),
+    ) -> None:
         self.entries |= {entry.id: entry for entry in entries}
+        for id, added in (events or {}).items():
+            self.logs.setdefault(id, {}).update((event["seq"], event) for event in added)
+        for id in gone:
+            for kept in (self.entries, self.logs, self.uses):
+                kept.pop(id, None)
+        self.gone |= set(gone)
+
+    def used(self, id: str) -> Use:
+        return self.uses.get(id, Use())
+
+    def count(self, uses: Mapping[str, Use]) -> None:
+        self.uses |= uses
+
+    def unread(self) -> int:
+        return 0
 
 
 def cites(entry: Entry, ids: Collection[str]) -> bool:
