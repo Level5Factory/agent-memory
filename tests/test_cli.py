@@ -100,6 +100,15 @@ def test_json_is_short_unless_a_person_looks(run: Command, monkeypatch: pytest.M
         assert len(screen.getvalue().splitlines()) >= lines and (lines > 1 or ": " not in screen.getvalue())
 
 
+def test_what_stands_for_the_start_of_a_prompt(run: Command) -> None:
+    run("propose", *AUTHOR, given=DECISION)
+    assert run("standing", *HERE)[:2] == (0, {"items": []})
+    run("settle", "d-1", "confirmed", "--by", "process:tests")
+    code, text, _ = run("standing", "--text", *HERE)
+    assert code == 0 and text.startswith("[d-1] The newt sleeps")
+    assert run("standing", "--budget", "1", *HERE)[1] == {"items": [], "left_out": 1}
+
+
 def test_a_run_is_recorded_and_worked_through(run: Command) -> None:
     lines = [
         {"v": 1, "run": "a1", "seq": 1, "at": "2026-03-02T09:00:00Z", "kind": "step", "data": {"text": "Saw a newt"}},
@@ -147,7 +156,7 @@ def test_only_a_person_at_a_terminal_acts_as_a_person(run: Command) -> None:
 
 def test_a_vendor_that_is_not_listed_gets_nothing(run: Command) -> None:
     run("propose", *AUTHOR, given=DECISION)
-    for command in (["recall", "newt"], ["get", "newt"], ["explain", "d-1"], ["check", "net"]):
+    for command in (["recall", "newt"], ["standing"], ["get", "newt"], ["explain", "d-1"], ["check", "net"]):
         code, found, error = run(*command, "--vendor", "example-labs")
         assert code == 2 and "newt" not in str(found) + error, command
         with pytest.raises(SystemExit) as stop:

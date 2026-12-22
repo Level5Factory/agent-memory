@@ -268,6 +268,29 @@ def says_nothing_of_what_it_left_out(memory: InMemory) -> None:
     without(memory, "recall", left_out=0)
 
 
+@breaks("standing_is_what_is_confirmed_and_true_now")
+def stands_on_what_nobody_confirmed(memory: InMemory) -> None:
+    def confirm(kept: Any, entry: Entry) -> Any:
+        memory.settle(entry.id, "confirmed", contract.PERSON, at=contract.AT)
+        return kept
+
+    after(memory, "propose", confirm)
+
+
+@breaks("standing_is_what_is_confirmed_and_true_now")
+def puts_what_is_new_at_the_start(memory: InMemory) -> None:
+    after(memory, "standing", lambda answer, *args: replace(answer, items=answer.items[::-1]))
+
+
+@breaks("the_same_question_gets_the_same_text")
+def tells_how_often_it_was_used(memory: InMemory) -> None:
+    def counted(answer: Any, *args: Any) -> Any:
+        items = tuple(replace(item, text=f"{item.text} {memory.shelf.used(item.entry.id)}") for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", counted)
+
+
 @breaks("nothing_found_is_not_a_failure")
 def says_that_nothing_was_found_when_broken(memory: InMemory) -> None:
     without(memory, "recall", problem="")

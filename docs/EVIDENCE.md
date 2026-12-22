@@ -51,6 +51,18 @@ BM25 prefers short texts and those that repeat a word, and neither makes a bette
 - A separate graph database is not needed at this size. One embedded option, [Kuzu](https://github.com/kuzudb/kuzu), was archived in October 2025.
 - Git has one weakness here. After a purge, GitHub can [still show the old version](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) to someone who has its exact address. So the secret scan runs before anything is written, and a leaked credential is replaced as well as purged.
 
+## Prompt caching
+
+Read on 22 December 2026, in the vendors' own documents.
+
+| Vendor | What has to stay the same | The shortest start that is kept |
+| --- | --- | --- |
+| [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) | "Cache hits require 100 percent identical prompt segments". The order is tools, system, messages, and a changed tool "invalidates the entire cache". | 512 to 4,096 tokens, by model |
+| [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching) | "Cache reuse requires the entire rendered prefix to match", which includes the names, texts and order of the tools | 1,024 tokens from GPT-5.6 on |
+| [Google](https://ai.google.dev/gemini-api/docs/generate-content/caching) | "Try putting large and common contents at the beginning of your prompt" | 2,048 or 4,096 tokens, by model |
+
+What this saves with memory has not been measured yet.
+
 ## Open Knowledge Format
 
 Read on 22 December 2026. The current version is 0.3, of 18 November 2026. Engineers at Google Cloud started it, and it now has [a project of its own](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md). Several reports give its licence as Apache 2.0, for example [this one](https://www.i-scoop.eu/open-knowledge-format/). The licence file itself was not read, so that comes before any of its code is used.

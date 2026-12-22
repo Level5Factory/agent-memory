@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, successor
 from agent_memory.policy import Policy
-from agent_memory.store import HOLDS, Hit, Refused, Store, newest_first, pieces, rarity, words
+from agent_memory.store import EPISODE, HOLDS, Hit, Refused, Store, newest_first, pieces, rarity, words
 
 
 class InMemory(Store):
@@ -49,6 +49,9 @@ class Dicts:
 
     def rules(self) -> list[Entry]:
         return [entry for entry in self.entries.values() if entry.rule]
+
+    def confirmed(self) -> list[Entry]:
+        return [entry for entry in self.entries.values() if entry.status == "confirmed" and entry.type != EPISODE]
 
     def tied(self, ids: Collection[str]) -> list[Entry]:
         return [entry for entry in self.entries.values() if {successor(entry), *entry.replaces} & set(ids)]

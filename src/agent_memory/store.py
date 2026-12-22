@@ -109,6 +109,9 @@ class Shelf(Protocol):
     def rules(self) -> Iterable[Entry]:
         """Every entry with a rule.  Refused if one of them can't be read."""
 
+    def confirmed(self) -> Iterable[Entry]:
+        """Every entry with this status, but for episodes."""
+
     def tied(self, ids: Collection[str]) -> Iterable[Entry]:
         """The entries that name one of these as what they replace, or as what replaced them."""
 
@@ -243,6 +246,32 @@ class Store:
         return Recalled(
             items=tuple(items.values()),
             left_out=len({hit.id for hit in hits}) - len(items),
+            partial=bool(hidden),
+            problem=self._missing(),
+        )
+
+    @call(lambda problem: Recalled(problem=problem))
+    def standing(self, budget: int, reader: Reader) -> Recalled:
+        self._admit(reader)
+        self._need("decisions")
+        hidden = self._hidden(reader)
+        now = datetime.now(UTC)
+        entries = [
+            self._view(entry, hidden)
+            for entry in self.shelf.confirmed()
+            if entry.id not in hidden and self._is_on(entry.type) and is_true(entry, now)
+        ]
+        entries.sort(key=lambda entry: (min(moment(each.at) for each in entry.confirmed), entry.id))
+        items: list[Item] = []
+        for entry in reversed(entries):
+            text = shown(entry, ())
+            need = size(text + "\n\n")
+            if need <= budget:
+                budget -= need
+                items.append(Item(entry=entry, text=text, size=need))
+        return Recalled(
+            items=tuple(reversed(items)),
+            left_out=len(entries) - len(items),
             partial=bool(hidden),
             problem=self._missing(),
         )
@@ -584,6 +613,7 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
         return _plain([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)])
     dates = {"written": _day(entry.written_at), "true from": entry.true_from, "true until": entry.true_until}
     about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
+    about += [f"replaces {id}" for id in entry.replaces]
     lines = [f"[{entry.id}] {_line(entry.title)} ({', '.join(about)})"]
     if entry.words:
         lines.append(f'{_line(entry.decided_by)} said: "{_line(entry.words)}"')

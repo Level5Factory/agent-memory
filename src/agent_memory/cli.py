@@ -73,6 +73,10 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--budget", type=int, default=1000, metavar="TOKENS", help="for all texts together (1000)")
     read(command)
 
+    command = add("standing", _standing, "get all that is confirmed and true now, for the start of every prompt")
+    command.add_argument("--budget", type=int, default=2000, metavar="TOKENS", help="for all texts together (2000)")
+    read(command)
+
     command = add("get", _get, "get the entries with an exact key, the one that holds now first")
     command.add_argument("key")
     read(command)
@@ -130,6 +134,10 @@ def _init(arguments: argparse.Namespace) -> int:
 def _recall(arguments: argparse.Namespace) -> int:
     answer = _memory(arguments).recall(arguments.query, arguments.budget, _reader(arguments))
     return _answer(answer, arguments.text)
+
+
+def _standing(arguments: argparse.Namespace) -> int:
+    return _answer(_memory(arguments).standing(arguments.budget, _reader(arguments)), arguments.text)
 
 
 def _get(arguments: argparse.Namespace) -> int:

@@ -133,7 +133,8 @@ They are published as typed definitions in `agent_memory.api`, with a version of
 | Call | What it does | Promise |
 | --- | --- | --- |
 | `record(events, author)` | Adds a batch of events to the log of a run. A `task-closed` event ends a task, and the episode can be recalled from then on. | Never raises an error, so it can't stop a run. The same batch can be sent twice. Passwords and keys are left out, and a name that holds one is refused. |
-| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. Big letters don't count, and neither do the accents of Latin, Greek and Cyrillic letters. Where a script puts no spaces between words, as in Japanese or Thai, only the whole run of letters is found. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate |
+| `recall(query, budget, reader)` | Returns the best matches with their size, each as text that shows its status, dates and sources. Of an episode, it shows only the events that match. Big letters don't count, and neither do the accents of Latin, Greek and Cyrillic letters. Where a script puts no spaces between words, as in Japanese or Thai, only the whole run of letters is found. What holds the rarest words of the question comes first, then what is confirmed, then the newest. What a reader may not see changes nothing in the order. | Never exceeds the budget by its own estimate. The same question gets the same text as long as nothing changes. |
+| `standing(budget, reader)` | Returns all that is confirmed and true now but for episodes, from what was confirmed first to what was confirmed last | What is new comes last, so what is before it stays the same, see [Prompt caching](#prompt-caching) |
 | `preflight(action, reader)` | Returns the strictest answer of the rules that match a planned action: warn, ask or deny | Local, no model, no network, and under 10 ms with up to about 1,000 entries. A rule that nobody confirmed can only warn, and one with a time counts only within it. |
 | `feedback(ids, outcome)` | Says whether the recalled memories helped | Feeds ranking and forgetting |
 | `get(key, reader)` | Returns the entries with an exact key, first the one that is confirmed and true now | Always the same order, and withdrawn entries are marked |
@@ -151,6 +152,17 @@ Two things hold for every call:
 Who settles an entry has a weight: a person has more than a check that passed, and a check more than an agent. Less weight never changes what more weight settled. An agent can only dispute what is still assumed. Memory can't prove who calls, so whoever gives an agent `settle` or `purge` has to see to that.
 
 The scratchpad has its own `get`, `set` and `clear`, for one session only.
+
+## Prompt caching
+
+Vendors charge much less for the start of a prompt that they have seen before, but only as long as it is the same to the last sign. [EVIDENCE.md](EVIDENCE.md#prompt-caching) says what each of them asks for. So memory comes in two parts:
+
+| Part | Where it goes | Why it stays the same |
+| --- | --- | --- |
+| `standing` | At the start, after the instructions and the tools and before the task. An agent asks once for a run and keeps the text, even if memory changes in the meantime. | It has no numbers of use and no present time in it, and a new entry comes after all others. If the budget is too small for all, a new entry pushes out the oldest and the start changes, so give it a budget that is large enough. |
+| `recall`, and an answer of `preflight` that isn't clear | At the end, in the newest message. What is above is never written anew. | The text of an entry changes only with the entry, so what the prompt holds already can be left out |
+
+If an entry replaces others, its text says which, so an agent that has read the old one knows that it no longer holds. The list of tools of the MCP server is the same for a project as long as its settings are.
 
 ## Layers
 

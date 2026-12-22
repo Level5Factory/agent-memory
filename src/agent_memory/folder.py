@@ -34,7 +34,7 @@ from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, id_at, successor
 from agent_memory.policy import Policy
-from agent_memory.store import HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity, words
+from agent_memory.store import EPISODE, HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity, words
 
 LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
@@ -205,6 +205,10 @@ class Files:
 
     def rules(self) -> list[Entry]:
         return self._entries("SELECT id FROM entry WHERE rule")
+
+    def confirmed(self) -> list[Entry]:
+        wanted = "SELECT id FROM entry WHERE rank = ? AND type != ? AND problem IS NULL"
+        return self._entries(wanted, HOLDS.index("confirmed"), EPISODE)
 
     def tied(self, ids: Collection[str]) -> list[Entry]:
         query = "SELECT DISTINCT id FROM tied WHERE other IN (SELECT value FROM json_each(?)) ORDER BY id"
@@ -495,7 +499,7 @@ class Files:
             return True
         return files.speaks_of_a_rule(text) or not _TYPE.search(text)
 
-    def _entries(self, query: str, *values: str) -> list[Entry]:
+    def _entries(self, query: str, *values: str | int) -> list[Entry]:
         ids = [id for (id,) in self._db.execute(query, values).fetchall()]
         return [entry for id in ids if (entry := self.get(id))]
 

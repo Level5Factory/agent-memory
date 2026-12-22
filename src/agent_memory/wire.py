@@ -42,7 +42,7 @@ GIVEN = {
     "local_only": "true if no hosted model may ever see it",
     "rule": "for a Rule: the answer, and the tool and the texts that it looks for",
 }
-_SHOWN = {"id", "type", "title", "status", "written_at", "true_from", "true_until", "body", "sources"}
+_SHOWN = {"id", "type", "title", "status", "written_at", "true_from", "true_until", "body", "sources", "replaces"}
 # What ends a line or controls a terminal, but JSON leaves as it is.
 _CONTROLS = {sign: f"\\u{sign:04x}" for sign in (*range(0x7F, 0xA0), 0x2028, 0x2029)}
 _LISTS = ("replaces", "tags")

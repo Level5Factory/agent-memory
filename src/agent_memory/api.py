@@ -119,7 +119,7 @@ class Item:
 
 @dataclass(frozen=True, kw_only=True)
 class Recalled(Answer):
-    items: tuple[Item, ...] = ()  # the most useful first
+    items: tuple[Item, ...] = ()  # of `recall`, the most useful first
     left_out: int = 0  # how many more were found but did not fit
     partial: bool = False
 
@@ -182,11 +182,21 @@ class Memory(Protocol):
         Of an episode, the text shows only the events that fit the query.
 
         Nothing that was superseded, withdrawn or archived.  What was true only for a time is there, with its dates.
-        Each text shows the entry's status, dates and sources, and nothing that it says can look like another entry.
+        As long as nothing changes, the same question gets the same texts in the same order.  Each text shows the
+        entry's status, dates and sources, and which entries it replaces, and nothing that it says can look like another
+        entry.
 
         This holds for every call with a reader: a hosted one gets nothing at all if its vendor is not on the project's
         list, and never an entry that is marked local only or cites one that is, nor its id.  The same holds for what is
         named and can't be read, for example because its file is gone.
+        """
+
+    def standing(self, budget: int, reader: Reader) -> Recalled:
+        """All that is confirmed and true now, but for episodes: the memory that every prompt can start with.
+
+        It goes from what was confirmed first to what was confirmed last, so that a new entry comes after all others
+        and a vendor's cache can use again what is before it.  If not all of it fits into the budget, what was confirmed
+        last counts most, and `recall` finds the rest.  Being here doesn't count as being recalled.
         """
 
     def preflight(self, action: Action, reader: Reader) -> Preflight:
