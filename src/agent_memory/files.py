@@ -239,6 +239,8 @@ def _from_top(resource: str, at: str) -> str:
     path = posixpath.normpath(path.lstrip("/"))
     if path.split("/")[0] == "..":
         raise ValueError(f"{resource} leads out of the record")
+    if path == ".":  # the folder at the top
+        return f"/{resource[len(file) :]}"
     return f"/{path}{'/' if file.endswith('/') else ''}{resource[len(file) :]}"
 
 

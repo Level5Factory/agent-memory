@@ -122,6 +122,8 @@ def _is_link(text: str, *, folder: bool = True) -> bool:
         top, *parts = file_of(text).split("/")
     except ValueError:
         return False
+    if parts == [""]:  # the folder at the top
+        return folder and not top
     if len(parts) > 1 and not parts[-1]:
         parts.pop()
         if not folder or parts[-1].endswith((".md", ".jsonl")):

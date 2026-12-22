@@ -266,6 +266,9 @@ def test_what_a_file_does_not_say_stays_unknown(said: str) -> None:
         ("https://example.com/a/../b", "https://example.com/a/../b"),
         ("../tables/", "/tables/"),
         ("/tables/", "/tables/"),
+        ("../", "/"),
+        ("..", "/"),
+        ("/", "/"),
         ("all queries in BigQuery project X", "all queries in BigQuery project X"),  # it describes, and is no link
         ("every file in ../a/b", "every file in ../a/b"),
         ("two words.md", "/facts/two words.md"),  # the space should be %20, but it is plain what is meant

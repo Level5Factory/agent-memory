@@ -23,6 +23,12 @@ SECRETS = {
     "eyJhbGciOiJI." + "eyJzdWIiOiIx.abc": "a signed token",
     "postgres://bob:" + "hunter2@db/x": "a password in an address",
     "Authorization: Bearer " + "abcDEF123456789012": "a login",
+    "Authorization: Basic " + "dXNlcjpwYXNz": "a login",
+    '"authorization": "' + 'token abcdefgh"': "a login",
+    "hf_" + "aB" * 17: "an access token",
+    "npm_" + "aB3" * 12: "an access token",
+    "AccountKey=" + "Zz11Yy22Xx==": "a password",
+    "password=" + "\u043f\u0430\u0440\u043e\u043b\u044c42": "a password",
     "-----BEGIN RSA " + "PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----": "a private key",
     "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----": "a private key",
     "password: " + "hunter2hunter": "a password",
@@ -72,6 +78,9 @@ SECRETS = {
     "password%3D" + "Tr0ub4dor3": "a password",
     "DB_PASS=" + "Tr0ub4dor3": "a password",
     "encryption_key=" + "Tr0ub4dor3": "a password",
+    'user: bob, pass: "' + 'Tr0ub4dor3"': "a password",
+    "PASS=" + "Tr0ub4dor3": "a password",
+    "smtpPass=" + "Tr0ub4dor3": "a password",
 }
 HARMLESS = [
     "password: required by policy",
@@ -124,6 +133,14 @@ HARMLESS = [
     "if password > threshold1:",
     "first_pass_over: page12",
     "compass=north12345",
+    "--- PASS: TestParse2 (0.00s)",
+    "1 test did pass: all of them",
+    "password = hash(user1).text, 3",
+    "credentials = base64.b64encode(credentials.encode()).decode()",
+    "it can pass :data:`x1.SERVER`.",
+    "Authorization: Bearer ${API_TOKEN}",
+    "Authorization: Bearer <your-token-1>",
+    "authorization: basic rules for all",
 ]
 SLOW = ["a", "password ", "a-", "sk-", "eyJ", "eyJ.eyJaaaaaaaaaa.", "a:", "://a:", "-----BEGIN ", "secret:", "bearer "]
 SLOW += ["secret=a1", "secret='a1", 'secret=\\"', "secret=a1b2c3d4 ", "password=a.", "://a:b@", "secret is \\", "x'"]
@@ -166,6 +183,7 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
         f"Winter{sign}2026)!3xyz",
         f"Winter{sign}2026]]3xyz",
     ]
+    secrets += [f"{start}{sign}9fK2mQ3xyz" for start in ("$ABC", "{abc}", "<abc>", "Winter(2026)", "a[b]")]
     if sign not in "'\"":  # two quotes are an empty value
         secrets.append(f"{sign}{sign}Tr0ub4dor3xyz")
     for secret in secrets:
@@ -176,7 +194,7 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
         for text in texts:
             clean, count = scan.cleaned(f"{text} there")
             assert count == 1 and "3xyz" not in clean and "dor" not in clean, text
-            is_open = secret[0] in "'\""  # a quote that never ends, so all of the line belongs to it
+            is_open = secret.removeprefix("<abc>")[0] in "'\""  # a quote that never ends, so it goes on
             assert clean.endswith(" there") or sign == "\\" or is_open, text  # with \\, the quote may not end it
 
 
@@ -244,9 +262,23 @@ def test_other_text_is_left_alone(text: str) -> None:
 def test_a_tuple_is_a_list_and_what_json_has_not_is_refused() -> None:
     secret = "password: " + "hunter2hunter"
     assert scan.cleaned({"a": (secret, (1, None))}) == ({"a": ["[left out: a password]", [1, None]]}, 1)
-    for value in ({"x"}, secret.encode(), object()):
+    for value in ({"x"}, secret.encode(), object(), {1: "x"}):
         with pytest.raises(TypeError, match="JSON has no"):
             scan.cleaned([value])
+
+
+def test_a_private_key_can_be_a_list_of_lines() -> None:
+    begin, end = "-----BEGIN RSA " + "PRIVATE KEY-----", "-----END RSA " + "PRIVATE KEY-----"
+    left_out = "[left out: a private key]"
+    lines = ["a", begin, "Version: 1", "", "MIIEpAIBAAKC", "Zq9=\nZq9+", f"{end} b", "MIIEpAIBAAKC", 1]
+    clean = ["a", *[left_out] * 5, f"{left_out} b", "MIIEpAIBAAKC", 1]
+    assert scan.cleaned({"stdout": lines}) == ({"stdout": clean}, 1)
+    assert scan.cleaned([f"{begin}\nMIIE\n{end}", "MIIEpAIBAAKC"]) == ([left_out, "MIIEpAIBAAKC"], 1)
+    assert scan.cleaned([begin, f"MIIE\r\n{end} {begin}", "Zq9=\r\n"]) == (
+        [left_out, f"{left_out} {left_out}", left_out],
+        2,
+    )
+    assert scan.cleaned([begin, "is its first line"]) == ([left_out, "is its first line"], 1)
 
 
 def test_a_number_can_be_longer_than_python_writes_one() -> None:
@@ -278,6 +310,16 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("password", "84736251", True),
         ("password", 84736251, True),
         ("password", 12345, False),
+        ("auth", {"user": "bob", "pass": "Tr0ub4dor3"}, True),
+        ("smtpPass", "correct-horse", True),
+        ("env", [{"name": "DB_PASSWORD", "value": "correct-horse"}], True),
+        ("env", [{"value": "correct-horse", "name": "DB_USER"}], False),
+        ("command", ["login", "--db-password", "correct-horse"], True),
+        ("command", ["login", "--user", "correct-horse"], False),
+        ("first_pass", "all 5 tests are green", False),
+        ("compass", "north-by-west", False),
+        ("Authorization", "Basic dXNlcjpwYXNz", True),
+        ("authorization", "basic", False),
         ("passphrase", "correct horse battery staple", True),
         ("db_password_prod", "Tr0ub4dor$3xyz", True),
         ("db_password_prod", "Tr0ub4dor 3xyz", True),
@@ -321,4 +363,13 @@ def test_a_field_that_is_named_for_it_holds_a_password_with_any_signs(name: str,
 def test_no_text_takes_long(part: str) -> None:
     start = time.perf_counter()
     scan.found(part * (100_000 // len(part)))
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize(
+    "part", ["\n", "a\n", "a: b\n", "\r", " ", "-----END ", "-----BEGIN " + "PRIVATE KEY-----"], ids=repr
+)
+def test_no_list_takes_long(part: str) -> None:
+    start = time.perf_counter()
+    scan.cleaned(["-----BEGIN " + "PRIVATE KEY-----", part * (100_000 // len(part)) + "a b"] * 2)
     assert time.perf_counter() - start < 2

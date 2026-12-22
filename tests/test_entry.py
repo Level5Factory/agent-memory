@@ -79,7 +79,6 @@ NESTED.append(NESTED)
                 "/a/../b",
                 "/a/..",
                 "/decisions/d-1.md/",
-                "/",
                 "a.md",
                 "two words.md",
                 "../two words",

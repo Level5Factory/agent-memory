@@ -2,9 +2,11 @@
 
 It knows the common forms and can miss others.  What was missed can only be purged later, and has to be replaced.
 Not known in a text, for example, are a password of letters only, one of many words, one that looks like a call, as in
-Winter(2026), one with only a space before it, one behind a short option of a command, as in -p, one whose name is in
-another language or stands elsewhere, as in the first row of a table or in "name: DB_PASSWORD, value: ...", one in a web
-address that starts like a port behind a name with a dot in it, and one in JSON in the middle of a sentence.
+Winter(2026), one with only a space before it, one behind a short option of a command, as in -p, or behind "PASS: ", as
+tests print it, one whose name is in another language or stands elsewhere, as in the first row of a table or in
+"name: DB_PASSWORD, value: ...", one in a web address that starts like a port behind a name with a dot in it, and one in
+JSON in the middle of a sentence.  Nor are cookies known, nor the rest of a private key whose lines stand in fields with
+different names.
 No text takes long, however it is made: a repeat has an upper end, unless nothing that comes after it can fail, or it
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
@@ -15,8 +17,16 @@ from collections.abc import Mapping
 from typing import Any
 
 _NAME = (
-    r"(?i:pass(?:word|wd|phrase|code)|pwd|(?<=[_-])pass(?![a-z])|secret|credential"
-    r"|(?:api|access|private|signing|encryption|master)[ _-]?key|(?:access|auth|api)[ _-]?token)"
+    r"(?i:pass(?:word|wd|phrase|code)|pwd|secret|credential"
+    r"|(?:api|access|account|private|signing|encryption|master)[ _-]?key|(?:access|auth|api)[ _-]?token)"
+)
+# Where a key or a name can start: at the start of a word, or after an escaped line break or another sign, as in JSON in
+# a text.
+_START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
+# Only pass, as in DB_PASS or smtpPass.  As a word in a text, it needs : or = behind it, and tests print "PASS: name1".
+_PASS = (
+    rf"(?:(?:{_START}|(?<=_))(?:pass|PASS(?!:))|(?<=[_-])PASS|(?<=[a-z])Pass)(?![A-Za-z])"
+    r"(?=[\"'\\\]*_`]{0,5}(?::|[ \t]{0,40}(?:=|:\s)))"
 )
 _GAP = r"(?:\s|\\[nrt]){0,40}+"
 _QUOTE = r"\\?[\"']"
@@ -43,7 +53,7 @@ _OF = r"(?: (?:for|of|on|in|to)(?: [\w.-]{1,30}){1,4}| ?\([^()\n]{1,40}\))"
 
 def _likely(sign: str, least: int = 8) -> str:
     """Such a value counts only with a letter and a digit in it, so that "password: required" is not one."""
-    return rf"(?=(?:{sign}){{{least}}})(?=(?:{sign}){{0,100}}\d)(?=(?:{sign}){{0,100}}[A-Za-z])"
+    return rf"(?=(?:{sign}){{{least}}})(?=(?:{sign}){{0,100}}\d)(?=(?:{sign}){{0,100}}[^\W\d_])"
 
 
 # What can stand in the place of a password: ${DB_PASSWORD}, $DB_PASSWORD, {{ db.password }}, %(password)s,
@@ -52,17 +62,23 @@ _INSTEAD = (
     r"\$\{[A-Za-z_]\w*\}|\$[A-Z_][A-Z0-9_]*|\$?\{\{? ?[A-Za-z_.]+ ?\}?\}|%\(\w+\)s"
     r"|<[A-Za-z]+(?:[ _-](?:[A-Za-z]+|\d{1,2}))*>|\[left out: [A-Za-z ]+\]"
 )
-_ENDS = r"[)\]}*_`~]*(?=[\s\"'\\,;.<]|\Z)"
-# In code, that can also be a call or an index, such as environ['DB1'] or $(cat password1), or JSON goes on there.
+_ENDS = r"[)\]}*_`~]*(?=[.,;]*(?:\s|\\?[\"'](?!\w)|\\[nrt]|\Z)|</)"
+# In code, that can also be a call or an index, such as environ['DB1'] or $(cat password1), and what is taken from its
+# result, as in hash(user1).text.  Or JSON goes on there.
+_CALL = r"\((?:[^()\n]|\([^()\n]{0,100}\)){0,200}\)"
+_INDEX = r"\[[^\[\]\n]{0,200}\]"
 _CODE = (
-    r"(?:\$|\$?[A-Za-z_](?:[\w.]|->|::){0,100})\((?:[^()\n]|\([^()\n]{0,100}\)){0,200}\)"
-    r"|\$?[A-Za-z_](?:[\w.]|->|::){0,100}\[[^\[\]\n]{0,200}\]"
+    rf"(?:\${_CALL}|\$?[A-Za-z_](?:[\w.]|->|::){{0,100}}(?:{_CALL}|{_INDEX}))"
+    rf"(?:{_CALL}|{_INDEX}|(?:\.|->|::)[A-Za-z_]{{1,40}}(?!\w)){{0,10}}"
 )
 _MORE_JSON = r"[{\[](?:\s{0,40}[{\[]){0,20}\s*(?:\\?[\"']|[}\]]|\Z)"
 _PLAIN_SIGN = r"[^\s\"',;<>${}()\[\]\\]"
 _ANY_SIGN = r"(?!\\[bfnrtu\"'])[^\s\"']|\\?[\"'](?=\w)"
-# "private key: ed25519" and "password: sha256" only say of which kind it is.
-_KIND = rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?{_ENDS}"
+# "private key: ed25519" and "password: sha256" only say of which kind it is, and base64.b64encode(...) is a call.
+_KIND = (
+    rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?{_ENDS}"
+    rf"|(?=(?:base|sha|md)\d+\.){_CODE}{_ENDS}"
+)
 # Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space.
 _REST = r"(?:[^\s\"'\\]|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*"
 
@@ -83,14 +99,13 @@ def _whole(least: int) -> str:
 
 # What stands beside the word token alone can also be a number of them, or a page, so it has to look like a key.
 _TOKEN = rf"(?!{_CODE}{_ENDS})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
-# Where a key can start: at the start of a word, or after an escaped line break or another sign, as in JSON in a text.
-_START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
 # The same but for a hyphen, so that only one can start in a row of such signs, and it needs no upper end.
 _ALONE = _START.replace(r"\b", r"(?<![\w-])")
 # In an address, what stands behind a host and its port is no password, even if an @ follows, and a quote only inside.
 # Only in a web address is a name with a dot in it a host, because it can be a user's name too.
 _PORT = r"(?:localhost|(?:(?<=http://)|(?<=https://))[\w-]+(?:\.[\w-]+)+):\d{1,5}[,;<>)\]}|?#]"
 _INNER = r"'(?![\s\"'\\,;:)\]}])"
+_LOGIN = r"(?i:basic|bearer|digest|token) (?!\$|\{|<)[^\s\"'\\]{6,}"
 _PRIVATE = r"[A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----"
 _FORMS = {
     "a private key": rf"-----BEGIN {_PRIVATE}.*?(?:-----END {_PRIVATE}|\Z)",
@@ -102,21 +117,34 @@ _FORMS = {
     "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,}}",
     "a signed token": rf"(?:{_START}eyJ[\w-]{{8,2000}}|{_ALONE}eyJ[\w-]{{8,}})\.eyJ[\w.-]{{8,}}",
     "a password in an address": rf"(?<=://)(?!{_PORT})[^\s/:\"'\\,;<>()\[\]{{}}|?#]*:(?:[^\s/\"'\\]|{_INNER})+(?=@)",
-    "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,}}",
+    "an access token": rf"{_START}(?:(?:npm|hf|shpat|dop_v1)_[A-Za-z0-9]{{30,}}|pypi-[\w-]{{50,}}|ya29\.[\w-]{{20,}})",
+    "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,}}"
+    rf"|(?i:authorization){_IS}(?:{_QUOTE})?{_LOGIN}",
     # Right behind the name, 6 signs are enough.  Behind a longer one, as in password_hint, it takes 8.
     # Behind the option of a command, as in --password, a space is enough.
     "a password": rf"{_NAME}(?:s?{_IS}(?:{_whole(6)}|(?:{_QUOTE})?\d{{6}}{_REST})"
     rf"|(?:[\w-]{{1,30}}{_OF}?|{_OF}){_IS}{_whole(8)})"
-    rf"|(?<=-){_NAME}\s{{1,5}}+(?!-){_whole(6)}",
+    rf"|(?<=-){_NAME}\s{{1,5}}+(?!-){_whole(6)}|{_PASS}{_IS}{_whole(6)}",
     "a token": rf"(?:(?i:token){_IS}|(?<=-)(?i:token)\s{{1,5}}+){_MARK}{{0,3}}(?:{_QUOTE})?{_TOKEN}{_REST}",
 }
+# In a list of lines, a private key can go on in the next ones: with its end, or else with lines such as "MIIE..." and
+# "Version: 1", or an empty one.
+_KEY_LINE = re.compile(rf"-----(BEGIN|END) {_PRIVATE}")
+_LINE = r"(?:[\w-]{1,30}: [^\n]*|[A-Za-z0-9+/=]*+[ \t\r]*+)"
+_MORE_KEY = re.compile(rf"(?s:.*?)-----END {_PRIVATE}|{_LINE}(?:\n{_LINE})*+\Z")
+_OPTION = re.compile(r"-[\w-]+")
 _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
+_LOGIN_NAME = re.compile(r"(?i:authorization)\Z")
+_LOGIN_VALUE = re.compile(rf"{_LOGIN}.*", re.DOTALL)
 _TOKEN_NAME = re.compile(r"(?i:tokens?)\Z")
 _TOKEN_VALUE = re.compile(rf"{_TOKEN}\S*")
 # A field with exactly such a name, as in db_password, holds one, unless that is short, one word or such a placeholder.
 _CERTAIN = re.compile(rf"{_NAME}s?\Z")
 _ANY_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z).{{6,}}", re.DOTALL)
+# A field with a name such as pass or db_pass can also say how much passed, so it holds one only if no space is in it.
+_PASS_NAME = re.compile(r"(?:(?<![A-Za-z])(?i:pass)|(?<=[a-z])Pass)\Z")
+_PASS_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z)\S{{6,}}")
 # A field with such a word in its name, as in password_hint, holds one if that is likely.
 _VALUED = re.compile(rf"(?!(?:{_INSTEAD})\Z)" + _likely(r"\S") + ".*", re.DOTALL)
 
@@ -143,10 +171,11 @@ def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
     if isinstance(value, int | float) and _CERTAIN.search(name) and abs(value) >= 100_000:
         return _left_out("a password"), 1
     if isinstance(value, str):
-        if (_CERTAIN.search(name) and _ANY_VALUE.fullmatch(value)) or (
-            _NAMED.search(name) and _VALUED.fullmatch(value)
-        ):
-            return _left_out("a password"), 1
+        for named, valued in ((_CERTAIN, _ANY_VALUE), (_PASS_NAME, _PASS_VALUE), (_NAMED, _VALUED)):
+            if named.search(name) and valued.fullmatch(value):
+                return _left_out("a password"), 1
+        if _LOGIN_NAME.search(name) and _LOGIN_VALUE.fullmatch(value):
+            return _left_out("a login"), 1
         if _TOKEN_NAME.search(name) and _TOKEN_VALUE.fullmatch(value):
             return _left_out("a token"), 1
         value, inside = _json_cleaned(value, name)
@@ -155,8 +184,14 @@ def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
     if isinstance(value, Mapping | _Fields):
         result: dict[str, Any] = {}
         count, number = 0, 1
+        told = ""  # {"name": "DB_PASSWORD", "value": "..."}
         for own, inner in value.items():
-            clean, inside = cleaned(inner, max(own, name, key=_telling))
+            if not isinstance(own, str):
+                raise TypeError(f"JSON has no name that is {type(own).__name__}")
+            if own.lower() in ("name", "key") and isinstance(inner, str):
+                told = inner
+        for own, inner in value.items():
+            clean, inside = cleaned(inner, max(own, name, told if own.lower() == "value" else "", key=_telling))
             clean_name, in_name = cleaned(own)
             free = clean_name
             while free in result:  # the names of two fields can become the same, and neither may be lost
@@ -166,11 +201,27 @@ def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
             count += inside + in_name
         return result, count
     if isinstance(value, list | tuple):
-        pairs = [cleaned(inner, name) for inner in value]
-        return [clean for clean, _ in pairs], sum(inside for _, inside in pairs)
+        return _list_cleaned(value, name)
     if value is None or isinstance(value, int | float):
         return value, 0
     raise TypeError(f"JSON has no {type(value).__name__}")
+
+
+def _list_cleaned(value: list[Any] | tuple[Any, ...], name: str) -> tuple[list[Any], int]:
+    """A list can be the lines of a text, with a private key in more than one of them, or the words of a command."""
+    result: list[Any] = []
+    count, in_key, last = 0, False, None
+    for inner in value:
+        if in_key and isinstance(inner, str) and (more := _MORE_KEY.match(inner)):
+            clean, inside = cleaned(inner[more.end() :], name)
+            clean, in_key = _left_out("a private key") + clean, _KEY_LINE.findall(inner)[-1:] != ["END"]
+        else:
+            option = last if isinstance(last, str) and _OPTION.fullmatch(last) else ""
+            clean, inside = cleaned(inner, max(name, option, key=_telling))
+            in_key = isinstance(inner, str) and _KEY_LINE.findall(inner)[-1:] == ["BEGIN"]
+        result.append(clean)
+        count, last = count + inside, inner
+    return result, count
 
 
 def _json_cleaned(text: str, name: str) -> tuple[str, int]:
@@ -187,7 +238,7 @@ def _json_cleaned(text: str, name: str) -> tuple[str, int]:
 
 def _telling(name: str) -> list[bool]:
     """How surely the name of a field tells that a password is in it, or at least a token."""
-    return [bool(known.search(name)) for known in (_CERTAIN, _NAMED, _TOKEN_NAME)]
+    return [bool(known.search(name)) for known in (_CERTAIN, _PASS_NAME, _NAMED, _TOKEN_NAME)]
 
 
 def _kind(match: re.Match[str]) -> str:
