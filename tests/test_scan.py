@@ -24,12 +24,14 @@ SECRETS = {
     "postgres://bob:" + "hunter2@db/x": "a password in an address",
     "Authorization: Bearer " + "abcDEF123456789012": "a login",
     "-----BEGIN RSA " + "PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----": "a private key",
+    "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----": "a private key",
     "password: " + "hunter2hunter": "a password",
     "my password is " + "hunter2hunter": "a password",
     "PASSWORD=" + "84736251": "a password",
     "NPM_TOKEN=" + "npm_a1b2c3d4e5f6g7h8": "a token",
     '"token": "' + '4f9a8b7c6d5e4f3a2b1c"': "a token",
     "redis://:" + "hunter2@db/x": "a password in an address",
+    "smtp://me@example.com:" + "hunter2@db/x": "a password in an address",
     "DB_PASSWORD_PROD='" + "x9x9x9x9'": "a password",
     "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCY": "a password",
     '{\\"api_key\\": \\"' + 'zz11yy22xx\\"}': "a password",
@@ -85,8 +87,9 @@ def test_nothing_of_a_password_is_left(sign: str) -> None:
         if sign not in "'\\":
             texts.append(f"password: '{secret} 3xyz'")
         for text in texts:
-            if secret.startswith("x") and (sign in "([" or not scan.found(text)):
-                continue  # that could be a call, and so on, and a form that isn't known is not left in part
+            if secret.startswith("x") and sign in "([":
+                assert scan.found(text) == [], text  # that could be a call or an index, so it stays as a whole
+                continue
             clean, count = scan.cleaned(f"{text} there")
             assert count == 1 and "3xyz" not in clean and "dor" not in clean, text
             assert clean.endswith(" there") or sign == "\\", text  # with this one, the quote may not end it
@@ -98,6 +101,40 @@ def test_nothing_of_a_long_secret_is_left(text: str) -> None:
     long = text.removesuffix(end).rstrip("'\\\"}") + "Zq9" * 3000 + end
     if SECRETS[text] not in ("an AWS key", "a Google key"):  # these have a fixed length
         assert "Zq9" not in scan.cleaned(long)[0]
+
+
+def test_a_signed_token_can_have_a_long_first_part() -> None:
+    for before in ("", "a ", "\\n", '\\"', "id-"):
+        size = 300 if before == "id-" else 3000  # after a hyphen only up to 2,000 signs
+        clean, count = scan.cleaned(f"{before}eyJ" + "Zq9" * size + ".eyJ" + "Zq9" * 3000)
+        assert (clean, count) == (f"{before}[left out: a signed token]", 1)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"secret": json.dumps({"username": "bob", "key": "9fK2mQ" + "7xLr4Z"})},
+        {"db_password_prod": json.dumps({"username": "bob", "key": "9fK2mQ" + "7xLr4Z"})},
+        json.dumps({"api_keys": {"example": "9fK2mQ" + "7xLr4Z"}}),
+        {"output": " " + json.dumps([{"text": json.dumps({"password": {"value": "9fK2mQ" + "7xLr4Z"}})}], indent=1)},
+    ],
+)
+def test_json_in_a_text_is_looked_into(value: Any) -> None:
+    clean, count = scan.cleaned(value)
+    assert count == 1 and "9fK2mQ" not in str(clean) and "[left out: a password]" in str(clean)
+
+
+def test_json_in_a_text_keeps_its_letters() -> None:
+    for letter in ("ü", "\\u00fc", "\\ud800"):
+        text = '{"api_keys": {"example": "9fK2mQ' + f'7xLr4Z"}}, "said": "{letter}"}}'
+        assert scan.cleaned(text) == (text.replace("9fK2mQ" + "7xLr4Z", "[left out: a password]"), 1)
+
+
+@pytest.mark.parametrize(
+    "text", ['{"a":  1, "ü": "\\u00fc"}', "[1, 2", "[" * 100_000, '{"n": ' + "9" * 5000 + "}", "{}"]
+)
+def test_json_without_a_secret_stays_as_it_is(text: str) -> None:
+    assert scan.cleaned({"output": text}) == ({"output": text}, 0)
 
 
 def test_an_address_can_have_an_at_in_its_password() -> None:
@@ -160,6 +197,15 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         ("password", "required", False),
         ("password", "${DB_PASSWORD}", False),
         ("password", "$DB_PASSWORD", False),
+        ("password", "{{ secrets.DB_PASSWORD }}", False),
+        ("password", "{password}", False),
+        ("password", "$Tr0ub4dor3", True),
+        ("password", "{Tr0ub4dor3}", True),
+        ("password", "<Tr0ub4dor3>", True),
+        ("password", "[left out: Tr0ub4dor3]", True),
+        ("db_password_prod", "$Tr0ub4dor3", True),
+        ("db_password_prod", "${DB_PASSWORD_2}", False),
+        ("db_password_hint", "the name of my 1st newt", False),
         ("access_token", "<your-token-1>", False),
         ("access_token_seconds", "3600000", False),
         ("secret_name", "the-one-for-tests", False),

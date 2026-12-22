@@ -5,6 +5,7 @@ No text takes long, however it is made: a repeat has an upper end, unless nothin
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
 
+import json
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -38,28 +39,38 @@ _WHOLE = "|".join(
 _TOKEN = rf"(?!{_CODE})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
 # Where a key can start: at the start of a word, or after an escaped line break or another sign, as in JSON in a text.
 _START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
+# The same but for a hyphen, so that only one can start in a row of such signs, and it needs no upper end.
+_ALONE = _START.replace(r"\b", r"(?<![\w-])")
+_PRIVATE = r"[A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----"
 _FORMS = {
-    "a private key": r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----.*?(?:-----END [A-Z ]{0,30}PRIVATE KEY-----|\Z)",
+    "a private key": rf"-----BEGIN {_PRIVATE}.*?(?:-----END {_PRIVATE}|\Z)",
     "a GitHub token": rf"{_START}(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{{30,}}",
     "a GitLab token": rf"{_START}glpat-[A-Za-z0-9_-]{{20,}}",
     "an AWS key": rf"{_START}(?:AKIA|ASIA)[A-Z0-9]{{16}}\b",
     "a Google key": rf"{_START}AIza[A-Za-z0-9_-]{{35}}",
     "a Slack token": rf"{_START}xox[a-z]-[A-Za-z0-9-]{{10,}}",
     "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,}}",
-    "a signed token": rf"{_START}eyJ[A-Za-z0-9_-]{{8,2000}}\.eyJ[A-Za-z0-9_.-]{{8,}}",
-    "a password in an address": r"(?<=://)[^\s/:@]*:[^\s/]+(?=@)",
+    "a signed token": rf"(?:{_START}eyJ[\w-]{{8,2000}}|{_ALONE}eyJ[\w-]{{8,}})\.eyJ[\w.-]{{8,}}",
+    "a password in an address": r"(?<=://)[^\s/:]*:[^\s/]+(?=@)",
     "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,}}",
     "a password": rf"{_NAME}(?:[\w-]{{0,30}}{_IS}(?:{_WHOLE})|{_IS}\\?[\"']?\d{{6}}{_REST})",
     "a token": rf"(?i:token)\\?[\"']?\s{{0,5}}[:=]\s{{0,5}}\\?[\"']?{_TOKEN}{_REST}",
 }
 _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
-_VALUED = re.compile(f"{_VALUE}.*", re.DOTALL)
 _TOKEN_NAME = re.compile(r"(?i:tokens?)\Z")
 _TOKEN_VALUE = re.compile(rf"{_TOKEN}\S*")
-# A field with exactly such a name, as in db_password, holds one, unless that is short, one word or a placeholder.
+# What a field can hold in the place of a password: ${DB_PASSWORD}, $DB_PASSWORD, {{ db.password }}, <your-token-1>, or
+# what this module writes.
+_INSTEAD = (
+    r"\$\{[A-Za-z_]\w*\}|\$[A-Z_][A-Z0-9_]*|\$?\{\{? ?[A-Za-z_.]+ ?\}?\}"
+    r"|<[A-Za-z]+(?:[ _-](?:[A-Za-z]+|\d{1,2}))*>|\[left out: [A-Za-z ]+\]"
+)
+# A field with exactly such a name, as in db_password, holds one, unless that is short, one word or such a placeholder.
 _CERTAIN = re.compile(rf"{_NAME}s?\Z")
-_ANY_VALUE = re.compile(r"(?![^\W\d_]+\Z|\$\w+\Z|\$?\{.*\}\Z|<.*>\Z|\[left out: .*\]\Z).{6,}", re.DOTALL)
+_ANY_VALUE = re.compile(rf"(?!(?:[^\W\d_]+|{_INSTEAD})\Z).{{6,}}", re.DOTALL)
+# A field with such a word in its name, as in password_hint, holds one if that is likely.
+_VALUED = re.compile(rf"(?!(?:{_INSTEAD})\Z)" + _likely(r"\S") + ".*", re.DOTALL)
 
 
 def found(text: str) -> list[str]:
@@ -70,8 +81,9 @@ def found(text: str) -> list[str]:
 def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
     """JSON data without its secrets, and how many were left out.  The name of its field can tell that it is one.
 
-    So can the name of what it is in, as in {"api_keys": {"example": "..."}}.  A tuple becomes a list, as in JSON.
-    Anything else that JSON doesn't have is a TypeError, because nobody looked into it.
+    So can the name of what it is in, as in {"api_keys": {"example": "..."}}, also if all that is JSON in a text.
+    A tuple becomes a list, as in JSON.  Anything else that JSON doesn't have is a TypeError, because nobody looked
+    into it.
     """
     if isinstance(value, int) and _CERTAIN.search(name) and _ANY_VALUE.fullmatch(str(value)):
         return _left_out("a password"), 1
@@ -82,7 +94,9 @@ def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
             return _left_out("a password"), 1
         if _TOKEN_NAME.search(name) and _TOKEN_VALUE.fullmatch(value):
             return _left_out("a token"), 1
-        return _ANY.subn(lambda each: _left_out(_kind(each)), value)
+        value, inside = _json_cleaned(value, name)
+        clean, count = _ANY.subn(lambda each: _left_out(_kind(each)), value)
+        return clean, inside + count
     if isinstance(value, Mapping):
         result: dict[str, Any] = {}
         count, number = 0, 1
@@ -102,6 +116,17 @@ def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
     if value is None or isinstance(value, int | float):
         return value, 0
     raise TypeError(f"JSON has no {type(value).__name__}")
+
+
+def _json_cleaned(text: str, name: str) -> tuple[str, int]:
+    """A text that is an object or a list in JSON, as many tools answer, is written anew if it held a secret."""
+    if not text.lstrip().startswith(("{", "[")):
+        return text, 0
+    try:
+        clean, count = cleaned(json.loads(text), name)
+    except (ValueError, RecursionError):
+        return text, 0
+    return (json.dumps(clean, ensure_ascii=text.isascii()), count) if count else (text, 0)
 
 
 def _telling(name: str) -> int:
