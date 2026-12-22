@@ -2,6 +2,7 @@
 
 import random
 import time
+from datetime import date
 from typing import Any
 
 import pytest
@@ -25,7 +26,7 @@ def test_any_text_comes_back() -> None:
 
     for _ in range(3000):
         fields = {"type": "A", "a": value(), "b": value()}
-        body = "\n".join(dice.choices(["", "a", "---", "b: 1"], k=dice.randrange(5)))
+        body = "\n".join(dice.choices(["", "a", "---", "b: 1"], k=dice.randrange(5))) + dice.choice(["", "\r", "é😀"])
         text = okf.write(fields, body)
         assert okf.read(text) == (fields, body)
         assert okf.read("\ufeff" + text.replace("\n", "\r\n")) == (fields, body)  # as editors on Windows leave it
@@ -35,22 +36,34 @@ def test_any_text_comes_back() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["", "my key", "a:", "1a", 'x: 1\nverified: [{"by": "human:jo", "at": "2026-01-01"}]\ny']
+    ("fields", "body"),
+    [
+        ({}, ""),
+        *(({name: 1}, "") for name in ("", "my key", "a:", "1a", "Null", "on", 5)),
+        ({'x: 1\nverified: [{"by": "human:jo", "at": "2026-01-01"}]\ny': 1}, ""),
+        *(({"a": value}, "") for value in ("\ud800", float("inf"), (1, 2), {1: 2}, {1: 2, "1": 3}, {1, 2}, date.min)),
+        ({"a": 1}, "one\r\ntwo"),
+        ({"a": 1}, "\ud800"),
+    ],
 )
-def test_a_name_that_could_not_be_read_again_is_refused(name: str) -> None:
-    with pytest.raises(ValueError, match="can't be the name of a field"):
-        okf.write({"type": "A", name: 1}, "")
+def test_what_would_not_come_back_is_refused(fields: Any, body: str) -> None:
+    with pytest.raises(ValueError, match=r"^this (can't be written|would come back changed): "):
+        okf.write(fields, body)
 
 
-@pytest.mark.parametrize("value", ["\ud800", {"a": ["\udfff"]}, float("inf")])
-def test_a_value_that_could_not_be_read_again_is_refused(value: Any) -> None:
-    with pytest.raises(ValueError, match=r"surrogates not allowed|not JSON compliant"):
-        okf.write({"type": "A", "a": value}, "")
+def test_what_nests_too_deep_is_refused() -> None:
+    deep: list[Any] = []
+    for _ in range(100_000):
+        deep = [deep]
+    with pytest.raises(ValueError, match="can't be written"):
+        okf.write({"a": deep}, "")
 
 
-def test_an_entry_without_fields_is_refused() -> None:
-    with pytest.raises(ValueError, match="at least one field"):
-        okf.write({}, "text")
+def test_every_number_has_a_dot_where_yaml_needs_one() -> None:
+    fields = {"a": [1e-05, 1e16, -1.5e-07, 1, 0.1, "1e5", '\\"1e5'], "b": "1e5"}
+    text = okf.write(fields, "")
+    assert text.startswith('---\na: [1.0e-05, 1.0e+16, -1.5e-07, 1, 0.1, "1e5", ')
+    assert okf.read(text) == (fields, "")
 
 
 def test_what_a_person_would_type() -> None:
@@ -81,6 +94,7 @@ def test_a_time_says_from_where_it_counts(text: str) -> None:
         ("tags: [a, b]", "line 3"),
         ("title: It is: this", "line 3"),
         ("title: yes", "line 3"),
+        ("No: 1", "line 3"),
         ("title: One # two", "line 3"),
         ("title: 'one'", "line 3"),
         ("title: &a b", "line 3"),
@@ -102,7 +116,7 @@ def test_a_line_that_nests_too_deep() -> None:
         okf.read(f"---\ntype: {'[' * 100_000}\n---\n")
 
 
-@pytest.mark.parametrize("text", ["", "# Only text\n", "---\ntype: A\n", "---\n---\n"])
+@pytest.mark.parametrize("text", ["", "# Only text\n", "---\ntype: A\n", "---\n---\n", "---\n\n---\n"])
 def test_what_has_no_fields_is_refused(text: str) -> None:
     with pytest.raises(okf.NotRead):
         okf.read(text)

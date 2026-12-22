@@ -21,6 +21,8 @@ _NOT_WORDS = {"true", "false", "null", "yes", "no", "on", "off", "y", "n"}  # YA
 _MOMENT = re.compile(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d))?", re.ASCII)
 # JSON allows these in a string as they are, but YAML takes some for the end of a line and forbids the others.
 _ESCAPED = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
+# Python writes 1e-05, but for older versions of YAML a number like that needs a dot.  Text in quotes stays as it is.
+_FLOAT = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|\d+\.\d+|(\d+)(?=e)')
 
 
 class NotRead(ValueError):
@@ -38,15 +40,15 @@ def moment(text: str) -> datetime:
 
 
 def write(fields: Mapping[str, Any], body: str) -> str:
-    """The text of an entry.  What could not be read again is a ValueError."""
-    if not fields:
-        raise ValueError("an entry has at least one field")
-    for name in fields:
-        if not _NAME.fullmatch(name):
-            raise ValueError(f"{name!r} can't be the name of a field")
-    lines = [f"{name}: {_json(value)}\n" for name, value in fields.items()]
-    text = _FENCE + "".join(lines) + _FENCE + "\n" + body
-    text.encode()  # half a character, which Python and JSON allow, fits in no file and is a ValueError too
+    """The text of an entry.  What would not come back from `read` just as it was is a ValueError."""
+    try:
+        text = "".join([_FENCE, *(f"{name}: {_json(value)}\n" for name, value in fields.items()), _FENCE, "\n", body])
+        text.encode()  # half a character, which Python allows, fits in no file
+        same = read(text) == (fields, body)
+    except (TypeError, ValueError, RecursionError) as error:
+        raise ValueError(f"this can't be written: {error}") from error
+    if not same:
+        raise ValueError("this would come back changed: a name that is no text, a tuple, or a line end of Windows")
     return text
 
 
@@ -68,15 +70,20 @@ def read(text: str) -> tuple[dict[str, Any], str]:
         if not found:
             raise NotRead(f"line {number}: this is not a name, a colon and a value")
         name, value = found.groups()
+        if name.lower() in _NOT_WORDS:
+            raise NotRead(f"line {number}: {name} is no name to every YAML parser")
         if name in fields:
             raise NotRead(f"line {number}: {name} is there twice")
         fields[name] = _value(value, number)
+    if not fields:
+        raise NotRead("there are no fields between the lines ---")
     return fields, body.removeprefix("\n")
 
 
 def _json(value: Any) -> str:
     text = json.dumps(value, ensure_ascii=False, allow_nan=False)
-    return _ESCAPED.sub(lambda found: f"\\u{ord(found[0]):04x}", text)
+    text = _ESCAPED.sub(lambda found: f"\\u{ord(found[0]):04x}", text)
+    return _FLOAT.sub(lambda found: found[0] + ".0" * bool(found[1]), text)
 
 
 def _value(text: str, number: int) -> Any:
