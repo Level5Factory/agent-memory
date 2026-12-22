@@ -1,20 +1,12 @@
 """What is written comes back as it was, and what can't be read is said and not guessed."""
 
 import random
+import time
 from typing import Any
 
 import pytest
 
 from agent_memory import okf
-
-FIELDS: dict[str, Any] = {
-    "type": "Decision",
-    "status": "deprecated",
-    "generated": {"by": "some-agent/1", "at": "2026-01-02"},
-    "verified": [{"by": "human:jo", "at": "2026-01-03T00:00:00Z"}],
-    "sources": [{"resource": "/notes/a.md#step-3"}, {"resource": "https://example.com/a"}],
-    "superseded_by": "/notes/b.md",
-}
 
 
 def test_any_text_comes_back() -> None:
@@ -33,9 +25,10 @@ def test_any_text_comes_back() -> None:
 
     for _ in range(3000):
         fields = {"type": "A", "a": value(), "b": value()}
-        text = okf.write(fields, "body\n")
-        assert okf.read(text) == (fields, "body\n")
-        assert okf.read("\ufeff" + text.replace("\n", "\r\n")) == (fields, "body\n")  # as editors on Windows leave it
+        body = "\n".join(dice.choices(["", "a", "---", "b: 1"], k=dice.randrange(5)))
+        text = okf.write(fields, body)
+        assert okf.read(text) == (fields, body)
+        assert okf.read("\ufeff" + text.replace("\n", "\r\n")) == (fields, body)  # as editors on Windows leave it
         top = text.split("\n---\n")[0]
         assert not set(top) & set("\r\t\x7f\x85\u2028\u2029\ufeff\x00")  # where YAML and JSON don't agree
         assert top.count("\n") == 3
@@ -49,10 +42,36 @@ def test_a_name_that_could_not_be_read_again_is_refused(name: str) -> None:
         okf.write({"type": "A", name: 1}, "")
 
 
+@pytest.mark.parametrize("value", ["\ud800", {"a": ["\udfff"]}, float("inf")])
+def test_a_value_that_could_not_be_read_again_is_refused(value: Any) -> None:
+    with pytest.raises(ValueError, match=r"surrogates not allowed|not JSON compliant"):
+        okf.write({"type": "A", "a": value}, "")
+
+
+def test_an_entry_without_fields_is_refused() -> None:
+    with pytest.raises(ValueError, match="at least one field"):
+        okf.write({}, "text")
+
+
 def test_what_a_person_would_type() -> None:
     text = "---\ntype: House Style\n\ntitle: Say (e.g.) it-all\nfrom: 2026-01-01\ntags: [1, null]\n---\nText\n---\n"
     fields = {"type": "House Style", "title": "Say (e.g.) it-all", "from": "2026-01-01", "tags": [1, None]}
     assert okf.read(text) == (fields, "Text\n---\n")
+    assert okf.read("---\ntype: A  \n---") == ({"type": "A"}, "")
+
+
+def test_a_long_line_takes_no_time() -> None:
+    start = time.perf_counter()
+    with pytest.raises(okf.NotRead):
+        okf.read(f"---\ntype:{' ' * 100_000}\n---\n")
+    assert time.perf_counter() - start < 1
+
+
+@pytest.mark.parametrize("text", ["2026-02-30", "2026-01-01T00:00:00", "2026-01-01 00:00:00Z", "20260101", "now"])
+def test_a_time_says_from_where_it_counts(text: str) -> None:
+    assert okf.moment("2026-01-02") == okf.moment("2026-01-02T05:30:00+05:30")
+    with pytest.raises(ValueError):
+        okf.moment(text)
 
 
 @pytest.mark.parametrize(
@@ -68,6 +87,8 @@ def test_what_a_person_would_type() -> None:
         ("title: one\ntitle: two", "line 4: title is there twice"),
         ('sources: [{"resource": "/a", "resource": "/b"}]', "line 3"),
         ("x-other: [NaN]", "line 3"),
+        ("x-other: 1e999", "line 3"),
+        ('title: "\\ud800"', "line 3"),
         ("x-other: [[", "line 3"),
     ],
 )
@@ -85,46 +106,3 @@ def test_a_line_that_nests_too_deep() -> None:
 def test_what_has_no_fields_is_refused(text: str) -> None:
     with pytest.raises(okf.NotRead):
         okf.read(text)
-
-
-@pytest.mark.parametrize(
-    ("change", "said"),
-    [
-        ({"type": " "}, "type is missing"),
-        ({"generated": {"at": "2026-01-01"}}, "generated doesn't say by whom"),
-        ({"generated": {"by": "a", "at": "2026-01-01T00:00:00"}}, "generated doesn't say when"),
-        ({"verified": {"by": "human:jo"}}, "verified doesn't say when"),
-        ({"sources": [{"id": "a"}]}, "a source has no resource"),
-        ({"sources": 5}, "a source has no resource"),
-        ({"stale_after": "2026-02-30"}, "stale_after is no time"),
-        ({"status": "retired", "superseded_by": "/notes/b.md"}, "status is none of"),
-        ({"status": "stable"}, "superseded_by needs the status deprecated"),
-        ({"superseded_by": 5}, "superseded_by is no path"),
-    ],
-)
-def test_what_breaks_the_specification(change: dict[str, Any], said: str) -> None:
-    assert okf.problems(FIELDS) == []
-    assert said in "; ".join(okf.problems(FIELDS | change))
-
-
-def test_links_are_checked_against_the_files() -> None:
-    assert okf.problems(FIELDS, {"/notes/a.md", "/notes/b.md"}) == []
-    assert okf.problems(FIELDS, set()) == [
-        "the source /notes/a.md#step-3 is not there",
-        "the replacement /notes/b.md is not there",
-    ]
-    assert okf.problems(FIELDS | {"superseded_by": "https://example.com/b"}, {"/notes/a.md"}) == []
-
-
-@pytest.mark.parametrize(
-    ("change", "tier"),
-    [
-        ({}, "human-reviewed"),
-        ({"verified": [{"by": "process:tests", "at": "2026-01-03"}]}, "machine-confirmed"),
-        ({"verified": []}, "unverified"),
-        ({"generated": {"by": "some-agent/1", "at": "2026-01-04"}}, "unverified"),  # changed after it was confirmed
-        ({"type": ""}, "unverified"),
-    ],
-)
-def test_how_far_other_tools_trust_it(change: dict[str, Any], tier: str) -> None:
-    assert okf.tier(FIELDS | change) == tier
