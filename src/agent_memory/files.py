@@ -47,7 +47,7 @@ def id_at(path: str) -> str:
 
 def cited(resource: str) -> str | None:
     """The id of the entry that a link leads to, whether it names the entry, its log, or a place in one of them."""
-    return id_at(okf.file_of(resource)) if resource.startswith("/") else None
+    return id_at(okf.file_of(resource)) or None if resource.startswith("/") else None
 
 
 def successor(entry: Entry) -> str:

@@ -1,6 +1,7 @@
 """The scan finds the common forms of passwords and keys, leaves other text alone, and is quick with any text."""
 
 import time
+from typing import Any
 
 import pytest
 
@@ -54,6 +55,12 @@ def test_a_secret_is_found_and_left_out(text: str, kind: str) -> None:
     assert scan.found(clean["a"][0]) == []
 
 
+@pytest.mark.parametrize("before", ["\n", "\t", "\\n", "\\t", "\\u000a", '\\"', "("])
+@pytest.mark.parametrize("text", SECRETS, ids=lambda text: text[:12])
+def test_a_secret_is_found_wherever_it_starts(text: str, before: str) -> None:
+    assert scan.found(f"It says{before}{text}") == [SECRETS[text]]
+
+
 @pytest.mark.parametrize("text", HARMLESS)
 def test_other_text_is_left_alone(text: str) -> None:
     assert scan.found(text) == []
@@ -66,6 +73,25 @@ def test_the_name_of_a_field_tells_a_password() -> None:
         {"db_password": "[left out: a password]", "password": "ask Jo", "[left out: a GitHub token]": None},
         2,
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "is_one"),
+    [
+        ("password", "Tr0ub4dor$3xyz", True),
+        ("password", "correct-horse(battery)", True),
+        ("api_keys", ["x9$x9;x9"], True),
+        ("password", "required", False),
+        ("password", "${DB_PASSWORD}", False),
+        ("password", "$DB_PASSWORD", False),
+        ("access_token", "<your-token-1>", False),
+        ("access_token_seconds", "3600000", False),
+        ("secret_name", "the-one-for-tests", False),
+    ],
+)
+def test_a_field_that_is_named_for_it_holds_a_password_with_any_signs(name: str, value: Any, is_one: bool) -> None:
+    clean, count = scan.cleaned({name: value})
+    assert count == is_one and (clean == {name: value}) != is_one
 
 
 @pytest.mark.parametrize("part", SLOW)

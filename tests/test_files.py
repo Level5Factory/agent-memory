@@ -317,7 +317,7 @@ def test_the_id_in_a_link() -> None:
         "/a.md#b": "a",
     }.items():
         assert files.cited(path) == id
-    assert files.cited("https://example.com/a.md") is None
+    assert files.cited("https://example.com/a.md") is None and files.cited("/facts/") is None
     assert [files.cited(link) for link in ("/facts/%61.md", "/facts/a.md?x#b", "/facts/100%25%23.md")] == [
         "a",
         "a",

@@ -12,22 +12,27 @@ _NAME = r"(?i:pass(?:word|wd|phrase)|pwd|secret|(?:api|access|private)[ _-]?key|
 # A value counts only with a letter and a digit in it, so that "password: required" is not one.
 _SIGN = r"[^\s\"',;<>${}()\[\]\\]"
 _VALUE = rf"(?={_SIGN}{{0,200}}\d)(?={_SIGN}{{0,200}}[A-Za-z]){_SIGN}{{8,500}}"
+# Where a key can start: at the start of a word, or after an escaped line break or another sign, as in JSON in a text.
+_START = r"(?:\b|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4}))"
 _FORMS = {
     "a private key": r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----.*?(?:-----END [A-Z ]{0,30}PRIVATE KEY-----|\Z)",
-    "a GitHub token": r"\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{30,300}",
-    "a GitLab token": r"\bglpat-[A-Za-z0-9_-]{20,300}",
-    "an AWS key": r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b",
-    "a Google key": r"\bAIza[A-Za-z0-9_-]{35}",
-    "a Slack token": r"\bxox[a-z]-[A-Za-z0-9-]{10,300}",
-    "an API key": r"\b[prs]k[-_](?=[A-Za-z0-9_-]{0,200}\d)[A-Za-z0-9_-]{20,500}",
-    "a signed token": r"\beyJ[A-Za-z0-9_-]{8,2000}\.eyJ[A-Za-z0-9_-]{8,8000}\.[A-Za-z0-9_-]{0,2000}",
+    "a GitHub token": rf"{_START}(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{{30,300}}",
+    "a GitLab token": rf"{_START}glpat-[A-Za-z0-9_-]{{20,300}}",
+    "an AWS key": rf"{_START}(?:AKIA|ASIA)[A-Z0-9]{{16}}\b",
+    "a Google key": rf"{_START}AIza[A-Za-z0-9_-]{{35}}",
+    "a Slack token": rf"{_START}xox[a-z]-[A-Za-z0-9-]{{10,300}}",
+    "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,500}}",
+    "a signed token": rf"{_START}eyJ[A-Za-z0-9_-]{{8,2000}}\.eyJ[A-Za-z0-9_-]{{8,8000}}\.[A-Za-z0-9_-]{{0,2000}}",
     "a password in an address": r"(?<=://)[^\s/:@]{1,200}:[^\s/@]{1,500}(?=@)",
-    "a login": r"\b(?i:bearer|basic) (?=\S{0,200}\d)[A-Za-z0-9+/=._~-]{16,4000}",
+    "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,4000}}",
     "a password": rf"{_NAME}[\w-]{{0,30}}\\?[\"']?\s{{0,5}}(?:[:=]|=>|\bis\b)\s{{0,5}}\\?[\"']?{_VALUE}",
 }
 _ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
 _VALUED = re.compile(_VALUE)
+# A field with exactly such a name, as in db_password, holds one with any signs, unless it is a word or a placeholder.
+_CERTAIN = re.compile(rf"{_NAME}s?\Z")
+_ANY_VALUE = re.compile(r"(?!\$\w+\Z|\$?\{.*\}\Z|<.*>\Z)(?=\S*[^\W\d_])(?=\S*[\W\d_])\S{6,}")
 
 
 def found(text: str) -> list[str]:
@@ -35,24 +40,25 @@ def found(text: str) -> list[str]:
     return sorted({_kind(each) for each in _ANY.finditer(text)})
 
 
-def cleaned(value: Any) -> tuple[Any, int]:
-    """JSON data without its secrets, and how many were left out."""
+def cleaned(value: Any, name: str = "") -> tuple[Any, int]:
+    """JSON data without its secrets, and how many were left out.  The name of its field can tell that it is one."""
     if isinstance(value, str):
+        if (_CERTAIN.search(name) and _ANY_VALUE.fullmatch(value)) or (
+            _NAMED.search(name) and _VALUED.fullmatch(value)
+        ):
+            return _left_out("a password"), 1
         return _ANY.subn(lambda each: _left_out(_kind(each)), value)
     if isinstance(value, Mapping):
         result: dict[str, Any] = {}
         count = 0
         for name, inner in value.items():
-            if isinstance(inner, str) and _NAMED.search(name) and _VALUED.fullmatch(inner):
-                clean, inside = _left_out("a password"), 1
-            else:
-                clean, inside = cleaned(inner)
+            clean, inside = cleaned(inner, name)
             clean_name, in_name = cleaned(name)
             result[clean_name] = clean
             count += inside + in_name
         return result, count
     if isinstance(value, list):
-        pairs = [cleaned(inner) for inner in value]
+        pairs = [cleaned(inner, name) for inner in value]
         return [clean for clean, _ in pairs], sum(inside for _, inside in pairs)
     return value, 0
 

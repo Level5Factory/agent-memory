@@ -11,6 +11,7 @@ With pytest, `@pytest.mark.parametrize("case", contract.CASES, ids=lambda case: 
 one test for each promise.  With `broken`, the store has to be one that can't be read.
 """
 
+import json
 import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
@@ -412,15 +413,19 @@ def a_secret_is_never_kept(make: Make) -> None:
     kept = memory.record(batch, AGENT)
     must(not kept.problem and kept.secrets == 2, f"it stopped the run, or didn't count what it left out: {kept}")
     must(not memory.record(batch, AGENT).problem, "the same batch was refused the second time")
-    for field in ("title", "body", "words", "key"):
-        must(memory.propose(entry("d-1", **{field: f"mink {key}"})).problem, f"it took a key in the {field}")
+    for field in ("title", "description", "body", "words", "key"):
+        for before in ("mink ", "mink\n", "mink\t"):
+            must(memory.propose(entry("d-1", **{field: f"{before}{key}"})).problem, f"it took a key in the {field}")
+    logged = json.dumps({"output": f"mink\n{key}"})  # as a tool may have written it
+    kept = memory.record([event("a3", 1, text=logged), event("a3", 2, "task-closed")], AGENT)
+    must(not kept.problem and kept.secrets == 1, f"it missed a key in JSON within a text: {kept}")
     closed = [event("a2", 1, "task-closed")]
     must(memory.record([event(key, 1, "task-closed")], AGENT).problem, "it took a key as the name of a run")
     must(memory.record(closed, replace(AGENT, name=key)).problem, "it took a key as the name of an author")
     propose(memory, entry("d-2"))
     must(memory.settle("d-2", "confirmed", f"human:{key}", at=AT).problem, "it took a key as the name of a person")
     left = (memory.recall(f"mink {key}", 1000, HERE), memory.explain("a1", HERE), memory.get(f"mink {key}", HERE))
-    must(recalled(memory, "mink") == ["a1"] and key not in repr(left), f"the key is still there: {left}")
+    must(set(recalled(memory, "mink")) == {"a1", "a3"} and key not in repr(left), f"the key is still there: {left}")
 
 
 @promise

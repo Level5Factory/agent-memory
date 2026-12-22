@@ -38,7 +38,7 @@ from agent_memory.api import (
     Use,
     size,
 )
-from agent_memory.entry import is_id, is_true, missing, overlap, problems, weight
+from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
 from agent_memory.files import successor
 from agent_memory.okf import moment
 from agent_memory.policy import Policy
@@ -269,7 +269,11 @@ class Store:
             wrong.append("a suggestion is assumed until settle confirms it")
         if not wrong:
             try:
-                wrong += [f"it seems to hold {secret}" for secret in scan.found(files.write(entry))]
+                # The file shows which field has which name, and the texts are as they were before they were escaped.
+                held = {kind for text in (files.write(entry), *texts(entry)) for kind in scan.found(text)}
+                if scan.cleaned([entry.labels, entry.other])[1]:
+                    held.add("a password")
+                wrong += [f"it seems to hold {secret}" for secret in sorted(held)]
             except ValueError as error:
                 wrong.append(f"it can't be written to a file: {error}")
         if not wrong and (self.shelf.is_gone(entry.id) or self.shelf.get(entry.id)):

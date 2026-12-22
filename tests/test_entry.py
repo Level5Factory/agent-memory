@@ -75,6 +75,7 @@ NESTED.append(NESTED)
                 "/a%ff.md",
                 "/a/../b",
                 "/a/..",
+                "/decisions/d-1.md/",
                 "/",
                 "a.md",
                 "//a",

@@ -113,7 +113,7 @@ def _is_name(text: str) -> bool:
 def _is_link(text: str) -> bool:
     """It is an address, or a path from the top of the record that can't lead out of it, on Windows too.
 
-    With a / at the end, it is the path of a folder.
+    With a / at the end, it is the path of a folder, and so no entry can be meant.
     """
     if is_address(text):
         return True
@@ -123,6 +123,8 @@ def _is_link(text: str) -> bool:
         return False
     if len(parts) > 1 and not parts[-1]:
         parts.pop()
+        if parts[-1].endswith((".md", ".jsonl")):
+            return False
     safe = all(part.isprintable() and part not in _NOWHERE and not set(part) & {"\\", ":"} for part in parts)
     return not top and bool(parts) and safe
 
@@ -182,7 +184,7 @@ def problems(entry: Entry) -> list[str]:
     if entry.rule and not entry.rule.tool and not any(entry.rule.contains):
         found.append("the rule would match every action")
     try:
-        if any(_HALF.search(text) for text in _texts(entry)):
+        if any(_HALF.search(text) for text in texts(entry)):
             found.append("it holds half a character, which can't be written to a file")
     except RecursionError:
         found.append("a value in it holds itself, or nests too deep")
@@ -276,16 +278,17 @@ def _time(name: str, value: str | None) -> list[str]:
     return []
 
 
-def _texts(value: Any) -> Iterator[str]:
+def texts(value: Any) -> Iterator[str]:
+    """Every text in it, also the names of the fields that other tools wrote."""
     if isinstance(value, str):
         yield value
     elif is_dataclass(value):
         for each in fields(value):
-            yield from _texts(getattr(value, each.name))
+            yield from texts(getattr(value, each.name))
     elif isinstance(value, Mapping):
         for name, inner in value.items():
-            yield from _texts(name)
-            yield from _texts(inner)
+            yield from texts(name)
+            yield from texts(inner)
     elif isinstance(value, tuple | list):
         for inner in value:
-            yield from _texts(inner)
+            yield from texts(inner)
