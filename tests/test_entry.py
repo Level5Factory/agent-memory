@@ -49,11 +49,13 @@ NESTED.append(NESTED)
         ({"replaced_by": "b"}, "replaced"),
         *(({"replaced_by": to}, "what replaced it is neither") for to in ("/%2e%2e/a.md", "/../a.md", "a/b", "..")),
         ({"replaces": ("r-1",)}, "itself"),
+        *(({"replaces": ("r-0", id)}, f"it replaces '{id}', which can't be") for id in ("", "../../x")),
         ({"confidence": 1.1}, "confidence"),
         ({"sources": (Source(resource="", kind="tool"),)}, "neither an address"),
         *(
             ({"sources": (Source(resource=to, kind="tool"),)}, "neither an address")
             for to in (
+                "/a%ff.md",
                 "/a/../b",
                 "/a/..",
                 "/a/",
@@ -129,3 +131,5 @@ def test_two_that_are_true_at_the_same_time() -> None:
     assert overlap(RULE, january) and overlap(RULE, later) and overlap(january, january)
     assert not overlap(january, later) and not overlap(later, january)
     assert overlap(january, replace(RULE, true_from="2026-02-01T01:00:00+05:30"))  # which is still January in UTC
+    never = replace(RULE, true_from="2026-01-05", true_until="2026-01-05")
+    assert problems(never) == [] and not any(overlap(never, each) for each in (never, january, RULE))

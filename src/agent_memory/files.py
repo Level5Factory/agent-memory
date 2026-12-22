@@ -48,16 +48,18 @@ def cited(resource: str) -> str | None:
     return id_at(okf.file_of(resource)) if resource.startswith("/") else None
 
 
-def write(entry: Entry) -> str:
-    """The text of the entry's file.  An unsound entry is a ValueError, and so is one whose `other` holds a field that
-    the entry has itself, because nobody could say which of the two counts.  So is any that would not come back as it
-    is, but for the ends of the lines in its body, which are written as Linux does.
+def write(entry: Entry, at: str = "") -> str:
+    """The text of the entry's file, which will be at this path, or else where `path` puts an entry.
+
+    An unsound entry is a ValueError, and so is one whose `other` holds a field that the entry has itself, because
+    nobody could say which of the two counts.  So is any that would not come back from there as it is, but for the ends
+    of the lines in its body, which are written as Linux does.
     """
     if wrong := problems(entry):
         raise ValueError("; ".join(wrong))
     entry = replace(entry, body=entry.body.replace("\r\n", "\n"))
     text = okf.write(_fields(entry), entry.body)
-    back = read(text, path(entry.type, entry.id))
+    back = read(text, at or path(entry.type, entry.id))
     if changed := [each.name for each in fields(Entry) if getattr(back, each.name) != getattr(entry, each.name)]:
         raise ValueError(f"this would come back changed: {', '.join(changed)}")
     return text
@@ -109,7 +111,7 @@ def _entry(found: dict[str, Any], body: str, at: str) -> Entry:
     values.setdefault("id", id_at(at))
     values.setdefault("title", values["id"])
     generated = dict(rest.pop("generated", {}))
-    rule = _take(rest, _own("rule"), dict, {})
+    rule = _rule(_take(rest, _own("rule"), dict)) if _own("rule") in rest else None
     for name in ("status", "verified", "sources", "tags", _own("status")):
         rest.pop(name, None)
     return Entry(
@@ -126,21 +128,23 @@ def _entry(found: dict[str, Any], body: str, at: str) -> Entry:
         confirmed=tuple(_confirmation(event) for event in okf.listed(found, "verified")),
         decided_by=_take(rest, _own("decided_by"), str, ""),
         replaces=_words(rest, _own("replaces")),
-        replaced_by=_replaced_by(_take(rest, "superseded_by", str, ""), values["type"], at),
+        replaced_by=_replaced_by(_take(rest, "superseded_by", str, ""), values["type"], values["id"], at),
         tags=_words({"tags": okf.listed(found, "tags")}, "tags"),
         labels=_take(rest, _own("labels"), dict, {}),
         local_only=_take(rest, _own("local_only"), bool, False),
-        rule=_rule(rule) if rule else None,
+        rule=rule,
         other=rest | ({"generated": generated} if generated else {}),
     )
 
 
 def _rule(found: dict[str, Any]) -> Rule:
-    rest = dict(found)
-    rule = Rule(answer=rest.pop("answer"), tool=_take(rest, "tool", str), contains=_words(rest, "contains"))
-    if rest:  # it may be a condition, and then the rule would match more than it should
-        raise ValueError(f"the rule has the unknown field {', '.join(rest)}")
-    return rule
+    """A condition that is left out or not understood is an error, or the rule would match more than it should."""
+    names = [each.name for each in fields(Rule)]
+    if lacking := [name for name in names if name not in found]:
+        raise ValueError(f"the rule doesn't say its {', '.join(lacking)}")
+    if unknown := found.keys() - names:
+        raise ValueError(f"the rule has the unknown field {', '.join(sorted(unknown))}")
+    return Rule(answer=found["answer"], tool=_take(dict(found), "tool", str), contains=_words(dict(found), "contains"))
 
 
 def _replacement(entry: Entry) -> str:
@@ -150,14 +154,19 @@ def _replacement(entry: Entry) -> str:
     return quote(path(entry.type, entry.replaced_by)) if entry.replaced_by else ""
 
 
-def _replaced_by(resource: str, type: str, at: str) -> str:
-    """The id of the entry that replaced this one, or the whole link if that is no entry of the same type."""
+def _replaced_by(resource: str, type: str, own: str, at: str) -> str:
+    """The id of the entry that replaced this one.  It is the whole link if that leads to no entry of the same type, or
+    to one with the same id as this one, which stands in another folder.
+    """
     resource = _from_top(resource, at)
-    if at and okf.file_of(resource) == at:
+    if not resource or okf.is_address(resource):
+        return resource
+    file = okf.file_of(resource)
+    if file == (at or path(type, own)):
         raise ValueError("it replaces itself")
-    id = cited(resource)
-    is_entry = id and path(type, id) in (resource, okf.file_of(resource)) and not set(resource) & {"?", "#"}
-    return id if id and is_entry else resource
+    id = id_at(file)
+    is_entry = file == path(type, id) and id != own and not set(resource) & {"?", "#"}
+    return id if is_entry else resource
 
 
 def _status(found: Mapping[str, Any]) -> Status:

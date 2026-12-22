@@ -82,7 +82,7 @@ class Entry:
     dropped_at: str | None = None
     confidence: float | None = None
     replaces: tuple[str, ...] = ()
-    replaced_by: str = ""  # an id, or the path or address of something that is no entry of the same type
+    replaced_by: str = ""  # an id, or else a path or address: of another type, or a file with the same id elsewhere
     check_again: str | None = None
     tags: tuple[str, ...] = ()
     labels: Mapping[str, str] = field(default_factory=dict)
@@ -110,9 +110,14 @@ def _is_name(text: str) -> bool:
 
 def _is_link(text: str) -> bool:
     """It is an address, or a path from the top of the record that can't lead out of it, on Windows too."""
-    top, *parts = file_of(text).split("/")
+    if is_address(text):
+        return True
+    try:
+        top, *parts = file_of(text).split("/")
+    except ValueError:
+        return False
     safe = all(part.isprintable() and part not in _NOWHERE and not set(part) & {"\\", ":"} for part in parts)
-    return is_address(text) or (not top and bool(parts) and safe)
+    return not top and bool(parts) and safe
 
 
 def weight(by: str) -> int:
@@ -150,6 +155,7 @@ def problems(entry: Entry) -> list[str]:
             found.append(f"the {name} is {value!r}, and not one of {', '.join(allowed)}")
     if not all(_is_link(source.resource) for source in entry.sources):
         found.append("a source is neither an address nor a path from the top of the record")
+    found += [f"it replaces {id!r}, which can't be the id of an entry" for id in entry.replaces if not _is_name(id)]
     if entry.replaced_by and not _is_name(entry.replaced_by) and not _is_link(entry.replaced_by):
         found.append("what replaced it is neither an id, nor an address or a path from the top of the record")
     if entry.status == "confirmed" and not any(
@@ -189,12 +195,10 @@ def missing(entry: Entry) -> list[str]:
 
 
 def overlap(one: Entry, two: Entry) -> bool:
-    """Both are true at some moment."""
-
-    def starts_before_end(first: Entry, last: Entry) -> bool:
-        return not (first.true_from and last.true_until) or moment(first.true_from) < moment(last.true_until)
-
-    return starts_before_end(one, two) and starts_before_end(two, one)
+    """Both are true at some moment.  The end is not part of the time, so what ends as it starts is never true."""
+    starts = [moment(each.true_from) for each in (one, two) if each.true_from]
+    ends = [moment(each.true_until) for each in (one, two) if each.true_until]
+    return not starts or not ends or max(starts) < min(ends)
 
 
 @functools.cache

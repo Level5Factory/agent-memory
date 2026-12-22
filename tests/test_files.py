@@ -143,11 +143,16 @@ def test_a_confirmation_from_before_a_change_does_not_count() -> None:
         ('sources: [{"resource": "..%2F..%2Fetc/passwd"}]', "neither an address"),
         ('status: deprecated\nsuperseded_by: "/%2e%2e/b.md"', "what replaced it is neither"),
         ("sources: 5", "source"),
-        ('x-agent-memory-rule: {"answer": "warn"}', "tool"),
+        ('x-agent-memory-rule: {"answer": "warn"}', "doesn't say its tool, contains"),
+        ('x-agent-memory-rule: {"answer": "deny", "tool": "shell"}', "doesn't say its contains"),
+        ("x-agent-memory-rule: {}", "doesn't say its answer"),
         ('x-agent-memory-rule: {"answer": "warn", "tool": 5, "contains": []}', "tool"),
         ('x-agent-memory-rule: {"answer": "warn", "tool": "a", "contains": [], "unless": "b"}', "unless"),
         ('x-agent-memory-labels: {"a": 1}', "labels"),
         ("status: deprecated\nsuperseded_by: 5", "superseded_by"),
+        ('status: deprecated\nsuperseded_by: "/b%ff.md"', "/b%ff.md is not in UTF-8"),
+        ('sources: [{"resource": "/b%ff.md"}]', "neither an address"),
+        ('x-agent-memory-replaces: ["../../b"]', "can't be the id"),
         ("status: deprecated\nsuperseded_by: a.md", "replaces itself"),
         ('status: deprecated\nsuperseded_by: "/%61.md"', "replaces itself"),
         ('status: deprecated\nx-agent-memory-status: "archvied"', "'archvied', and not one of"),
@@ -276,6 +281,24 @@ def test_other_tools_name_things_as_they_like(type: str, name: str) -> None:
     entry = files.read(text, at)
     assert (entry.id, entry.type, entry.sources[0].resource) == (name, type, "/play%20books/b%20c.md")
     assert files.read(files.write(entry), at) == entry
+
+
+@pytest.mark.parametrize(
+    ("type", "at", "to"),
+    [
+        ("Fact", "/notes/a.md", "/facts/a.md"),  # where we would keep it
+        ("Playbook", "/playbooks/a.md", "/other/a.md"),
+        ("Fact", "/facts/a.md", "/notes/a.md"),
+        ("Fact", "/notes/a.md", "https://example.com/facts/a%ff.md"),
+    ],
+)
+def test_a_file_is_replaced_by_one_with_the_same_name_elsewhere(type: str, at: str, to: str) -> None:
+    entry = files.read(f'---\ntype: {type}\nstatus: deprecated\nsuperseded_by: "{to}"\n---\n', at)
+    assert (entry.id, entry.status, entry.replaced_by) == ("a", "superseded", to)
+    assert files.read(files.write(entry, at), at) == entry
+    if to == files.path(type, "a"):  # and there it would be its own replacement
+        with pytest.raises(ValueError, match="replaces itself"):
+            files.write(entry)
 
 
 def test_the_id_in_a_link() -> None:

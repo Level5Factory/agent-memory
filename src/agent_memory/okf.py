@@ -161,8 +161,14 @@ def is_address(link: str) -> bool:
 
 
 def file_of(link: str) -> str:
-    """The path of the file that a link leads to: what stands before a ? or #, with a space for %20 and so on."""
-    return unquote(re.split("[?#]", link, maxsplit=1)[0])
+    """The path of the file that a link leads to: what stands before a ? or #, with a space for %20 and so on.
+
+    It is a ValueError if that is no text in UTF-8, such as %ff, because nobody can say which file is meant.
+    """
+    try:
+        return unquote(re.split("[?#]", link, maxsplit=1)[0], errors="strict")
+    except UnicodeDecodeError:
+        raise ValueError(f"the link {link} is not in UTF-8") from None
 
 
 def _link(what: str, link: str, files: Collection[str]) -> list[str]:
@@ -171,7 +177,10 @@ def _link(what: str, link: str, files: Collection[str]) -> list[str]:
         return []
     if not link.startswith("/"):
         return [f"the {what} {link} was not looked for, because it doesn't start at the top with /"]
-    return [] if file_of(link) in files else [f"the {what} {link} is not there"]
+    try:
+        return [] if file_of(link) in files else [f"the {what} {link} is not there"]
+    except ValueError as error:
+        return [str(error)]
 
 
 def _json(value: Any, depth: int = 0) -> str:
