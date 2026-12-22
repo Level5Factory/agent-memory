@@ -107,6 +107,7 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line and the MCP server. Vector search and model adapters are optional extras.
 8. **Memory stays out of the path of live systems.** It serves development and research, and holds no credentials or account data. A secret scan runs before anything is written.
 9. **A reviewer can run without it.** One setting turns it off.
+10. **It takes few tokens and leaves a vendor's cache alone.** What it adds to a prompt has a limit in `tests/limits.toml`, and so has the share of the judge's questions that must still be answered. Every pull request is measured against both, so saving tokens is never a reason to find less.
 
 ## What every memory carries
 

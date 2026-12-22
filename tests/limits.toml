@@ -1,0 +1,31 @@
+# How many characters a use of memory may take, and how much it has to find with them.  tests/test_limits.py measures all this
+# on every pull request, without a model.  The names of the groups are the ones that agent-cognition uses.
+#
+# A change that needs more, or finds less, says why beside the new limit.  Finding less to save tokens is no reason.  A
+# change that makes something better writes the better number here, so that it stays.
+
+# What stands at the start of every prompt, in characters.  Vendors keep it in their cache, but each run pays for it once.
+[fixed_chars]
+"tools for reading" = 1769  # 5 tools: their names, texts and arguments
+"tools for reading and writing" = 4194  # 8 tools; most of what the last 3 add is what a suggestion can say
+"instructions" = 416  # what an agent has to know before it asks
+"standing" = 732  # what the 6 confirmed entries of the sample cost beside their titles, bodies and exact words
+
+# What an answer adds to the newest message, without titles, bodies and exact words.  It stays there for the whole run.
+[step_chars]
+"recall of an entry" = 118  # its id, type, status, day and source
+"recall of an event" = 48  # the id of its run, its time and its kind
+"get" = 118  # the same as for a recall
+"explain" = 464  # who wrote and confirmed it, its key and what it replaced, and in that one, that it was replaced by this
+"check that is clear" = 5  # one word, because there is one before each use of a tool
+
+# How much of a text is still the same afterwards, from its start on.  Less than 1 makes a vendor read it all again.
+[stable_share]
+"standing, after one more confirmation" = 1.0
+"tools, after the memory has changed" = 1.0
+
+# How many of the judge's questions have all that their answer needs in a recall of so many tokens from a folder.
+# Keyword search over the raw text comes to 0.53 and 0.70.
+[right_share]
+"250 tokens" = 0.588
+"500 tokens" = 0.84
