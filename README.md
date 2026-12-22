@@ -2,7 +2,7 @@
 
 Memory for AI agents, with any vendor's model: what was decided, what was tried, what is true and what works. A project will switch on only the parts that improve its work.
 
-**Status:** planned, and not built yet. There is nothing to install.
+**Status:** the first parts are being built. There is nothing to install yet.
 
 - The specification, as the project's owner wrote it: [docs/SPEC.md](docs/SPEC.md)
 - The design, and which choices are still proposals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

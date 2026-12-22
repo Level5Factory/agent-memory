@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** a plan. Nothing here can be installed yet. See the [roadmap](ROADMAP.md).
+**Status:** the design. Nothing here can be installed yet. See the [roadmap](ROADMAP.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 

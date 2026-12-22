@@ -2,7 +2,7 @@
 
 agent-memory will let AI agents keep what they learn: what was decided, what was tried, what is true and what works. It is a small library, a command line and an MCP server. Any project can install it, agents from any vendor can use it, and a project switches on only the parts that improve its work.
 
-**Status:** a plan. Nothing is built yet. It answers the [specification](SPEC.md), and the build order is in the [roadmap](ROADMAP.md).
+**Status:** the design. The first parts are being built, and nothing can be installed yet. It answers the [specification](SPEC.md), and the build order is in the [roadmap](ROADMAP.md).
 
 ## What is settled, and what is proposed
 
@@ -12,6 +12,7 @@ The project's owner settled these:
 - Other projects can use it directly, and each takes only the parts that add value for it.
 - Agents and models from any vendor can use it.
 - The design can use the Open Knowledge Format (OKF) and the tools around it.
+- Memory is built here. No other project's memory tool is used in its place.
 
 The project's standing instructions add two more:
 

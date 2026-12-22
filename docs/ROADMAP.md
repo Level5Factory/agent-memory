@@ -1,13 +1,13 @@
 # Roadmap
 
-**Status:** proposed. Building starts when the project's owner says so. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status:** phases 0 and 1 are being built, since the project's owner approved the start on 22 December 2026. The later phases are proposed. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Other projects can use memory from phase 1. A phase that misses its gate is fixed, simplified or dropped, and is not merged into the default path.
 
 | Phase | What it brings | Gate |
 | --- | --- | --- |
 | 0 Contract and measuring | Typed calls, contract tests, a stand-in store, and the test harness with its baselines | The stand-in passes the contract tests, and the baseline scores repeat |
-| 1 Decisions, episodes and scratchpad (v0.1.0) | Plain files in the Open Knowledge Format (OKF) with a SQLite index, exact and keyword lookup, sharing settings, command line, MCP | Two projects in different organizations and agents from two vendors use it, and it beats both no memory and OKF Agent Memory |
+| 1 Decisions, episodes and scratchpad (v0.1.0) | Plain files in the Open Knowledge Format (OKF) with a SQLite index, exact and keyword lookup, sharing settings, command line, MCP | Two projects in different organizations and agents from two vendors use it, and it beats no memory |
 | 2 Beliefs (v0.2.0) | Fact extraction, merging duplicates, two time ranges, conflicts, sources and confidence | Every dated question is right, and questions on updated facts beat phase 1 |
 | 3 Hybrid recall (v0.3.0) | Vector search, graph hops, ranking, packing to a budget, a cap on untrusted text | Beats phase 2 at the same token budget, and holds up in a poisoned store |
 | 4 Rules and skills (v0.4.0) | Repeated failures become rules, verified runs become skills, checks before an action | Fewer repeated failures, checks under 10 ms, and no rise in tasks that memory breaks |
@@ -62,7 +62,7 @@ These cover phases 0 and 1. Each becomes one pull request of about 300 changed l
 
 Memory counts as better only when it solves more tasks than the simpler version at the same token budget, without breaking tasks that worked before.
 
-- **Baselines.** The three in issue 4, and for phase 1 also [OKF Agent Memory](EVIDENCE.md#open-knowledge-format). If that tool does as well, projects use it, and this one starts from phase 2 on top of it. The full history is a hard one, because many test histories now fit in one context window.
+- **Baselines.** The three in issue 4. The full history is a hard one, because many test histories now fit in one context window.
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.

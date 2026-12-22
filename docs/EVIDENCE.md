@@ -46,7 +46,6 @@ A trial wrote a decision, the decision it replaced and an episode in this form, 
 
 | Tool | What it is | Licence and state | Proposed use |
 | --- | --- | --- | --- |
-| [OKF Agent Memory](https://upd.dev/okf-memory/okf-agent-memory) | Project memory in Git with keyword search and an MCP server, in Go | MIT, v0.9.2, OKF 0.3 | The closest to phase 1, so its baseline. Its page describes no replacing of decisions, no time ranges and no control by vendor. |
 | [OKF-Runtime](https://pypi.org/project/okf-runtime/) | Read-only queries, links, trust and an MCP server, in Python and Node.js | MIT, no dependencies, v0.5.0, alpha, on PyPI since 20 December 2026 | Browsing an export, so that no viewer has to be built |
 | [OKF-Schema](https://pypi.org/project/okf-schema/) | Checks each type against a JSON Schema, in Python | MIT, v0.20.0, four dependencies | For a project that wants to check its own record |
 | [The specification's validator](https://docs.datahub.com/docs/standards/okf) | Checks a folder against the specification, in Python | Licence not read, needs PyYAML | In this repository's tests only |
