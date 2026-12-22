@@ -1,12 +1,12 @@
 """Finds passwords and keys, so that none is ever written into memory.
 
 It knows the common forms and can miss others.  What was missed can only be purged later, and has to be replaced.
-Not known in a text, for example, are a password of letters only, one of many words, one that looks like a call, as in
-Winter(2026), one with only a space, other words or the name of a call before it, as in getenv("X", "..."), one behind a
-short option of a command, as in -p, or behind "PASS: ", as tests print it, one whose name is in another language, in
-the first row of a table or only the item before it in a list, all but the first in a list of them, one in a web address
-that starts like a port behind a name with a dot in it, and one in JSON behind other words.  Nor are cookies known, nor
-the rest of a private key whose lines stand in fields with different names.
+Not known in a text, for example, are a password of letters only, one of many words, one that looks like a call or a
+variable, as in Winter(2026) or $password1, one with only a space, other words or the name of a call before it, as in
+getenv("X", "..."), one behind a short option of a command, as in -p, or behind "PASS: ", as tests print it, one whose
+name is in another language, in the first row of a table or only the item before it in a list, all but the first in a
+list of them, one in a web address that starts like a port behind a name with a dot in it, and one in JSON behind other
+words.  Nor are cookies known, nor the rest of a private key whose lines stand in fields with different names.
 No text takes long, however it is made: a repeat has an upper end, unless nothing that comes after it can fail, or it
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
@@ -35,7 +35,7 @@ _MARK = r"[*_`~]"  # Markdown, as in **Password:** or `password`
 # What says between a name and a value that the one belongs to the other.
 _SIGNS = [
     rf",?\s{{0,40}}(?:{_QUOTE})?(?i:value)(?:{_QUOTE})?\s{{0,5}}[:=]",  # "name: DB_PASSWORD, value: ..."
-    r":\s{0,5}[A-Za-z_][A-Za-z_.]{0,30}(?: \| None)?\s{0,5}=",  # a type before it, as in "password: str = "
+    r":[ \t]{0,5}[A-Za-z_][A-Za-z_.]{0,30}(?: \| None)?\s{0,5}=",  # a type before it, as in "password: str = "
     r"=>|[:=\uff1a\u2192]|(?<!\))(?<!\) )[-~]>(?=\s)|[?!](?==)|%3[ADad]",
     r"(?<=[\w*`] )[-\u2013\u2014](?=\s)",  # a dash in a sentence
     r"\|(?=[^|\n]*\||-?\s{0,3}\n|=)|>(?=-?\s{0,3}\n)|(?<=>)-",  # the next cell in a row of a table, or a block in YAML
@@ -58,51 +58,67 @@ def _likely(sign: str, least: int = 8) -> str:
     return rf"(?=(?:{sign}){{{least}}})(?=(?:{sign}){{0,100}}\d)(?=(?:{sign}){{0,100}}[^\W\d_])"
 
 
-# What can stand in the place of a password: ${DB_PASSWORD}, $DB_PASSWORD, {{ db.password }}, %(password)s,
-# <your-token-1>, or what this module writes.
-_INSTEAD = (
-    r"\$\{[A-Za-z_]\w*\}|\$[A-Z_][A-Z0-9_]*|\$?\{\{? ?[A-Za-z_.]+ ?\}?\}|%\(\w+\)s"
-    r"|<[A-Za-z]+(?:[ _-](?:[A-Za-z]+|\d{1,2}))*>|\[left out: [A-Za-z ]+\]"
-)
-_ENDS = r"[)\]}*_`~]*(?=[.,;]*(?:\s|\\?[\"'](?!\w)|\\[nrt]|\Z)|</)"
-# In code, that can also be a call or an index, such as environ['DB1'] or $(cat password1), and what is taken from its
-# result, as in hash(user1).text.  A word in the name of what is called has digits in one place at most, as in sha256 or
-# b64encode, so Tr0ub4dor(3) is a password.  Or JSON goes on there.
+# A word in a name has digits in one place at most, as in sha256 or b64encode, so Tr0ub4dor is none.
 _WORD = r"(?:[A-Za-z]++(?:\d++[A-Za-z]*+)?|\d++[A-Za-z]*+)(?![A-Za-z\d])"
 _CALLED = rf"\$?+(?=[A-Za-z_])(?:{_WORD}|_|\.|->|::){{1,60}}+"
+# What can stand in the place of a password: ${DB_PASSWORD}, $DB_PASSWORD, $password1, {{ db.password }}, %(password)s,
+# <your-token-1>, or what this module writes.
+_INSTEAD = (
+    r"\$\{[A-Za-z_]\w*(?::?-|:?\?[A-Za-z ]*)?\}|\$[A-Z_][A-Z0-9_]*"
+    r"|\$[a-z_]{0,40}?(?i:pass|secret|token|key|pwd)[a-z_]{0,40}\d{0,2}(?!\w)"
+    rf"|[$#]?\{{\{{? ?{_CALLED} ?\}}?\}}|%\(\w+\)s"
+    r"|<[A-Za-z]+(?:[ _-](?:[A-Za-z]+|\d{1,2}))*>|\[left out: [A-Za-z ]+\]"
+)
+# Without quotes, that can also be code: a call or an index, such as environ['DB1'] or $(cat password1), what is taken
+# from its result, as in hash(user1).text, or a name such as env.DB1.
 _CALL = r"\((?:[^()\n]|\((?:[^()\n]|\([^()\n]{0,100}+\)){0,100}+\)){0,200}+\)"
-_CALL += r"|[(\[](?:[^\n]{0,200},)?[ \t]{0,20}+(?=\n|\\n|\Z)"  # or one that goes on in the next line
+_CALL += r"|[(\[](?:[^\n]{0,200}[,(\[{])?[ \t]{0,20}+(?=\n|\\n|\Z)"  # or one that goes on in the next line
 _INDEX = r"\[[^\[\]\n]{0,200}+\]"
-_CODE = rf"(?:\$(?:{_CALL})|{_CALLED}(?:{_CALL}|{_INDEX}))(?:{_CALL}|{_INDEX}|(?:\.|->|::){_CALLED}){{0,10}}"
+_CODE = (
+    rf"[-!&@+(\[{{]{{0,3}}+(?:\$(?:{_CALL})|{_CALLED}(?:{_CALL}|{_INDEX})"
+    r"|(?:[A-Za-z_]\w{0,40}\.){0,5}(?:env|secrets|vars|settings|config|self|this|args|options)\.[A-Za-z_]\w{0,60}+)"
+    rf"(?:{_CALL}|{_INDEX}|[)\]}}]|(?:\.|->|::){_CALLED}|[-+*/%|&<>=!?:,;#]{{1,3}}+(?:{_CALLED}|\d{{1,3}}+(?!\w)|(?=[\s\"']))){{0,20}}+"
+)
+# Both end where the value ends, or where another name begins, as in "password=$DB_PASS&user=bob".  What goes on in any
+# other way is a password.
+_ENDS = (
+    rf"(?:[)\]}}*_`~]|[-:/@.]?(?:{_INSTEAD}))*+"
+    r"(?=[.,;:]*(?:\s|\\?[\"'](?!\w)|\\[nrt]|\Z)|</|[,;&|][A-Za-z_]\w{0,40}[=:])"
+)
+_CODE_ENDS = rf"(?:{_ENDS}|(?<=[-+*/%|&<>=!?:,;#])(?=[\"']))"  # or where a text follows, as in get(1)+"..."
 _MORE_JSON = r"[{\[](?:\s{0,40}[{\[]){0,20}\s*(?:\\?[\"']|[}\]]|\Z)"
 _ANY_SIGN = r"(?!\\[bfnrtu\"']|</[A-Za-z])[^\s\"']|\\?[\"'](?=\w)"
-# "private key: ed25519" and "password: sha256" only say of which kind it is.
-_KIND = rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?{_ENDS}"
+# "private key: ed25519", "password: sha256" and "password: Uint8Array" only say of which kind it is.
+_KIND = (
+    rf"{_MARK}{{0,3}}(?:{_QUOTE})?(?:(?i:sha|md|rsa|aes|ed|argon|oauth|base)-?\d+(?:sum)?"
+    rf"|(?:[Uu]?[Ii]nt|[Ff]loat)\d{{1,3}}(?:Array)?|(?:ed25519\.)?Ed25519[A-Z][A-Za-z]{{1,20}}){_ENDS}"
+)
 # Once a value counts, all of it is one: up to the quote that ends it, or without quotes up to the next space or tag.
-_REST = r"(?:[^\s\"'\\<]|<(?!/[A-Za-z])|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*"
+_REST = r"(?:[^\s\"'\\<]|<(?!/[A-Za-z])|\\(?![\"'])|\\?[\"'](?=[^\s\"'\\,;:)\]}]))*+"
 
 
 def _whole(least: int) -> str:
-    start = rf"(?!{_MARK}{{0,3}}(?:{_INSTEAD}|{_CODE}){_ENDS}|{_MORE_JSON})"
+    start = rf"(?!{_MARK}{{0,3}}(?:(?:{_INSTEAD}){_ENDS}|{_CODE}{_CODE_ENDS})|{_MORE_JSON})"
     likely = _likely(_ANY_SIGN, least)
     value = rf"(?!(?:{_INSTEAD}|\$(?:{_CALL})){_ENDS}|{_MORE_JSON}){likely}"  # what is in quotes is no code
     forms = [  # in quotes, a quote can stand twice for one, as in SQL
-        rf"\\\"{value}(?:\\{{3}}\"|\\\"\\\"|(?!\\\")[^\n])*",
-        rf"\\'{value}(?:\\{{3}}'|\\'\\'|(?!\\')[^\n])*",
-        rf"\"{value}(?:\\[^\n]|\"\"|[^\"\\\n])*",
-        rf"'{value}(?:\\[^\n]|''|[^'\\\n])*",
+        rf"\\\"{value}(?:\\{{3}}\"|\\\"\\\"|(?!\\\")[^\n])*+",
+        rf"\\'{value}(?:\\{{3}}'|\\'\\'|(?!\\')[^\n])*+",
+        rf"\"{value}(?:\\[^\n]|\"\"|[^\"\\\n])*+",
+        rf"'{value}(?:\\[^\n]|''|[^'\\\n])*+",
         rf"(?![\"']|\\[bfnrtu\"']){start}{likely}{_REST}",
     ]
     return rf"(?!{_KIND})(?:{'|'.join(forms)})"
 
 
 # What stands beside the word token alone can also be a number of them, or a page, so it has to look like a key.
-_TOKEN = rf"(?!{_CODE}{_ENDS})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
+_TOKEN = rf"(?!{_CODE}{_CODE_ENDS})(?=[\w.+/=~-]{{0,200}}\d)(?=[\w.+/=~-]{{0,200}}[A-Za-z])[\w.+/=~-]{{16}}"
 # The same but for a hyphen, so that only one can start in a row of such signs, and it needs no upper end.
 _ALONE = _START.replace(r"\b", r"(?<![\w-])")
 # In an address, what stands behind a host and its port is no password, even if an @ follows, and a quote only inside.
 # Only in a web address is a name with a dot in it a host, because it can be a user's name too.
 _PORT = r"(?:localhost|(?:(?<=http://)|(?<=https://))[\w-]+(?:\.[\w-]+)+):\d{1,5}[,;<>)\]}|?#]"
+_HOLE = rf"(?:{_INSTEAD}|%s|(?i:pass|password|secret|token)|[*.xX]+)"
 _INNER = r"'(?![\s\"'\\,;:)\]}])"
 # A plain word behind it counts only in quotes, because a text can say that "Authorization: Bearer tokens" expire.
 _LOGIN = r"(?i:basic|bearer|digest|token) (?!\$|\{|<)"
@@ -117,7 +133,7 @@ _FORMS = {
     "a Slack token": rf"{_START}xox[a-z]-[A-Za-z0-9-]{{10,}}",
     "an API key": rf"{_START}[prs]k[-_](?=[A-Za-z0-9_-]{{0,200}}\d)[A-Za-z0-9_-]{{20,}}",
     "a signed token": rf"(?:{_START}eyJ[\w-]{{8,2000}}|{_ALONE}eyJ[\w-]{{8,}})\.eyJ[\w.-]{{8,}}",
-    "a password in an address": rf"(?<=://)(?!{_PORT})[^\s/:\"'\\,;<>()\[\]{{}}|?#]*:(?:[^\s/\"'\\]|{_INNER})+(?=@)"
+    "a password in an address": rf"(?<=://)(?!{_PORT})[^\s/:\"'\\,;<>()\[\]{{}}|?#]*:(?!{_HOLE}@)(?:[^\s/\"'\\]|{_INNER})+(?=@)"
     r"|(?<=://)(?=[A-Za-z_-]*\d)[\w-]{20,}(?=@)",
     "an access token": rf"{_START}(?:(?:npm|hf|shpat|dop_v1)_[A-Za-z0-9]{{30,}}|pypi-[\w-]{{50,}}|ya29\.[\w-]{{20,}})",
     "a login": rf"{_START}(?i:bearer|basic) (?=\S{{0,200}}\d)[A-Za-z0-9+/=._~-]{{16,}}"
