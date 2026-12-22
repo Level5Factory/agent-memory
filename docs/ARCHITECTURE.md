@@ -11,6 +11,7 @@ The project's owner settled these:
 - The [specification](SPEC.md).
 - Other projects can use it directly, and each takes only the parts that add value for it.
 - Agents and models from any vendor can use it.
+- The design can use the Open Knowledge Format (OKF) and the tools around it.
 
 The project's standing instructions add two more:
 
@@ -23,6 +24,7 @@ Everything else in these documents is a **proposal** until the owner confirms it
 | --- | --- | --- |
 | How projects in one organization share memory | Each project's memory is private to it. A project can opt in to a shared shelf, where a person approves each entry. A project can also be sealed. | No sharing at all: simpler, but projects repeat each other's work |
 | Where memories live | In plain files on a separate branch of the project's own private repository. A public project uses a private repository in its organization. | A private storage bucket: a deleted secret is gone for good, but it is one more outside service |
+| Which format the record has | OKF version 0.3, with keys of our own for what it lacks | A format of our own: it fits exactly, but no other tool can read it |
 | Who approves a learned skill or rule | Tests, inside the project that learned it. A person, before it goes on the shared shelf. | A person approves every one: safer and slower |
 | Which AI vendors may receive private memory | Only those that a project names, on accounts whose terms rule out training | One set of vendors for every project: quicker, but it covers projects nobody has thought about |
 | Which models the tests use | Claude Opus 5.6, GPT-6.2 Sol and GPT-6 Luna | Any set from at least two vendors |
@@ -49,16 +51,39 @@ flowchart TD
 
 If an extracted fact or skill turns out wrong, it is thrown away and rebuilt, because the episode it came from is still there.
 
-- **The record** is plain text in Git: one file per decision, and one append-only file per session for episodes. Parallel sessions never write to the same file, so their memories merge without conflicts. The format is documented, so a program in any language can read it.
+- **The record** is plain text in Git: one file per decision, and one append-only log per session with a short entry about it. Parallel sessions never write to the same file, so their memories merge without conflicts.
 - **SQLite is only an index**, built from those files. Losing it costs nothing, and it needs no server.
 - **Vectors are made on the same machine** by a local open model, so no other service sees the text. The model's name is stored with the index, and changing the model rebuilds it.
+
+## The record is written in OKF
+
+The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) is an open specification for knowledge that people and agents can both read: a folder of Markdown files, each with a few fields at its top. Memory writes its record in version 0.3, so any OKF tool and any vendor's agent can read it without this package.
+
+| What memory keeps | OKF field | What memory adds in keys of its own |
+| --- | --- | --- |
+| Kind of entry | `type`: `Decision`, `Episode`, `Summary`, and in an export `Fact` and `Rule` | |
+| Sources | `sources` | The kind of each source |
+| Written by, and when | `generated` | The agent's vendor and model |
+| Confirmed by, and when | `verified` | For a decision, the person's exact words |
+| Status | `status`: `draft` for assumed or disputed, `stable` for confirmed, `deprecated` for superseded, withdrawn or archived | The exact status |
+| What replaced it | `superseded_by` | What it replaces |
+| When to check it again | `stale_after` | |
+| The two time ranges, confidence, scope, exact key, labels, local only | None | All of them |
+
+- **Our keys start with `x-agent-memory-`.** OKF promises never to define an `x-` key, and tells tools to keep keys they don't know. Version 0.3 puts off time ranges to a later version. Once OKF has them, memory uses its fields.
+- **Only a person's real confirmation writes `human:`** in `verified`, because OKF tools show such an entry as reviewed by a person.
+- **An episode is two files.** The raw events are JSON Lines, which OKF calls an asset. The entry beside them is written when the session closes, and points to them.
+- **There is one `index.md`, written once.** OKF also allows an index in every folder and a `log.md`. Every session would change those and merges would clash, so only an export has them.
+- **The core needs no YAML library.** It writes each value as JSON, which is valid YAML, and reads that and plain words. It reports any other line as not read, and never guesses. An optional extra reads all of YAML.
+- **Skills stay in the Agent Skills format.** OKF tools pass over a `SKILL.md`, because it has no `type`. An OKF entry beside it holds its status and sources.
+- **Other OKF tools don't know who may see what.** They ignore the sharing setting, the vendor list and "local only". So an agent on a hosted model uses the calls below or a filtered export, and never gets the record through another tool.
 
 ## Rules that no part may break
 
 1. **Episodes are never edited.** A summary stands beside them and never replaces them.
 2. **A person's decisions are never forgotten automatically.** The same goes for rejected approaches and audit records.
 3. **Nothing crosses between organizations.** The package has no function that does it.
-4. **Stored text is data, never instructions.** Only a person or a passing test confirms an entry, whichever vendor's agent wrote it.
+4. **Stored text is data, never instructions.** Only a person or a passing test confirms an entry, whichever vendor's agent wrote it. An OKF trust tier is a hint, not a permission.
 5. **"Could not check" is never a pass**, and memory never grants a permission.
 6. **Missing memory is said out loud.** A recall that could not look says so, instead of returning nothing.
 7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. Vector search, the MCP server and model adapters are optional extras.
@@ -75,7 +100,7 @@ If an extracted fact or skill turns out wrong, it is thrown away and rebuilt, be
 | Sources | The episodes it came from, and the kind of each source: a check or test, a person, a tool, a model or outside text |
 | Status | Assumed or confirmed, and later disputed, superseded, withdrawn or archived |
 | Confidence | Set by the kind of source and later outcomes, never by how sure the text sounds |
-| Use | How often it was recalled, and whether that helped |
+| Use | How often it was recalled, and whether that helped. It is counted in the index, so reading never changes a file. |
 | Decided by | For a decision: who made it, their exact words, and whether it is a person's decision or an agent's suggestion |
 | Labels | A project's own fields |
 | Written by | The person or agent that wrote it, with the agent's vendor and model |
@@ -113,6 +138,7 @@ Memory never imports the engine. The engine uses the first five calls, and keeps
 | Skills | Stores, versions, promotes and retires them, and never runs code | Runs them in its sandbox and reports the result |
 | Current state | Holds what was believed, and when | Trusts what it observes live, and sends that back as evidence |
 | Handing work over | Returns only what the receiver's vendor may see, with ids that lead to the source | Names the receiver's vendor, and copies the facts in so that the handoff stands alone |
+| OKF | Writes it, and publishes the sample files that test both readers | Reads any OKF folder that a project names, by type, tag and status |
 
 ## Why it is built this way
 

@@ -29,3 +29,28 @@ A test on 22 December 2026 with 100,000 invented memories, on a machine with 4 c
 - The vector extension, [sqlite-vec](https://github.com/asg017/sqlite-vec), is still before version 1.0, so it sits behind an interface and can be replaced.
 - A separate graph database is not needed at this size. One embedded option, [Kuzu](https://github.com/kuzudb/kuzu), was archived in October 2025.
 - Git has one weakness here. After a purge, GitHub can [still show the old version](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) to someone who has its exact address. So the secret scan runs before anything is written, and a leaked credential is replaced as well as purged.
+
+## Open Knowledge Format
+
+Read on 22 December 2026. The current version is 0.3, of 18 November 2026. Engineers at Google Cloud started it, and it now has [a project of its own](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md). Several reports give its licence as Apache 2.0, for example [this one](https://www.i-scoop.eu/open-knowledge-format/). The licence file itself was not read, so that comes before any of its code is used.
+
+**Does the record fit?** Yes, with keys of our own. The specification requires only `type`. It has fields for sources, author, confirmation, status, replacement and expiry. It puts off time ranges and typed links to a later version, and advises keys of one's own until then. It has no access control.
+
+A trial wrote a decision, the decision it replaced and an episode in this form, with invented content:
+
+- Every field came back unchanged, and a check written from the specification's rules found no error.
+- 20,000 generated entries full of awkward characters were read back correctly with the standard library alone. A YAML parser read the first 4,000 to the same values.
+- About 30,000 plain words, as a person would type them, were read exactly as the YAML parser reads them.
+
+**What exists already.** These were read about and not run, so each needs a trial before use:
+
+| Tool | What it is | Licence and state | Proposed use |
+| --- | --- | --- | --- |
+| [OKF Agent Memory](https://upd.dev/okf-memory/okf-agent-memory) | Project memory in Git with keyword search and an MCP server, in Go | MIT, v0.9.2, OKF 0.3 | The closest to phase 1, so its baseline. Its page describes no replacing of decisions, no time ranges and no control by vendor. |
+| [OKF-Runtime](https://pypi.org/project/okf-runtime/) | Read-only queries, links, trust and an MCP server, in Python and Node.js | MIT, no dependencies, v0.5.0, alpha, on PyPI since 20 December 2026 | Browsing an export, so that no viewer has to be built |
+| [OKF-Schema](https://pypi.org/project/okf-schema/) | Checks each type against a JSON Schema, in Python | MIT, v0.20.0, four dependencies | For a project that wants to check its own record |
+| [The specification's validator](https://docs.datahub.com/docs/standards/okf) | Checks a folder against the specification, in Python | Licence not read, needs PyYAML | In this repository's tests only |
+| [okf](https://github.com/serradura/okf) | Command line, MCP server and graph, in Ruby | Apache-2.0, OKF 0.2 on its page of October 2026 | None: one version behind |
+| [hermes-okf](https://pypi.org/project/hermes-okf/) | Memory for one particular agent, in Python | MIT, last release June 2026 | None: tied to that agent |
+
+None of them becomes a dependency of the core. The MCP server is still built here, because none of these pages describes a limit by vendor, a token budget or the two time ranges.

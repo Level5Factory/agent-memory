@@ -7,7 +7,7 @@ Other projects can use memory from phase 1. A phase that misses its gate is fixe
 | Phase | What it brings | Gate |
 | --- | --- | --- |
 | 0 Contract and measuring | Typed calls, contract tests, a stand-in store, and the test harness with its baselines | The stand-in passes the contract tests, and the baseline scores repeat |
-| 1 Decisions, episodes and scratchpad (v0.1.0) | Plain files with a SQLite index, exact and keyword lookup, sharing settings, command line, MCP | Two projects in different organizations and agents from two vendors use it, and it beats no memory |
+| 1 Decisions, episodes and scratchpad (v0.1.0) | Plain files in the Open Knowledge Format (OKF) with a SQLite index, exact and keyword lookup, sharing settings, command line, MCP | Two projects in different organizations and agents from two vendors use it, and it beats both no memory and OKF Agent Memory |
 | 2 Beliefs (v0.2.0) | Fact extraction, merging duplicates, two time ranges, conflicts, sources and confidence | Every dated question is right, and questions on updated facts beat phase 1 |
 | 3 Hybrid recall (v0.3.0) | Vector search, graph hops, ranking, packing to a budget, a cap on untrusted text | Beats phase 2 at the same token budget, and holds up in a poisoned store |
 | 4 Rules and skills (v0.4.0) | Repeated failures become rules, verified runs become skills, checks before an action | Fewer repeated failures, checks under 10 ms, and no rise in tasks that memory breaks |
@@ -46,7 +46,7 @@ These cover phases 0 and 1. Each becomes one pull request of about 300 changed l
 2. Types for the calls and the memory record, with an interface version.
 3. Contract tests, and an in-memory stand-in store that passes them.
 4. Test harness with three baselines: no memory, full history in context, and keyword search over raw episodes.
-5. Documented file format for decisions and episodes, with a secret scan before anything is written.
+5. The record in OKF 0.3: a JSON Schema for each type, a reader and a writer in the standard library, sample files that agent-cognition can test with, and a secret scan before anything is written. The specification's own validator runs in the tests.
 6. SQLite index that can be rebuilt from the files.
 7. Decision entries: who decided, their exact words, status, what they replace, and exact lookup.
 8. `record` in batches with task boundaries, and `feedback`.
@@ -55,13 +55,14 @@ These cover phases 0 and 1. Each becomes one pull request of about 300 changed l
 11. Scratchpad with expiry, `explain` and `purge`.
 12. Command line with JSON in and out and clear exit codes.
 13. MCP server over the same calls, tools only and read-only by default, tried with agents from two vendors.
-14. Saving to and loading from the Git branch, then release v0.1.0.
+14. OKF export for one vendor or for the shared shelf, with tests that nothing hidden gets out.
+15. Saving to and loading from the Git branch, then release v0.1.0.
 
 ## How it is measured
 
 Memory counts as better only when it solves more tasks than the simpler version at the same token budget, without breaking tasks that worked before.
 
-- **Baselines.** The three in issue 4. The full history is a hard one, because many test histories now fit in one context window.
+- **Baselines.** The three in issue 4, and for phase 1 also [OKF Agent Memory](EVIDENCE.md#open-knowledge-format). If that tool does as well, projects use it, and this one starts from phase 2 on top of it. The full history is a hard one, because many test histories now fit in one context window.
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.
@@ -80,5 +81,6 @@ Every pull request runs the tests that need no model. Tests that call a model ru
 | Cloud sessions are wiped and take their memory with them | Each session saves its files to Git as it goes. Phase 1 also has to show that such sessions may push to the memory branch. |
 | A purged secret lives on in a derived memory or a copy | Every derived memory lists its sources, so a purge follows them. It also rewrites the memory branch, which holds no code. A leaked credential is replaced as well. |
 | Extraction runs up model costs | It runs only when a task closes, under a spending cap set per project |
+| OKF changes, or is given up | It is below version 1.0 and one company started it. Everything about it is in one module, each record names its version, and the files stay readable Markdown without it. |
 | Private memory reaches a vendor that may train on it | A vendor list for each project, terms checked by account, and entries marked local only |
 | Memory turns out not to help, here or in one project | The gates show it early, trials run one part at a time, and phase 1 is still useful as a searchable history |

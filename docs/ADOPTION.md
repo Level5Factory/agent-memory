@@ -50,7 +50,7 @@ An agent that can read a file, run a command or call an MCP tool can use the sam
 
 | Part of memory | Vendor-neutral choice |
 | --- | --- |
-| The record | Plain text files in Git, in a documented format |
+| The record | Markdown files in Git, in the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) |
 | Access for agents | Command line and MCP. The server offers tools only, because [GitHub's Copilot cloud agent](https://docs.github.com/en/enterprise-cloud@latest/copilot/concepts/agents/coding-agent/mcp-and-coding-agent) doesn't support the other MCP features. [OpenAI's Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) supports MCP servers too. |
 | Skills | The open Agent Skills format, [run by the Agentic AI Foundation](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation) |
 | Telling an agent to use memory | A few lines in [AGENTS.md](https://agents.md/), which many coding agents read |
@@ -66,6 +66,7 @@ Whatever an agent recalls goes to the vendor of its model. So each project has a
 - If the list is missing, memory answers nobody and says why.
 - A caller that names a vendor not on the list is refused. Memory's own model calls follow the same list.
 - An entry marked "local only" never goes to a hosted model.
+- Other tools that read the Open Knowledge Format don't know this list. Give them an export made for one vendor, not the record.
 - The caller names its own vendor, so this prevents mistakes. It can't stop an agent that lies. Real protection is not giving that agent access to the repository.
 
 The account matters as much as the vendor, so a person checks its terms before the vendor goes on the list, and the list records the date. These are the terms as read on 22 December 2026:
