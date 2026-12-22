@@ -131,7 +131,9 @@ def test_json_in_a_text_keeps_its_letters() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ['{"a":  1, "ü": "\\u00fc"}', "[1, 2", "[" * 100_000, '{"n": ' + "9" * 5000 + "}", "{}"]
+    "text",
+    ['{"a":  1, "ü": "\\u00fc"}', "[1, 2", "[" * 100_000, '{"n": ' + "9" * 5000 + "}", "{}"],
+    ids=lambda text: text[:12],  # Windows can't take a name of any length
 )
 def test_json_without_a_secret_stays_as_it_is(text: str) -> None:
     assert scan.cleaned({"output": text}) == ({"output": text}, 0)
