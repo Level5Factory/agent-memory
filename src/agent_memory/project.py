@@ -4,6 +4,7 @@ memory.toml says where the memory is, and which parts are on.  A part that is no
 
     folder = "../orchard-memory"    # a path from this file
     parts = ["decisions", "runs"]
+    checks = ["process:tests"]      # that may confirm an entry without a person
 
 agent-policy.toml, beside it, says which AI vendors may receive private data of the project, and on which day a person
 checked the terms of the account.  agent-cognition reads the same file:
@@ -20,10 +21,12 @@ import re
 import tomllib
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from agent_memory.entry import CHECK, weight
 from agent_memory.folder import Files, reason
 from agent_memory.policy import PARTS, Policy
 from agent_memory.store import Refused, Store
@@ -31,7 +34,6 @@ from agent_memory.store import Refused, Store
 SETTINGS = "memory.toml"
 VENDORS = "agent-policy.toml"
 SWITCH = "AGENT_MEMORY"  # set to off, for example for a reviewer that has to judge without memory
-_ON = ("", "on")  # with any other word, such as a misspelt one, it is off
 SHARING = ("private", "sealed")
 _VENDOR = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 
@@ -42,11 +44,11 @@ def memory(start: str | os.PathLike[str] = ".") -> Store:
     It never raises an error.  If there is no memory here, every call answers why.
     """
     try:
-        if os.environ.get(SWITCH, "").strip().casefold() not in _ON:
+        if os.environ.get(SWITCH, "on").strip().casefold() != "on":  # so a misspelt word switches it off, or none
             raise Refused(f"memory is switched off here, with {SWITCH}")
         settings = find(Path(start))
-        root, parts = _settings(settings)
-        return Store(Files(root), _policy(settings.with_name(VENDORS), parts))
+        root, policy = _settings(settings)
+        return Store(Files(root), _policy(settings.with_name(VENDORS), policy))
     except Refused as error:
         return Store(_Closed(error.why, error.about), Policy(parts=()))
     except (OSError, RuntimeError, ValueError) as error:  # RuntimeError is for the home of an unknown user
@@ -105,29 +107,33 @@ class _Closed(Files):
         yield
 
 
-def _settings(path: Path) -> tuple[Path, tuple[str, ...]]:
+def _settings(path: Path) -> tuple[Path, Policy]:
     try:
         found = _toml(path.read_text("utf-8"))
-        _known(found, ("folder", "parts", "sharing"), "the file")
+        _known(found, ("folder", "parts", "checks", "sharing"), "the file")
         folder, parts, sharing = found.get("folder"), found.get("parts", []), found.get("sharing", SHARING[0])
         if not isinstance(folder, str) or not folder:
             raise ValueError("it doesn't say in which folder the memory is")
         if not isinstance(parts, list) or not all(isinstance(part, str) and part in PARTS for part in parts):
             raise ValueError(f"parts can only name {', '.join(PARTS)}")
+        checks = found.get("checks", [])
+        if not isinstance(checks, list) or not all(isinstance(by, str) and weight(by) == 1 for by in checks):
+            raise ValueError(f"checks can only name checks, such as {CHECK}tests")
         if sharing not in SHARING:
             raise ValueError(f"sharing can only be {' or '.join(SHARING)}")
     except ValueError as error:
         raise Refused(f"{path.name}: {error}", str(path)) from None
-    return path.parent / Path(folder).expanduser(), tuple(parts)
+    return path.parent / Path(folder).expanduser(), Policy(parts=tuple(parts), checks=tuple(checks))
 
 
-def _policy(path: Path, parts: tuple[str, ...]) -> Policy:
+def _policy(path: Path, policy: Policy) -> Policy:
+    """The policy with the list of vendors, or with the reason why there is none."""
     try:
-        return Policy(vendors(path.read_text("utf-8"), datetime.now(UTC).date()), parts=parts)
+        return replace(policy, vendors=vendors(path.read_text("utf-8"), datetime.now(UTC).date()))
     except FileNotFoundError:
-        return Policy(why=f"there is no {path.name} beside {SETTINGS}", parts=parts)
+        return replace(policy, why=f"there is no {path.name} beside {SETTINGS}")
     except (OSError, ValueError) as error:
-        return Policy(why=f"{path.name}: {reason(error)}", parts=parts)
+        return replace(policy, why=f"{path.name}: {reason(error)}")
 
 
 def _toml(text: str) -> dict[str, Any]:

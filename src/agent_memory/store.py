@@ -42,7 +42,7 @@ from agent_memory.api import (
     Use,
     size,
 )
-from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
+from agent_memory.entry import CHECK, is_id, is_true, missing, overlap, problems, texts, weight
 from agent_memory.files import cited, successor
 from agent_memory.okf import moment
 from agent_memory.policy import PARTS, Policy, part_of
@@ -58,6 +58,16 @@ DEEP = 100  # how far the data of an event may nest; what is deeper could break 
 MOST = 2**53  # the number of an event; many programs read no larger one exactly
 DAY = len("2026-12-22")
 WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
+# Nearly every question has some of these, so a text that shares no other word with it is no answer.  They still count
+# for the order, because a sentence that is built like the question is more often the answer: without them, a third
+# fewer of the judge's questions are answered from 250 tokens.
+_SMALL = {
+    *("a", "about", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by", "can", "could", "did", "do"),
+    *("does", "for", "from", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my"),
+    *("no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the", "their", "them", "then"),
+    *("there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when", "where", "which", "who"),
+    *("why", "with", "would", "you", "your"),
+}
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
@@ -132,9 +142,9 @@ class Shelf(Protocol):
     def citing(self, ids: Collection[str]) -> set[str]:
         """These ids, and those of all that cites one of them, directly or through others."""
 
-    def search(self, words: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
-        """The pieces that hold one of the words, as `words` splits a text.  First comes the one whose words have the
-        most `rarity` together, then what is confirmed, then the newest.
+    def search(self, words: Collection[str], needed: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
+        """The pieces that hold one of the words in `needed`, as `words` splits a text.  First comes the one that holds
+        those of all these `words` with the most `rarity` together, then what is confirmed, then the newest.
 
         How long a piece is and how often it says a word doesn't count, because most are short, and what is said twice
         is no better an answer.  The entries with the ids in `hidden` count for nothing, also not for how rare a word
@@ -227,7 +237,8 @@ class Store:
         self._admit(reader)
         self._need(*PARTS)
         hidden = self._hidden(reader)
-        found = self.shelf.search(words(query), hidden)
+        asked = words(query)
+        found = self.shelf.search(asked, [word for word in asked if word not in _SMALL] or asked, hidden)
         hits = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
         entries: dict[str, Entry] = {}
         chosen: dict[str, dict[int, str]] = {}
@@ -521,6 +532,8 @@ class Store:
             return f"{entry.id} was replaced by {entry.replaced_by}"
         if entry.status not in HOLDS:  # or nobody could say any more when it was believed
             return f"{entry.id} is {entry.status}, and stays so: suggest a new entry that replaces it"
+        if by.startswith(CHECK) and self.policy.checks is not None and by not in self.policy.checks:
+            return f"{by} is none of the checks that this project names in its settings"
         if status != "disputed" and not weight(by):
             return "only a person or a check that passed can confirm or withdraw"
         for each in (entry, *old) if status == "confirmed" else (entry,):
@@ -630,7 +643,8 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
         lines = [event.removeprefix(before + "T") for event, before in zip(events, days, strict=False)]
         return plain("\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)]))
     dates = {"written": _day(entry.written_at), "true from": entry.true_from, "true until": entry.true_until}
-    about = [entry.type, entry.status, *(f"{name} {at}" for name, at in dates.items() if at)]
+    status = f"{entry.status} by {_line(entry.replaced_by)}" if entry.replaced_by else entry.status
+    about = [entry.type, status, *(f"{name} {at}" for name, at in dates.items() if at)]
     # A suggestion must not read as if the old entry held no longer.
     does = "replaces" if any(weight(event.by) for event in entry.confirmed) else "would replace"
     about += [f"{does} {id}" for id in entry.replaces]

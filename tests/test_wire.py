@@ -213,6 +213,7 @@ def test_every_field_that_can_be_given_is_one_of_an_entry() -> None:
         (LEAST | {"local_only": "no"}, "local_only is neither true nor false"),
         (LEAST | {"labels": []}, "labels is no JSON object"),
         (LEAST | {"labels": {"depth": 3}}, "a label is no text"),
+        (LEAST | {"labels": {"stage": ["2.1", "2.2"]}}, 'several values go into one, such as "2.1,2.2"'),
         (LEAST | {"sources": [{"resource": "x"}]}, "a source needs a resource, and a kind"),
         (LEAST | {"sources": [{"kind": "outside"}]}, "a source needs a resource, and a kind"),
         (LEAST | {"sources": ["x"]}, "a source is no JSON object"),

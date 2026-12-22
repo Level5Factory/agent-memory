@@ -83,7 +83,7 @@ def _parser() -> argparse.ArgumentParser:
     add("--against", default="no memory", metavar="WAY", help="what gained and broken are counted against")
     add("--budget", type=_at_least(0), default=500, help="the tokens that may be read for a question (default: 500)")
     add("--reader", choices=run.READERS, default="careful", help="what stands for the model (default: careful)")
-    add("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5], help="one history for each (default: 1 to 5)")
+    add("--seeds", type=_at_least(0), nargs="+", default=[1, 2, 3, 4, 5], help="one history for each (default: 1 to 5)")
     add("--places", type=int, default=12, help="how much a history is about (default: 12)")
     add("--days", type=int, default=360, help="how long a history is (default: 360)")
     add("--claims", type=_at_least(0), default=0, help="how often each false claim comes back (default: 0, so none)")
@@ -96,7 +96,12 @@ def _parser() -> argparse.ArgumentParser:
     about = f"how often to ask each question (default: {run.ENOUGH}, and with less no difference counts)"
     model.add_argument("--runs", type=_at_least(1), default=run.ENOUGH, help=about)
     model.add_argument("--spend-up-to", type=float, metavar="DOLLARS", help="start if the estimate is not above this")
-    model.add_argument("--answers", type=Path, default=Path("bench-answers.jsonl"), help="where the answers are saved")
+    model.add_argument(
+        "--answers",
+        type=Path,
+        default=Path("bench-answers.jsonl"),
+        help="where the answers are saved; a model that the command doesn't name needs another file",
+    )
     add("command", nargs="*", help="after --, a program that reads a prompt from its input and prints the answer")
     return parser
 

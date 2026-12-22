@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from agent_memory import contract, folder, okf
+from agent_memory import contract, folder, okf, wire
 from agent_memory.api import HERE, Action, Reader, Rule, Source, Use
 from agent_memory.contract import entry, event
 from agent_memory.standin import InMemory
@@ -210,6 +210,27 @@ def test_another_word_is_not_found(root: Path, text: str, question: str) -> None
         contract.propose(memory, entry("d-1", title=text))
         assert contract.recalled(memory, text) == ["d-1"]
         assert contract.recalled(memory, question) == []
+
+
+def test_an_entry_that_was_replaced_says_by_what(root: Path) -> None:
+    """Only to a reader who may know that other one."""
+    memory = folder.Folder(root, [contract.ALLOWED])
+    contract.propose(memory, entry("d-1", key="otter"), entry("d-3", key="pond"))
+    for id, old, key, hidden in (("d-2", "d-1", "otter", False), ("d-4", "d-3", "pond", True)):
+        contract.confirm(memory, old)
+        contract.propose(memory, entry(id, key=key, replaces=(old,), local_only=hidden))
+        contract.confirm(memory, id)
+    for reader, by in ((HERE, " by d-4"), (contract.HOSTED, "")):
+        assert "superseded by d-2, " in wire.text(memory.get("otter", reader))
+        assert f"superseded{by}, " in wire.text(memory.get("pond", reader))
+
+
+def test_small_words_find_nothing_by_themselves(root: Path) -> None:
+    for memory in (folder.Folder(root), InMemory()):
+        contract.propose(memory, entry("d-1", title="The otter sleeps in the pond"), entry("d-2", title="To be"))
+        assert contract.recalled(memory, "What do we do with the otter's pump?") == ["d-1"]
+        assert contract.recalled(memory, "How is the pump of the mill?") == []
+        assert contract.recalled(memory, "to be or not to be") == ["d-2"]  # there is nothing else in this question
 
 
 @pytest.mark.parametrize("sign", ["\u2764\ufe0f", "\u093f", "\u3099 \u0e31", "\U000e0100"])

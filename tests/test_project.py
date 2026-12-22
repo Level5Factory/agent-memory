@@ -115,6 +115,10 @@ def test_nothing_is_on_by_itself(home: Path, settings: str) -> None:
         f'folder = "../kept"\nparts = {"[" * 10_000}',
         'folder = "../kept"\npart = ["runs"]',
         'folder = "../kept"\nparts = ["runs"]\nsharing = "all"',
+        'folder = "../kept"\nparts = ["runs"]\nchecks = "process:tests"',
+        'folder = "../kept"\nparts = ["runs"]\nchecks = ["human:ada"]',
+        'folder = "../kept"\nparts = ["runs"]\nchecks = ["process:"]',
+        'folder = "../kept"\nparts = ["runs"]\nchecks = [1]',
         'folder = "../elsewhere"\nparts = ["runs"]',
         "folder = ../kept",
     ],
@@ -130,13 +134,23 @@ def test_a_mistake_in_the_settings_is_told_by_every_call(home: Path, settings: s
     assert not (home.parent / "elsewhere").exists()
 
 
-@pytest.mark.parametrize("word", ["off", "OFF", " 0", "false", "of", "disabled", "1", "yes", "true"])
+@pytest.mark.parametrize("word", ["off", "OFF", " 0", "false", "of", "disabled", "1", "yes", "true", "", " "])
 def test_a_reviewer_can_run_without_memory(home: Path, monkeypatch: pytest.MonkeyPatch, word: str) -> None:
     monkeypatch.setenv(project.SWITCH, word)
     assert "switched off here" in project.memory(home).recall("newt", 100, HERE).problem
-    for word in ("", "on", " ON"):
+    for word in ("on", " ON"):
         monkeypatch.setenv(project.SWITCH, word)
         assert project.memory(home).recall("newt", 100, HERE).items
+
+
+def test_only_the_checks_that_are_named_may_settle(home: Path) -> None:
+    def settle(by: str) -> str:
+        return project.memory(home).settle("d-1", "confirmed", by, at=contract.AT).problem
+
+    assert "none of the checks" in settle("process:tests")
+    set_up(home, SETTINGS + 'checks = ["process:tests"]\n')
+    assert "none of the checks" in settle("process:other")
+    assert not settle("process:tests") and not settle(contract.PERSON)
 
 
 @pytest.mark.parametrize(

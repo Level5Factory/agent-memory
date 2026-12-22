@@ -310,6 +310,12 @@ def test_what_cannot_be_judged_is_said(arguments: list[str], why: str, capsys: p
     assert why in said.err and not said.out
 
 
+def test_a_seed_and_its_negative_are_one_history(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["--seeds", "1", "-1", "2"])
+    assert "--seeds" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("arguments", [["--budget", "-1"], ["--questions", "0"], ["--runs", "0"], ["--claims", "x"]])
 def test_a_number_that_makes_no_sense_is_refused(arguments: list[str]) -> None:
     with pytest.raises(SystemExit):

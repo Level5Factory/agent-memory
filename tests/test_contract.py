@@ -594,7 +594,7 @@ def says_how_many_hidden_entries_match(memory: InMemory) -> None:
 @breaks("the_order_tells_nothing_about_what_is_hidden")
 def counts_hidden_words(memory: InMemory) -> None:
     search = memory.shelf.search
-    memory.shelf.search = lambda words, hidden: search(words, ())  # type: ignore[assignment, method-assign]
+    memory.shelf.search = lambda words, needed, _: search(words, needed, ())  # type: ignore[assignment, method-assign]
 
 
 @breaks("the_order_tells_nothing_about_what_is_hidden")
