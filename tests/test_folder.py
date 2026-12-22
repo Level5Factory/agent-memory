@@ -232,6 +232,9 @@ def test_small_words_find_nothing_by_themselves(root: Path) -> None:
         assert contract.recalled(memory, "What do we do with the otter's pump?") == ["d-1"]
         for question in ("How is the pump of the mill?", "Why doesn't the pump start?", "We\u2019ll start the pump"):
             assert contract.recalled(memory, question) == []
+        contract.propose(memory, entry("d-4", title="Haven runs on 8080"))
+        assert contract.recalled(memory, "Which port does Haven use?") == ["d-4"]
+        assert contract.recalled(memory, "Why haven't they told us?") == []
         assert contract.recalled(memory, "to be or not to be") == ["d-2"]  # there is nothing else in this question
 
 

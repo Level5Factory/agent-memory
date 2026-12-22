@@ -13,6 +13,7 @@ from typing import Any, get_args
 from agent_memory import __version__, folder, project, wire
 from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
+from agent_memory.export import export
 from agent_memory.policy import PARTS
 from agent_memory.server import Server
 from agent_memory.store import EPISODE, Refused, Store, plain
@@ -115,6 +116,10 @@ def _parser() -> argparse.ArgumentParser:
 
     add("consolidate", _consolidate, "work through closed runs, one step at a time, until no ids come back")
 
+    command = add("export", _export, "copy what one reader may see to a new folder, in the Open Knowledge Format")
+    command.add_argument("folder", type=Path, help="that is not there yet, outside of a public repository")
+    read(command)
+
     command = add("purge", _purge, "really delete entries and all that cites them, for a secret or personal data")
     command.add_argument("ids", nargs="+", metavar="ID")
     command.add_argument("--by", required=True, help=f"{PERSON} and a name")
@@ -202,6 +207,10 @@ def _feedback(arguments: argparse.Namespace) -> int:
 
 def _consolidate(arguments: argparse.Namespace) -> int:
     return _answer(_memory(arguments).consolidate())
+
+
+def _export(arguments: argparse.Namespace) -> int:
+    return _answer(export(_memory(arguments), _reader(arguments), arguments.folder, now()))
 
 
 def _purge(arguments: argparse.Namespace) -> int:

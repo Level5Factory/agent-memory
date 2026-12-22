@@ -200,6 +200,9 @@ class Files:
     def is_gone(self, id: str) -> bool:
         return self._db.execute("SELECT 1 FROM file WHERE path = ?", (_removed(id),)).fetchone() is not None
 
+    def ids(self) -> list[str]:
+        return [id for (id,) in self._db.execute("SELECT id FROM entry")]
+
     def with_key(self, key: str) -> list[Entry]:
         return self._entries("SELECT id FROM entry WHERE key = ? AND problem IS NULL", key)
 

@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** the settings, the command line and the MCP server are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
+**Status:** the settings, the command line, the MCP server and the copies for other tools are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 
@@ -77,7 +77,7 @@ agent-memory check shell "git push --force" --vendor anthropic
 }
 ```
 
-- `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `purge`, `mcp` and `problems`.
+- `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `export`, `purge`, `mcp` and `problems`.
 - Every command that reads needs `--vendor`, the vendor of the model that will see the answer, or `--here`, if only a person or a model on the same machine will. `problems` only takes `--here`, because it names files that nobody can read, and those may be local only.
 - What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only. The MCP server doesn't do that.
 - `agent-memory standing --text` gives all that is confirmed and true now, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
@@ -103,6 +103,16 @@ agent-memory mcp --vendor anthropic --project /path/to/orchard
 - **Settings count from its start.** The server reads `memory.toml` and `agent-policy.toml` once. After a change, such as a vendor that is taken out, start the agent again.
 - **Versions of the protocol.** 2026-07-28, and the older ones back to 2024-11-05, because agents don't all change at the same time.
 
+## A copy for other tools
+
+Many tools read the Open Knowledge Format, but none of them knows who may see what. So they get a copy that is made for one reader, and never the memory's own folder:
+
+```sh
+agent-memory export ../orchard-copy --vendor anthropic
+```
+
+The copy holds only what that vendor may see, with a list in each folder. Nothing in it shows that something was left out for being local only. It doesn't change with the memory, so make a new one when it is needed. Like the memory, it stays out of public repositories. A sealed project makes no copies.
+
 ## Keeping projects apart
 
 Each project chooses one setting. Private is the default.
@@ -111,7 +121,7 @@ Each project chooses one setting. Private is the default.
 | --- | --- | --- |
 | Private | No | No |
 | Shared shelf | Only single entries that a person approves | Yes, in its own organization |
-| Sealed | Never. Promotion is refused, even if someone asks for it. | No |
+| Sealed | Never. A copy or a promotion is refused, even if someone asks for it. | No |
 
 An entry on the shelf keeps its source and the name of whoever approved it. Taking it off removes it for every project that reads it.
 

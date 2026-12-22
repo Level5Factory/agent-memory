@@ -123,7 +123,8 @@ def _settings(path: Path) -> tuple[Path, Policy]:
             raise ValueError(f"sharing can only be {' or '.join(SHARING)}")
     except ValueError as error:
         raise Refused(f"{path.name}: {error}", str(path)) from None
-    return path.parent / Path(folder).expanduser(), Policy(parts=tuple(parts), checks=tuple(checks))
+    policy = Policy(parts=tuple(parts), checks=tuple(checks), sealed=sharing == "sealed")
+    return path.parent / Path(folder).expanduser(), policy
 
 
 def _policy(path: Path, policy: Policy) -> Policy:

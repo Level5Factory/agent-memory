@@ -67,10 +67,9 @@ _SMALL = {
     *("no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the", "their", "them", "then"),
     *("there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when", "where", "which", "who"),
     *("why", "with", "would", "you", "your"),
-    # what is left of "don't" and "we'll", beside the "t" and the "we"
-    *("aren", "couldn", "didn", "doesn", "don", "hadn", "hasn", "haven", "isn", "ll", "shouldn", "ve", "wasn", "weren"),
-    *("won", "wouldn"),
 }
+# The same for "haven't" and the end of "we'll".  Their parts are not in the list, because Haven can be a name.
+_SHORT = re.compile("\\b[a-z]+n['\u2019]t\\b|['\u2019](d|ll|m|re|ve)\\b", re.IGNORECASE)
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
 _LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
@@ -127,6 +126,9 @@ class Shelf(Protocol):
 
     def is_gone(self, id: str) -> bool:
         """It was purged."""
+
+    def ids(self) -> Collection[str]:
+        """Of all entries, also of those that can't be read."""
 
     def with_key(self, key: str) -> Iterable[Entry]: ...
 
@@ -241,7 +243,8 @@ class Store:
         self._need(*PARTS)
         hidden = self._hidden(reader)
         asked = words(query)
-        found = self.shelf.search(asked, [word for word in asked if word not in _SMALL] or asked, hidden)
+        needed = [word for word in words(_SHORT.sub(" ", query)) if word not in _SMALL]
+        found = self.shelf.search(asked, needed or asked, hidden)
         hits = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
         entries: dict[str, Entry] = {}
         chosen: dict[str, dict[int, str]] = {}
@@ -447,6 +450,25 @@ class Store:
         """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
         with self.shelf.use():
             return dict(self.shelf.unread())
+
+    def everything(self, reader: Reader) -> list[tuple[Entry, list[Event]]]:
+        """All that this reader may see, with the events of each run, for a copy that leaves the memory.
+
+        Refused, if the project is sealed, or if something can't be read, because the copy would not say what it lacks.
+        """
+        with self.shelf.use():
+            self._admit(reader)
+            if self.policy.sealed:
+                raise Refused("this project is sealed, so no copy of its memory is made")
+            if missing := self._missing():
+                raise Refused(missing)
+            hidden = self._hidden(reader)
+            found = []
+            for id in sorted(self.shelf.ids()):
+                if id not in hidden and self._is_on((entry := self._entry(id)).type):
+                    log = self.shelf.log(id)
+                    found.append((self._view(entry, hidden), [log[seq] for seq in sorted(log)]))
+            return found
 
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:

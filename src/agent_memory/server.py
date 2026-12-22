@@ -107,14 +107,14 @@ class Server:
         return self._one(message)
 
     def _one(self, message: Any) -> Any:
-        id = message.get("id") if isinstance(message, dict) else None
+        given = message.get("id") if isinstance(message, dict) else None
+        id = given if isinstance(given, str | int) and not isinstance(given, bool) else None
         try:
             if not isinstance(message, dict) or not isinstance(message.get("method"), str):
                 raise Wrong(-32600, "this is no request")
             if "id" not in message:
                 return None  # a notification, and none of them changes anything here
-            if not isinstance(id, str | int) or isinstance(id, bool):
-                id = None
+            if id is None:
                 raise Wrong(-32600, "the id is neither a text nor a number")
             params = message.get("params", {})
             if not isinstance(params, dict):
@@ -268,7 +268,10 @@ class Server:
             self._seen(*given["ids"])
             return memory.feedback(given["ids"], given["outcome"])
 
-        said = {name: about for name, about in SAID.items() if name != "rule" or "rules" in memory.policy.parts}
+        on = memory.policy.parts
+        said = {name: about for name, about in SAID.items() if name != "rule" or "rules" in on}
+        suggesting = ("decisions", "rules")
+        better = " Suggest a better one too." if any(part in on for part in suggesting) else ""
         return [
             Tool(
                 name="propose",
@@ -276,13 +279,13 @@ class Server:
                 " It is assumed until a person or a check confirms it. Never put a password or a key into it.",
                 properties={name: shapes.get(name, text) | {"description": about} for name, about in said.items()},
                 needs=("type", "title", "sources"),
-                parts=("decisions", "rules"),
+                parts=suggesting,
                 writes=True,
                 give=propose,
             ),
             Tool(
                 name="dispute",
-                about="Mark a memory as disputed, because the evidence speaks against it. Suggest a better one too.",
+                about=f"Mark a memory as disputed, because the evidence speaks against it.{better}",
                 properties={"id": text},
                 needs=("id",),
                 writes=True,

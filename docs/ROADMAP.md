@@ -87,7 +87,7 @@ Memory counts as better only when it solves more tasks than the simpler version 
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.
-- **What it costs to use.** `tests/limits.toml` says how many characters the tools and each answer may take, how much of a prompt's start has to stay the same, and how many of the judge's questions must be answered from 250 and 500 tokens. A pull request that is worse fails, and one that is better writes down the new number.
+- **What it costs to use.** `tests/limits.toml` says how many characters the tools and each answer may take, how much of a prompt's start has to stay the same, and how many of the judge's questions must be answered from 250 and 500 tokens. A pull request that is worse fails, and one that is more than 2% better writes down the new number.
 - **When a difference counts.** Each comparison runs on at least three histories, with a real model at least three times on each, and the gain is larger than the spread between all of these runs.
 
 Every pull request runs the tests that need no model. Tests that call a model run only at a gate, once a small sample has shown the likely cost and the owner has seen it. The judge sends nothing before a limit is set, and asks through any program that reads a prompt and prints an answer.

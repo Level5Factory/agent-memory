@@ -44,6 +44,9 @@ class Dicts:
     def is_gone(self, id: str) -> bool:
         return id in self.gone
 
+    def ids(self) -> Collection[str]:
+        return self.entries.keys()
+
     def with_key(self, key: str) -> list[Entry]:
         return [entry for entry in self.entries.values() if entry.key == key]
 
