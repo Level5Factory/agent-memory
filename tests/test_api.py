@@ -1,0 +1,30 @@
+"""The calls are only definitions, so their promises are tested on every store.  Here is what they need themselves."""
+
+import dataclasses
+
+from agent_memory import api
+
+
+def test_everything_is_exported() -> None:
+    made = {name for name, value in vars(api).items() if getattr(value, "__module__", "") == api.__name__}
+    assert made <= set(api.__all__)
+    assert all(hasattr(api, name) for name in api.__all__)
+
+
+def test_every_answer_can_say_that_something_went_wrong() -> None:
+    answers = [each for each in vars(api).values() if isinstance(each, type) and issubclass(each, api.Answer)]
+    answers.remove(api.Answer)
+    assert {each.__name__ for each in answers} == {"Explained", "Found", "Kept", "Preflight", "Recalled"}
+    for each in answers:
+        needed = [field.name for field in dataclasses.fields(each) if field.default is dataclasses.MISSING]
+        assert needed == (["answer"] if each is api.Preflight else [])  # "not checked" is never the default
+
+
+def test_a_reader_is_hosted_unless_it_is_here() -> None:
+    assert not api.HERE.hosted
+    assert api.Reader(vendor="Example Labs").hosted
+    assert api.Reader(vendor="").hosted  # whoever forgets to say which vendor is one that nobody allowed
+
+
+def test_the_size_of_a_text() -> None:
+    assert [api.size(text) for text in ("", "a", "abc", "abcd", "ආ", "😀", "\ud800")] == [0, 1, 1, 2, 1, 2, 1]
