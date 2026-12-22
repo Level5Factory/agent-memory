@@ -5,12 +5,13 @@ import json
 import os
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, get_args
 
 from agent_memory import __version__, folder, project, wire
-from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled
+from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
 from agent_memory.policy import PARTS
 from agent_memory.store import Refused, Store
@@ -60,7 +61,7 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--text", action="store_true", help="give the text for a prompt")
 
     def write(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--author", required=True, help="who writes, such as example-agent/1.0")
+        command.add_argument("--author", required=True, help="the program that writes, such as example-agent/1.0")
         command.add_argument("--author-vendor", default="", metavar="VENDOR", help="the vendor of its model")
         command.add_argument("--author-model", default="", metavar="MODEL", help="its model")
 
@@ -166,8 +167,14 @@ def _propose(arguments: argparse.Namespace) -> int:
 
 def _settle(arguments: argparse.Namespace) -> int:
     memory = _memory(arguments)
-    about = wire.text(memory.explain(arguments.id, HERE))  # nobody should say yes to an id alone
-    _ask_a_person(arguments.by, f"{arguments.status} {arguments.id}\n\n{about}\n")
+
+    def about() -> str:
+        found = memory.explain(arguments.id, HERE)
+        if not found.entry:
+            raise Refused(found.problem or f"there is no entry {arguments.id}")
+        return wire.text(replace(found, use=Use()))  # which can change at any time
+
+    _ask_a_person(arguments.by, f"{arguments.status} {arguments.id}", about)
     return _answer(memory.settle(arguments.id, arguments.status, arguments.by, at=now()))
 
 
@@ -180,8 +187,13 @@ def _consolidate(arguments: argparse.Namespace) -> int:
 
 
 def _purge(arguments: argparse.Namespace) -> int:
-    _ask_a_person(arguments.by, f"purge {' '.join(arguments.ids)}")
-    return _answer(_memory(arguments).purge(arguments.ids, arguments.by))
+    memory = _memory(arguments)
+
+    def about() -> str:
+        return "\n".join(wire.line(entry) for entry in memory.going(arguments.ids))
+
+    _ask_a_person(arguments.by, "delete all of these for good, which is what was named and all that cites it", about)
+    return _answer(memory.purge(arguments.ids, arguments.by))
 
 
 def _problems(arguments: argparse.Namespace) -> int:
@@ -203,18 +215,31 @@ def _reader(arguments: argparse.Namespace) -> Reader:
 
 
 def _author(arguments: argparse.Namespace) -> Author:
+    if _looks_like_a_person(arguments.author):
+        raise Refused("an author is a program here, and a person confirms with settle what it wrote")
     return Author(name=arguments.author, vendor=arguments.author_vendor, model=arguments.author_model)
 
 
-def _ask_a_person(by: str, what: str) -> None:
-    """What is done in a person's name, that person types.  This stops a mistake, not a program that means to lie."""
-    if not by.startswith(PERSON):
+def _looks_like_a_person(name: str) -> bool:
+    """Also if it is written in another way, such as Human:Ada, which counts as an agent's name."""
+    return name.strip().casefold().startswith(PERSON)
+
+
+def _ask_a_person(by: str, what: str, about: Callable[[], str]) -> None:
+    """What is done in a person's name, that person types.  This stops a mistake, not a program that means to lie.
+
+    Nobody should say yes to an id alone, so they see what it is about, and the yes counts only for that.
+    """
+    if not _looks_like_a_person(by):
         return
     if not sys.stdin.isatty():
         raise Refused("only that person can do this, in a terminal")
-    print(f"As {by}: {what}\nType yes to do it: ", end="", file=sys.stderr, flush=True)
+    seen = about()
+    print(f"{seen}\n\nAs {by}: {what}\nType yes to do it: ", end="", file=sys.stderr, flush=True)
     if sys.stdin.readline().strip().casefold() != "yes":
         raise Refused("nothing was done")
+    if about() != seen:
+        raise Refused("nothing was done, because it was changed in the meantime")
 
 
 def _answer(answer: Answer, as_text: bool = False) -> int:

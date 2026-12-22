@@ -489,6 +489,24 @@ def test_what_belongs_to_no_file_is_not_shown(root: Path) -> None:
     assert not memory.get("ghost", HERE).entries and not memory.explain("ghost", HERE).entry
 
 
+def test_what_stands_doesnt_fail_for_a_file_that_was_written_by_hand(root: Path) -> None:
+    """Each counts as confirmed only if it says when, because the time gives it its place."""
+    memory = filled(root)
+    own = "x-agent-memory-status: confirmed"
+    for name, field in {
+        "none": own,
+        "empty": f"verified: []\n{own}",
+        "no-time": f'verified: [{{"by": "human:ada"}}]\n{own}',
+        "bad-time": f'verified: [{{"by": "human:ada", "at": "noon"}}]\n{own}',
+        "good": 'verified: [{"by": "human:ada", "at": "2026-01-01"}]',
+    }.items():
+        (root / "facts" / f"{name}.md").parent.mkdir(exist_ok=True)
+        (root / "facts" / f"{name}.md").write_text(f"---\ntype: Fact\ntitle: Otter\n{field}\n---\n", "utf-8")
+    found = memory.standing(1000, HERE)
+    assert [item.entry.id for item in found.items] == ["good", "r-1", "d-2"]
+    assert f"{len(memory.problems())} of the files can't be read" in found.problem and len(memory.problems()) >= 2
+
+
 @pytest.mark.parametrize("name", ["decisions/x.md", "episodes/a1.jsonl"])
 def test_what_is_no_file_hides_only_itself(root: Path, name: str) -> None:
     memory = filled(root)

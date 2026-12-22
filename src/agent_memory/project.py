@@ -31,7 +31,7 @@ from agent_memory.store import Refused, Store
 SETTINGS = "memory.toml"
 VENDORS = "agent-policy.toml"
 SWITCH = "AGENT_MEMORY"  # set to off, for example for a reviewer that has to judge without memory
-_ON = ("", "on", "1", "true", "yes")  # with any other word, such as a misspelt one, it is off
+_ON = ("", "on")  # with any other word, such as a misspelt one, it is off
 SHARING = ("private", "sealed")
 _VENDOR = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 

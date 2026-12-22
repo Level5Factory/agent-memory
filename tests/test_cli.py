@@ -154,6 +154,52 @@ def test_only_a_person_at_a_terminal_acts_as_a_person(run: Command) -> None:
     assert run("explain", "d-2", *HERE)[:2] == (0, {"entry": None})
 
 
+@pytest.mark.parametrize("name", ["human:ada", " Human:ada", "HUMAN: Ada"])
+def test_no_program_writes_as_a_person(run: Command, tmp_path: Path, name: str) -> None:
+    event = {"v": 1, "run": "a1", "seq": 1, "at": "2026-03-01T10:00:00Z", "kind": "step", "data": {"text": "newt"}}
+    for terminal in (True, False):
+        assert run("propose", "--author", name, given=DECISION, terminal=terminal)[0] == 2
+        assert run("record", "--author", name, given=event, terminal=terminal)[0] == 2
+    assert not list((tmp_path / "kept").rglob("*-1.md")) + list((tmp_path / "kept").rglob("a1.*"))
+    run("propose", *AUTHOR, given=DECISION)
+    for command in (["settle", "d-1", "disputed"], ["purge", "d-1"]):
+        code, _, error = run(*command, "--by", name, given="yes\n")
+        assert code == 2 and "in a terminal" in error
+
+
+def test_a_person_sees_what_the_yes_is_for(run: Command, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    person = ["--by", "human:ada"]
+    code, _, error = run("settle", "d-1", "confirmed", *person, given="yes\n", terminal=True)
+    assert code == 2 and "there is no entry d-1" in error and "Type yes" not in error
+    run("propose", *AUTHOR, given=DECISION)
+    citing = {
+        "id": "d-2",
+        "title": "Feed it at noon",
+        "sources": [{"resource": "/decisions/d-1.md", "kind": "outside"}],
+    }
+    assert run("propose", *AUTHOR, given=DECISION | citing)[0] == 0
+    path = next((tmp_path / "kept").rglob("d-1.md"))
+
+    class Changed(Terminal):
+        def readline(self, *_: Any) -> str:  # type: ignore[override]  # StringIO has it the same way
+            path.write_text(path.read_text("utf-8").replace("newt sleeps", "newt is gone"), "utf-8")
+            return "yes\n"
+
+    for command, seen in ((["settle", "d-1", "confirmed"], ""), (["purge", "d-1"], "[d-2] Feed it at noon")):
+        path.write_text(path.read_text("utf-8").replace("newt is gone", "newt sleeps"), "utf-8")
+        code, _, error = run(*command, *person, given="no\n", terminal=True)
+        assert code == 2 and "[d-1] The newt sleeps" in error and seen in error
+        with monkeypatch.context() as patch:
+            patch.setattr(sys.modules[__name__], "Terminal", Changed)
+            code, _, error = run(*command, *person, given="yes\n", terminal=True)
+        assert code == 2 and "changed in the meantime" in error
+        assert run("explain", "d-1", *HERE)[1]["entry"]["status"] == "assumed"
+    path.write_text("---\nstatus: [", "utf-8")
+    for command in (["settle", "d-1", "confirmed"], ["purge", "d-2", "d-1"]):
+        code, _, error = run(*command, *person, given="yes\n", terminal=True)
+        assert code == 2 and "can't be read" in error and "Type yes" not in error
+
+
 def test_a_vendor_that_is_not_listed_gets_nothing(run: Command) -> None:
     run("propose", *AUTHOR, given=DECISION)
     for command in (["recall", "newt"], ["standing"], ["get", "newt"], ["explain", "d-1"], ["check", "net"]):

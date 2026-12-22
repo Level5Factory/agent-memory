@@ -77,7 +77,7 @@ agent-memory check shell "git push --force" --vendor anthropic
 - `agent-memory standing --text` gives all that is confirmed and true now, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
-- What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where `settle` shows the entry first. This prevents mistakes. It can't stop a program that means to lie.
+- What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where they see first what it is about. An author (`--author`) is always a program, so `human:` is refused there. This prevents mistakes. It can't stop a program that means to lie.
 
 ## Keeping projects apart
 

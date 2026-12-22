@@ -74,14 +74,19 @@ def test_a_part_that_is_off_does_nothing(home: Path, parts: list[str], found: se
     before = sorted((home.parent / "kept").rglob("*.*"))
     assert set(contract.recalled(memory, "newt")) == found
     used = {
-        "decisions": memory.propose(entry("d-2")).problem or memory.get("newt", HERE).problem,
+        "decisions": memory.propose(entry("d-2")).problem,
         "runs": memory.record([event("a2", 1)], contract.AGENT).problem,
         "rules": memory.preflight(Action(tool="net"), HERE).problem,
     }
     for part, problem in used.items():
         assert ("switched off" in problem) == (part not in parts)
+    for problem in (memory.get("newt", HERE).problem, memory.standing(1000, HERE).problem):
+        assert ("switched off" in problem) == (parts == ["runs"])  # both also give rules
     for id, part in {"d-1": "decisions", "a1": "runs", "r-1": "rules"}.items():
         assert bool(memory.explain(id, HERE).entry) == (part in parts)
+        assert bool(memory.feedback([id], "helped").problem) == (part not in parts)
+        with memory.shelf.use():
+            assert bool(memory.shelf.used(id).helped) == (part in parts)
         assert bool(memory.settle(id, "disputed", "x", at=contract.AT).problem) == (part not in parts)
     after = sorted((home.parent / "kept").rglob("*.*"))
     assert len(after) - len(before) == ("decisions" in parts) + 2 * ("runs" in parts)
@@ -125,11 +130,11 @@ def test_a_mistake_in_the_settings_is_told_by_every_call(home: Path, settings: s
     assert not (home.parent / "elsewhere").exists()
 
 
-@pytest.mark.parametrize("word", ["off", "OFF", " 0", "false", "of", "disabled"])
+@pytest.mark.parametrize("word", ["off", "OFF", " 0", "false", "of", "disabled", "1", "yes", "true"])
 def test_a_reviewer_can_run_without_memory(home: Path, monkeypatch: pytest.MonkeyPatch, word: str) -> None:
     monkeypatch.setenv(project.SWITCH, word)
     assert "switched off here" in project.memory(home).recall("newt", 100, HERE).problem
-    for word in ("", "on", "1"):
+    for word in ("", "on", " ON"):
         monkeypatch.setenv(project.SWITCH, word)
         assert project.memory(home).recall("newt", 100, HERE).items
 

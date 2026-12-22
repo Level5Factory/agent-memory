@@ -110,6 +110,11 @@ def text(given: Answer) -> str:
     return "\n\n".join(found)
 
 
+def line(entry: Entry) -> str:
+    """The first line of the text of an entry: its id, its title, its status and its dates."""
+    return shown(entry, ()).split("\n", 1)[0]
+
+
 def _explained(given: Explained) -> Iterator[str]:
     """The entry as always, all that isn't in there, and one line for each that it replaced or that replaced it."""
     if given.removed:
@@ -123,7 +128,7 @@ def _explained(given: Explained) -> Iterator[str]:
         yield "\n".join(lines)
         others = [each for each in given.history if each.id != given.entry.id]
         if others:
-            yield "\n".join(["History:", *(shown(each, ()).split("\n", 1)[0] for each in others)])
+            yield "\n".join(["History:", *map(line, others)])
 
 
 def suggested(given: Any, author: Author, at: str) -> Entry:

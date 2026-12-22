@@ -45,7 +45,7 @@ from agent_memory.api import (
 from agent_memory.entry import is_id, is_true, missing, overlap, problems, texts, weight
 from agent_memory.files import cited, successor
 from agent_memory.okf import moment
-from agent_memory.policy import Policy, part_of
+from agent_memory.policy import PARTS, Policy, part_of
 
 HOLDS = ("confirmed", "assumed", "disputed")
 STRICTEST = ("deny", "ask", "warn")
@@ -214,8 +214,7 @@ class Store:
     @call(lambda problem: Recalled(problem=problem))
     def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
         self._admit(reader)
-        if not self.policy.parts:
-            raise Refused("every part of memory is switched off in this project")
+        self._need(*PARTS)
         hidden = self._hidden(reader)
         found = self.shelf.search(words(query), hidden)
         hits = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
@@ -253,7 +252,7 @@ class Store:
     @call(lambda problem: Recalled(problem=problem))
     def standing(self, budget: int, reader: Reader) -> Recalled:
         self._admit(reader)
-        self._need("decisions")
+        self._need("decisions", "rules")
         hidden = self._hidden(reader)
         now = datetime.now(UTC)
         entries = [
@@ -303,7 +302,9 @@ class Store:
     def feedback(self, ids: Sequence[str], outcome: Outcome) -> Kept:
         if outcome not in get_args(Outcome):
             raise Refused(f"the outcome is {outcome!r}, and not one of {', '.join(get_args(Outcome))}")
-        uses = {self._entry(id).id: self.shelf.used(id) for id in ids}
+        for part in sorted({part_of(self._entry(id).type) for id in ids}):
+            self._need(part)
+        uses = {id: self.shelf.used(id) for id in ids}
         more = {"helped": Use(helped=1), "hurt": Use(hurt=1)}.get(outcome, Use())
         self.shelf.count(
             {id: replace(use, helped=use.helped + more.helped, hurt=use.hurt + more.hurt) for id, use in uses.items()}
@@ -313,7 +314,7 @@ class Store:
     @call(lambda problem: Found(problem=problem))
     def get(self, key: str, reader: Reader) -> Found:
         self._admit(reader)
-        self._need("decisions")
+        self._need("decisions", "rules")
         hidden = self._hidden(reader)
         entries = newest_first(self.shelf.with_key(key) if key else ())
         entries = [entry for entry in entries if entry.id not in hidden and self._is_on(entry.type)]
@@ -412,6 +413,11 @@ class Store:
         self.shelf.save(left, gone=gone)
         return Kept(ids=tuple(sorted(gone)), problem=self._missing())  # one that can't be read may cite them too
 
+    def going(self, ids: Sequence[str]) -> list[Entry]:
+        """What a purge of these would delete: them, and all that cites them.  This is for the person who decides."""
+        with self.shelf.use():
+            return [self._entry(id) for id in sorted({*ids, *self.shelf.citing(ids)})]
+
     def problems(self) -> dict[str, str]:
         """The files that can't be read, and why.  This is for whoever repairs them, and not for a hosted model."""
         with self.shelf.use():
@@ -426,9 +432,10 @@ class Store:
         if problem := self.policy.refusal(reader):
             raise Refused(problem)
 
-    def _need(self, part: str) -> None:
-        if part not in self.policy.parts:
-            raise Refused(f"the part {part} is switched off in this project")
+    def _need(self, *parts: str) -> None:
+        """Refused if none of these parts is on, because an empty answer would say that there is nothing."""
+        if not any(part in self.policy.parts for part in parts):
+            raise Refused(f"switched off in this project: {', '.join(parts)}")
 
     def _is_on(self, type: str) -> bool:
         return part_of(type) in self.policy.parts
