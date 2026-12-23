@@ -251,12 +251,12 @@ def _sync(arguments: argparse.Namespace) -> int:
     memory, keep, by = _memory(arguments), arguments.keep, arguments.by
     if by and not (keep or arguments.new_history):
         raise Refused("--by only counts with --keep or --new-history")
-    what = [f"keep the version that is called {keep}, and drop the other"] if keep else []
-    if arguments.new_history:
-        what.append("drop all older versions of the files from the branch, for everybody and for good")
-    _ask_a_person(by, ", and ".join(what), lambda: sync(memory, here=True, remote=arguments.remote).problem)
-    asked = {"remote": arguments.remote, "keep": keep, "new_history": arguments.new_history, "by": by}
-    return _answer(sync(memory, here=arguments.here, **asked))
+
+    def ask(what: str, about: str) -> None:
+        _ask_a_person(by, what, lambda: about)
+
+    wanted = {"remote": arguments.remote, "keep": keep, "new_history": arguments.new_history}
+    return _answer(sync(memory, here=arguments.here, by=by, ask=ask, **wanted))
 
 
 def _problems(arguments: argparse.Namespace) -> int:

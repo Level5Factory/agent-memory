@@ -12,7 +12,7 @@ import re
 import subprocess
 import tempfile
 import time
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -28,17 +28,13 @@ SECONDS = 120.0  # for one command, because a login that nobody answers would ta
 NAME = "agent-memory"  # of a new branch, and of whoever makes a commit
 MAY_BE_THERE = {"README.md", ".gitignore"}  # beside the memory
 _PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX")
-_NOBODY = f"{NAME} <{NAME}@example.invalid>"
 _LEFT = (":(exclude,glob)*/**/.*", ":(exclude,glob)*/**/.*/**")  # what editors and other programs leave there
-SAVED, LOADED = "Save the memory", "Load the memory"
+SAVED = "Save the memory"
 BEGUN_AGAIN = "Begin the history of the memory again, which began with"  # and the first commit that it ever had
-_OURS = re.compile(  # a commit as `sync` makes it, without a signature
-    rf"tree \w+\n(parent \w+\n)*author {re.escape(_NOBODY)} \d+ \+0000\ncommitter {re.escape(_NOBODY)} \d+ \+0000\n"
-    rf"\n({SAVED}|{LOADED}|{BEGUN_AGAIN} (?P<first>[0-9a-f]{{40,64}}))\s*"
-)
 _HALF_DONE = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 
 Keep = Literal["", "mine", "theirs"]
+Ask = Callable[[str, str], None]  # what is to be done, and what it is about; Refused if the person doesn't want it
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,8 +45,19 @@ class Synced(Answer):
     loaded: int = 0  # files that were new or different on the branch
 
 
+def agreed(what: str, about: str) -> None:
+    """Whoever calls has asked the person already, or is that person."""
+
+
 def sync(
-    memory: Store, *, here: bool = False, remote: str = "", keep: Keep = "", new_history: bool = False, by: str = ""
+    memory: Store,
+    *,
+    here: bool = False,
+    remote: str = "",
+    keep: Keep = "",
+    new_history: bool = False,
+    by: str = "",
+    ask: Ask = agreed,
 ) -> Synced:
     """Save and load.  Afterwards the folder and the branch are the same.
 
@@ -60,14 +67,16 @@ def sync(
     With the address of a remote, a memory gets its repository, and a folder that is not there yet gets the memory.
     `keep` says which file holds if one was changed here and elsewhere, for all such files.  Mine is the one in this
     folder.  With `new_history`, the branch then gets a history without any older versions.  `by` says who wants this,
-    because only a person may drop what a person has settled, or the history.
+    because only a person may drop what a person has settled, or the history.  `ask` puts it to them before it is done.
     """
     try:
         if not isinstance(memory.shelf, Files):
             raise Refused("only a memory in a folder can be saved to Git")
         if new_history and weight(by) < 2:
             raise Refused("only a person may drop the history")
-        branch = _Branch(memory.shelf, remote, keep, by)
+        if new_history:  # before anything is saved or loaded
+            ask("drop all older versions of the files from the branch, for everybody and for good", "")
+        branch = _Branch(memory.shelf, remote, keep, by, ask)
         saved, loaded = branch.sync()
         if new_history:
             branch.begin_again()
@@ -82,11 +91,17 @@ def sync(
     return Synced(saved=saved, loaded=loaded, problem=problem)
 
 
+class _Settled(Refused):
+    """A person has to say whether what somebody has settled may go."""
+
+
 class _Branch:
-    def __init__(self, shelf: Files, remote: str, keep: Keep, by: str) -> None:
+    def __init__(self, shelf: Files, remote: str, keep: Keep, by: str, ask: Ask) -> None:
         self._shelf = shelf
         self._prefer = keep
         self._by = by
+        self._put_to_them = ask
+        self._agreed = ""  # what they have seen and agreed to
         is_new = self._begin() if remote else False
         if not is_new:
             shelf.look()
@@ -142,9 +157,9 @@ class _Branch:
             there = self._there()
             if there:
                 self._loaded += self._load(there)
-            head = self._head()  # only this one is looked at and sent, whatever is committed in the meantime
+                self._ask("update-ref", self._synced, there)
+            head = self._one_commit(there)  # only this one is looked at and sent, whatever is committed meanwhile
             if head == there:
-                self._ask("update-ref", self._synced, head)
                 return 0, self._loaded
             self._check(head, there)
             saved = self._changed(there, head)
@@ -194,10 +209,19 @@ class _Branch:
                 self._git("reset", "--quiet")
                 raise
             if self._git("diff", "--cached", "--quiet").returncode:
-                before = self._git("rev-parse", "--quiet", "--verify", "HEAD").stdout.split()
                 self._ask("commit", "--quiet", "-m", SAVED)
-                if not _OURS.fullmatch(self._ask("cat-file", "commit", "HEAD")):  # a hook has written into the message
-                    self._ask("reset", "--quiet", "--soft", self._commit("HEAD^{tree}", SAVED, *before))
+
+    def _one_commit(self, there: str) -> str:
+        """Put all that the remote doesn't have yet into one commit.
+
+        So nothing is sent that is gone again, such as what was purged before it was ever saved.  A commit that somebody
+        made by hand isn't sent either, because it can say who made it.
+        """
+        with self._shelf.use():
+            is_new = not there or bool(self._different(there, "HEAD"))
+            new = self._commit("HEAD^{tree}", SAVED, there) if is_new else there
+            self._ask("reset", "--quiet", "--soft", new)
+            return new
 
     def _only_files(self, *listing: str, then: str) -> None:
         """Refused if a commit or the index has more than a memory in it, or a link, which could lead anywhere."""
@@ -211,7 +235,7 @@ class _Branch:
                 raise Refused(f"{then}, because the name of a file is not in UTF-8", path)
 
     def _check(self, head: str, there: str) -> None:
-        """What somebody has committed by hand is looked at too, in every version that would be sent."""
+        """What somebody has committed by hand is looked at too."""
         kept = "it is kept here, but not saved"
         self._only_files("ls-tree", "-r", head, then=kept)
         new = self._ask("rev-list", "--objects", head, *([f"^{there}"] if there else []))
@@ -223,12 +247,8 @@ class _Branch:
         for name in names:
             _, kind, size = out.readline().split()
             text = out.read(int(size) + 1).decode("utf-8", "replace")
-            if kind == b"commit" and not _OURS.fullmatch(text):  # it can say by whom, or anything else
-                again = f"git reset --soft {there}" if there else "git update-ref -d HEAD"
-                why = f"{kept}, because a commit was made by hand. `{again}` in the folder takes it back"
-                raise Refused(f"{why} and leaves the files as they are, and then sync saves them", name)
             if kind == b"blob" and (secrets := scan.found(text)):
-                raise Refused(f"{kept}, because a commit seems to hold {' and '.join(secrets)}", names[name])
+                raise Refused(f"{kept}, because a file seems to hold {' and '.join(secrets)}", names[name])
 
     def _there(self) -> str:
         """The commit that the branch has at the remote, or nothing if there is no such branch yet."""
@@ -246,21 +266,32 @@ class _Branch:
         self._only_files("ls-tree", "-r", there, then="nothing was loaded")
 
     def _load(self, there: str) -> int:
-        """Merge what is at the remote.  If that is not possible, everything here stays as it is."""
+        """Take what is at the remote, and put what is only here on top.  Or, if that can't be, change nothing."""
         if not self._git("merge-base", "--is-ancestor", there, "HEAD").returncode:
             return 0
         self._fetch(there)
         is_same = not self._git("merge-base", "HEAD", there).returncode
-        if not is_same:  # and then this one's history doesn't get there, because it may hold what was purged
+        if not is_same:
             known = not self._git("rev-parse", "--quiet", "--verify", self._synced).returncode
             if not known or self._first_commit("HEAD") != self._first_commit(there):
                 why = f"the branch {self._name} at {self._remote} holds another memory, or this one with a new history"
                 more = "`sync --remote` loads what is there into a new folder, and this one stays as it is"
                 raise Refused(f"{why}, so nothing was loaded or saved: {more}")
         self._keep()  # what was written in the meantime
+        while True:
+            try:
+                return self._put_on_top(there, there if is_same else self._synced)
+            except _Settled as settled:  # nobody has to wait for the folder until the person has answered
+                if weight(self._by) < 2:
+                    raise
+                self._put_to_them(f"keep the version that is called {self._prefer}, and drop the other", settled.about)
+                self._agreed = settled.about
+
+    def _put_on_top(self, there: str, known: str) -> int:
+        """`known` is on the branch, or was there before its history was begun again."""
         with self._shelf.use():
             before = self._head()
-            base = self._ask("merge-base", before, there if is_same else self._synced).strip()
+            base = self._ask("merge-base", before, known).strip()
             pairs = ((base, before), (base, there), (before, there))
             here, elsewhere, still = (set(self._different(one, other)) for one, other in pairs)
             taken = elsewhere - here
@@ -271,8 +302,8 @@ class _Branch:
                 self._look_at(both, before, there)
             if self._prefer == "theirs":
                 taken |= set(both)
-            parents = (before, there) if is_same else (there,)
-            new = there if base == before else self._joined(before, there, taken, parents)
+            tree = self._joined(before, there, taken)
+            new = self._commit(tree, SAVED, there) if self._different(there, tree) else there
             why = "nothing was loaded, because Git can't put the files into the folder"
             self._ask("reset", "--quiet", "--keep", new, otherwise=why)
             return self._changed(before, new)
@@ -287,8 +318,8 @@ class _Branch:
             raise Refused(f"{why}: `sync --keep mine` or `--keep theirs` says which holds, for all such files", about)
         for mine, theirs in versions.values():
             kept, dropped = (mine[0], theirs[0]) if self._prefer == "mine" else (theirs[0], mine[0])
-            if weight(self._by) < 2 and (dropped == 2 or dropped > kept):
-                raise Refused(f"{nothing} only a person may drop what a person or a check has settled", about)
+            if (dropped == 2 or dropped > kept) and about != self._agreed:
+                raise _Settled(f"{nothing} only a person may drop what a person or a check has settled", about)
 
     def _version(self, commit: str, path: str) -> tuple[int, str]:
         """The weight of whoever settled the entry in this version of a file, and what a person may know of it."""
@@ -303,8 +334,8 @@ class _Branch:
             return 2, "it can't be read"  # so a person may have settled it
         return entry.weight, wire.line(entry)
 
-    def _joined(self, before: str, there: str, taken: Collection[str], parents: Sequence[str]) -> str:
-        """A commit that goes on from both.  Each file is the one from there if it is taken, and else ours.
+    def _joined(self, before: str, there: str, taken: Collection[str]) -> str:
+        """The files that follow from both.  Each is the one from there if it is taken, and else ours.
 
         This doesn't leave it to `git merge`, which puts changes together line by line, takes a new file that is like
         one that is gone for the same file, and leaves its work half done if it is stopped.
@@ -317,8 +348,7 @@ class _Branch:
             self._ask("read-tree", before, more=index)
             self._ask("update-index", "-z", "--index-info", given=wanted, more=index)
             self._leave_out_purged(index)
-            tree = self._ask("write-tree", more=index).strip()
-        return self._commit(tree, LOADED, *parents)
+            return self._ask("write-tree", more=index).strip()
 
     def _leave_out_purged(self, index: Mapping[str, str] | None = None) -> None:
         """A person decided that these have to go, so it holds against every change of them, whoever made it."""
@@ -330,14 +360,16 @@ class _Branch:
     def _marks(self, commit: str) -> set[str]:
         return set(self._paths("ls-tree", "-r", "--name-only", commit, "--", f"{REMOVED}/"))
 
-    def _commit(self, tree: str, message: str, *parents: str) -> str:
-        return self._ask("commit-tree", tree, *(each for one in parents for each in ("-p", one)), "-m", message).strip()
+    def _commit(self, tree: str, message: str, parent: str = "") -> str:
+        """Made without Git's hooks and signatures, so it says nothing else, and names nobody."""
+        return self._ask("commit-tree", tree, *(["-p", parent] if parent else []), "-m", message).strip()
 
     def _first_commit(self, commit: str) -> str:
         """The first one that the memory ever had, also if its history was begun again since then."""
         first = self._ask("rev-list", "--max-parents=0", commit).split()[-1]
-        found = _OURS.fullmatch(self._ask("cat-file", "commit", first))
-        return found["first"] if found and found["first"] else first
+        message = self._ask("cat-file", "commit", first).partition("\n\n")[2]
+        found = re.fullmatch(rf"{BEGUN_AGAIN} ([0-9a-f]{{40,64}})\s*", message)
+        return found[1] if found else first
 
     def _head(self) -> str:
         return self._ask("rev-parse", "HEAD").strip()
