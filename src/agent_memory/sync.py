@@ -200,9 +200,7 @@ class _Branch:
                 why = f"{nothing}, because Git was told to ignore a file of the memory (`git check-ignore -v`)"
                 raise Refused(why, ignored[0])
             self._ask("add", "--all", "--", *known, *_LEFT)
-            new = self._paths("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=A")
-            self._leave_out([path for path in new if not _is_read(path)])
-            self._leave_out_purged()
+            self._leave_out()
             try:
                 self._only_files("ls-files", "--stage", then=nothing)
                 for path in self._paths("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=d"):
@@ -304,7 +302,7 @@ class _Branch:
             taken = elsewhere - here
             marks = {*(self._marks(before) - taken), *(self._marks(there) & taken)}
             # Git would put two changes of one entry together, and then a person may have confirmed what they never saw.
-            both = sorted(path for path in here & elsewhere & still if not _is_purged(path, marks))
+            both = sorted(path for path in here & elsewhere & still if _belongs(path, marks))
             if both:
                 self._look_at(both, before, there)
             if self._prefer == "theirs":
@@ -354,18 +352,15 @@ class _Branch:
             index = {"GIT_INDEX_FILE": str(Path(folder) / "index")}
             self._ask("read-tree", before, more=index)
             self._ask("update-index", "-z", "--index-info", given=wanted, more=index)
-            self._leave_out_purged(index)
+            self._leave_out(index)
             return self._ask("write-tree", more=index).strip()
 
-    def _leave_out_purged(self, index: Mapping[str, str] | None = None) -> None:
-        """A person decided that these have to go, so it holds against every change of them, whoever made it."""
+    def _leave_out(self, index: Mapping[str, str] | None = None) -> None:
+        """Take out of the index what doesn't belong on the branch, also if it is there already."""
         paths = [path for path in self._ask("ls-files", "-z", more=index).split("\0") if path]
         marks = {path for path in paths if path.startswith(f"{REMOVED}/")}
-        self._leave_out([path for path in paths if _is_purged(path, marks)], index)
-
-    def _leave_out(self, paths: Collection[str], index: Mapping[str, str] | None = None) -> None:
-        if paths:
-            self._ask("update-index", "-z", "--force-remove", "--stdin", given=paths, more=index)
+        if out := [path for path in paths if not _belongs(path, marks)]:
+            self._ask("update-index", "-z", "--force-remove", "--stdin", given=out, more=index)
 
     def _marks(self, commit: str) -> set[str]:
         return set(self._paths("ls-tree", "-r", "--name-only", commit, "--", f"{REMOVED}/"))
@@ -434,8 +429,9 @@ def _is_read(path: str) -> bool:
     return "/" not in path or path.startswith(f"{REMOVED}/") or path.casefold().endswith((".md", ".jsonl"))
 
 
-def _is_purged(path: str, marks: Collection[str]) -> bool:
-    return "/" in path and removed(files.id_at(path)).lstrip("/") in marks
+def _belongs(path: str, marks: Collection[str]) -> bool:
+    """It is part of a memory, and not purged.  A person decided on that, so it holds against every change of a file."""
+    return _is_read(path) and not ("/" in path and removed(files.id_at(path)).lstrip("/") in marks)
 
 
 def _nobody() -> dict[str, str]:
