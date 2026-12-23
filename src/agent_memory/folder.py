@@ -40,6 +40,7 @@ LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
 PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
+KEPT = ("index.md", ".gitattributes", *PLACES, REMOVED)  # all that Git has to keep
 WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
 _INDEX = 2  # changes with the tables below, and then the index is built again
 _TABLES = """
@@ -135,10 +136,17 @@ def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     if not (root / "index.md").exists():
+        if not (root / ".gitattributes").exists():
+            # Git leaves the ends of the lines as they are, on Windows too.
+            _put(root / ".gitattributes", b"* -text\n", root / f".gitattributes.{os.getpid()}.new")
         about = "Written by agent-memory. Each file is an entry in the Open Knowledge Format.\n"
         text = okf.write({"okf_version": okf.VERSION, "title": title, MARK: LAYOUT}, about)
         _put(root / "index.md", text.encode(), root / f".index.md.{os.getpid()}.new")
     _look(root)
+
+
+class Missing(Refused):
+    """There is no memory in the folder, or no folder."""
 
 
 class Files:
@@ -151,11 +159,15 @@ class Files:
         self._db: sqlite3.Connection
         self._read: dict[str, tuple[str, Entry]] = {}  # entries that were read, with the stamps of their files
 
+    def look(self) -> None:
+        """Refused if there is no memory here.  This only reads."""
+        _look(self.root)
+
     @contextmanager
     def use(self) -> Iterator[None]:
         with self._lock:
             try:
-                _look(self.root)
+                self.look()
                 self._own.mkdir(exist_ok=True)
                 with self._alone(), self._index():
                     self._finish()
@@ -198,7 +210,10 @@ class Files:
             raise Refused(_UNREAD, f"{_log(id)}: {error}") from error
 
     def is_gone(self, id: str) -> bool:
-        return self._db.execute("SELECT 1 FROM file WHERE path = ?", (_removed(id),)).fetchone() is not None
+        return self._db.execute("SELECT 1 FROM file WHERE path = ?", (removed(id),)).fetchone() is not None
+
+    def ids(self) -> list[str]:
+        return [id for (id,) in self._db.execute("SELECT id FROM entry")]
 
     def with_key(self, key: str) -> list[Entry]:
         return self._entries("SELECT id FROM entry WHERE key = ? AND problem IS NULL", key)
@@ -264,7 +279,7 @@ class Files:
             steps.append({"do": "put", "path": path, "text": files.write(entry, path)})
         for id in gone:
             paths = [path for (path,) in self._db.execute("SELECT path FROM entry WHERE id = ?", (id,))]
-            steps += [{"do": "put", "path": _removed(id), "text": ""}]
+            steps += [{"do": "put", "path": removed(id), "text": ""}]
             steps += [{"do": "remove", "path": path} for path in (*paths, _log(id))]
         if steps:
             for step in steps:  # before they are written down, because then every call would try them again
@@ -428,7 +443,7 @@ class Files:
             self._read.pop(path, None)
         # A mark can come alone, for example if Git kept the file because it was changed here.
         known = self._db.execute("SELECT id FROM file UNION SELECT id FROM use").fetchall() if marks else []
-        marked = {id for (id,) in known if _removed(id) in marks}
+        marked = {id for (id,) in known if removed(id) in marks}
         for id in {id for path, id in ids.items() if path not in marks} | marked:
             self._forget(id)
             own = self._db.execute("SELECT path FROM file WHERE id = ? ORDER BY path", (id,)).fetchall()
@@ -536,7 +551,7 @@ def _look(root: Path) -> None:
             raise Refused(f"index.md is {wrong}", str(root))
         fields, _ = okf.read((root / "index.md").read_text("utf-8"))
     except (FileNotFoundError, NotADirectoryError):
-        raise Refused("there is no memory in its folder", str(root)) from None
+        raise Missing("there is no memory in its folder", str(root)) from None
     except ValueError as error:
         raise Refused(f"index.md can't be read: {error}", str(root)) from None
     if fields.get(MARK) != LAYOUT:
@@ -658,7 +673,7 @@ def _log(id: str) -> str:
     return f"/{files.FOLDERS['Episode']}/{id}.jsonl"
 
 
-def _removed(id: str) -> str:
+def removed(id: str) -> str:
     return f"/{REMOVED}/{hashlib.sha256(id.encode()).hexdigest()[:32]}"
 
 

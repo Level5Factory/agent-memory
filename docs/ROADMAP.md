@@ -87,7 +87,7 @@ Memory counts as better only when it solves more tasks than the simpler version 
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.
-- **What it costs to use.** `tests/limits.toml` says how many characters the tools and each answer may take, how much of a prompt's start has to stay the same, and how many of the judge's questions must be answered from 250 and 500 tokens. A pull request that is worse fails, and one that is better writes down the new number.
+- **What it costs to use.** `tests/limits.toml` says how many characters the tools and each answer may take, how much of a prompt's start has to stay the same, and how many of the judge's questions must be answered from 250 and 500 tokens. A pull request that is worse fails, and one that is more than 2% better writes down the new number.
 - **When a difference counts.** Each comparison runs on at least three histories, with a real model at least three times on each, and the gain is larger than the spread between all of these runs.
 
 Every pull request runs the tests that need no model. Tests that call a model run only at a gate, once a small sample has shown the likely cost and the owner has seen it. The judge sends nothing before a limit is set, and asks through any program that reads a prompt and prints an answer.
@@ -101,7 +101,7 @@ Every pull request runs the tests that need no model. Tests that call a model ru
 | Consolidation slowly makes memory worse | Episodes are never edited, and summaries have to match raw episodes on the tests |
 | A learned rule blocks good work | New rules start as warnings, are tested against recorded successes, and retire if they keep misfiring |
 | Cloud sessions are wiped and take their memory with them | Each session saves its files to Git as it goes. Phase 1 also has to show that such sessions may push to the memory branch. |
-| A purged secret lives on in a derived memory or a copy | Every derived memory lists its sources, so a purge follows them. It also rewrites the memory branch, which holds no code. A leaked credential is replaced as well. |
+| A purged secret lives on in a derived memory or a copy | Every derived memory lists its sources, so a purge follows them. A person also gives the memory branch, which holds no code, a new history with `sync --new-history`. A leaked credential is replaced as well. |
 | Extraction runs up model costs | It runs only when a task closes, under a spending cap set per project |
 | OKF changes, or is given up | It is below version 1.0 and one company started it. Everything about it is in one module, each record names its version, and the files stay readable Markdown without it. |
 | Private memory reaches a vendor that may train on it | A vendor list for each project, terms checked by account, and entries marked local only |

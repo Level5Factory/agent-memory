@@ -79,8 +79,8 @@ def record_of(root: Path) -> dict[str, bytes]:
 
 def test_the_files_are_where_the_documents_say(root: Path) -> None:
     filled(root)
-    names = ["decisions/d-1.md", "decisions/d-2.md", "episodes/a1.jsonl", "episodes/a1.md", "index.md", "rules/r-1.md"]
-    assert sorted(record_of(root)) == names
+    entries = ["decisions/d-1.md", "decisions/d-2.md", "episodes/a1.jsonl", "episodes/a1.md", "rules/r-1.md"]
+    assert sorted(record_of(root)) == sorted([".gitattributes", "index.md", *entries])
     assert (root / ".agent-memory" / ".gitignore").read_text() == "*\n"
 
 
@@ -232,6 +232,9 @@ def test_small_words_find_nothing_by_themselves(root: Path) -> None:
         assert contract.recalled(memory, "What do we do with the otter's pump?") == ["d-1"]
         for question in ("How is the pump of the mill?", "Why doesn't the pump start?", "We\u2019ll start the pump"):
             assert contract.recalled(memory, question) == []
+        contract.propose(memory, entry("d-4", title="Haven runs on 8080"))
+        assert contract.recalled(memory, "Which port does Haven use?") == ["d-4"]
+        assert contract.recalled(memory, "Why haven't they told us?") == []
         assert contract.recalled(memory, "to be or not to be") == ["d-2"]  # there is nothing else in this question
 
 
@@ -1036,7 +1039,7 @@ def test_a_mark_alone_is_enough(root: Path) -> None:
     memory.feedback(["very-private"], "helped")
     path = root / "decisions" / "very-private.md"
     before = path.read_bytes(), path.stat().st_mtime_ns
-    mark = root / folder._removed("very-private").removeprefix("/")
+    mark = root / folder.removed("very-private").removeprefix("/")
     mark.parent.mkdir()
     mark.touch()
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
@@ -1057,7 +1060,7 @@ def test_a_mark_that_somebody_takes_back_counts_no_more(root: Path) -> None:
     assert memory.purge(["very-private"], contract.PERSON).ids
     path.write_bytes(data)
     assert not memory.recall("xylophone", 1000, HERE).items
-    (root / folder._removed("very-private").removeprefix("/")).unlink()
+    (root / folder.removed("very-private").removeprefix("/")).unlink()
     assert contract.recalled(memory, "xylophone") == ["very-private"]
 
 

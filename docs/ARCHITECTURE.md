@@ -63,10 +63,11 @@ The folder looks like this:
 | `index.md` | Says that this folder is a memory, and in which version. Without it, every call is refused, so a mistyped path never looks like an empty memory. |
 | `decisions/`, `rules/`, `facts/`, `summaries/`, `other/` | One Markdown file for each entry, named by its id |
 | `episodes/` | For each run, its entry and its log of events |
+| `.gitattributes` | Tells Git to leave the ends of lines alone, so that the files are the same on Windows |
 | `removed/` | A mark for each purged entry. The mark's name is a hash. Nobody can read the id from it, but whoever guesses the id can check the guess. |
 | `.agent-memory/` | The index, a lock, and how often each entry was used. Git ignores it, so it stays on this machine. |
 
-- **People and other tools may change any file**, and the next call sees it. On Windows, it doesn't see a change that keeps both the size and the time of a file. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. So no answer has its name, and none says where the memory is on this machine. Only `problems` tells that, to whoever repairs it. It may also be a rule, and then `preflight` answers "not checked". It is surely none only if it clearly says that it has another type, and the word "rule" is nowhere in it.
+- **People and other tools may change any file**, and the next call sees it. On Windows, it doesn't see a change that keeps both the size and the time of a file. A file that can't be read is counted in every answer that it could be missing from. It counts as local only, because nobody knows what it says. So no answer has its name, and none says where the memory is on this machine. Only `problems` and `sync --here` tell that, to whoever repairs it. It may also be a rule, and then `preflight` answers "not checked". It is surely none only if it clearly says that it has another type, and the word "rule" is nowhere in it.
 - **Only the folders in this table are read, and only the files right in them.** A folder inside one of them, a link, or a file that ends in `.MD`, counts as something that can't be read and may hold a rule, so nobody relies on what is in it. Only a folder whose name starts with a dot is passed over, because programs keep their own things in those. Files elsewhere, such as a `README.md` at the top, are left alone.
 - **What was purged stays away.** If its file comes back, or if only the mark arrives from another machine because the file was changed here, the file isn't read. Every answer says so until somebody deletes it. An entry that another machine wrote about it in the meantime is not found by this, and has to be purged as well. Until then, no hosted model gets it if it cites what was purged.
 - **A change is done whole or not at all.** If one of its files can't be written, for example because it is read only, none is touched. The change is written down in one file first, and finished by the next call if the program stops halfway. A power failure can still damage a file. A file that is written again keeps its mode. But the index holds all texts, so on a machine that several people use, it is the mode of the whole folder that decides who can read them.
@@ -179,12 +180,12 @@ Each part of the package imports only the parts above it, and a test checks that
 | `scan` | Finds passwords and keys, so that none is ever written |
 | `store` | What may happen to entries, and what a reader gets to see. All rules are here. |
 | `standin` | A store in memory, for tests. It forgets everything when the program ends. |
-| `export` | A copy of what one reader may see, for other tools |
 | `folder` | A store in a folder of plain files, with a SQLite index that can be rebuilt |
-| `sync` | Saves a folder to a branch of a private Git repository, and loads what others saved |
+| `export` | A copy of what one reader may see, for other tools |
+| `wire` | Entries and answers as JSON |
+| `sync` | Saves a folder to a branch of a private Git repository, and loads what others saved. A person can also drop the older versions there. |
 | `project` | A project's memory, as its settings files say |
 | `contract` | The promises as tests that any store can run |
-| `wire` | Entries and answers as JSON |
 | `server` | The MCP server, for agents from any vendor |
 | `cli` | The command line |
 

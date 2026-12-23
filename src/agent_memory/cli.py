@@ -13,9 +13,11 @@ from typing import Any, get_args
 from agent_memory import __version__, folder, project, wire
 from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
+from agent_memory.export import export
 from agent_memory.policy import PARTS
 from agent_memory.server import Server
 from agent_memory.store import EPISODE, Refused, Store, plain
+from agent_memory.sync import sync
 
 DONE, STOP, NOT_DONE = 0, 1, 2
 CODES = f"""\
@@ -115,7 +117,11 @@ def _parser() -> argparse.ArgumentParser:
 
     add("consolidate", _consolidate, "work through closed runs, one step at a time, until no ids come back")
 
-    command = add("purge", _purge, "really delete entries and all that cites them, for a secret or personal data")
+    command = add("export", _export, "copy what one reader may see to a new folder, in the Open Knowledge Format")
+    command.add_argument("folder", type=Path, help="that is not there yet, outside of a public repository")
+    read(command)
+
+    command = add("purge", _purge, "really delete entries and all that cites them; `sync --new-history` does so in Git")
     command.add_argument("ids", nargs="+", metavar="ID")
     command.add_argument("--by", required=True, help=f"{PERSON} and a name")
 
@@ -124,9 +130,22 @@ def _parser() -> argparse.ArgumentParser:
     write(command, always=False)
     read(command, text=False)
 
-    command = add("problems", _problems, "list the files that can't be read, and why, for whoever repairs them")
-    # Nobody knows what is in them, so no hosted model may get their names.
-    command.add_argument("--here", action="store_true", required=True, help="only somebody on this machine sees it")
+    here = "only somebody on this machine sees it"
+    command = add("sync", _sync, "save to and load from the branch of a private Git repository that the memory is on")
+    command.add_argument("--here", action="store_true", help=f"name the files that make trouble, because {here}")
+    about = "of the private repository; needed only the first time on a machine, and makes the folder if there is none"
+    command.add_argument("--remote", default="", metavar="ADDRESS", help=about)
+    about = "which file holds if one was changed in this folder (mine) and elsewhere (theirs), for all such files"
+    command.add_argument("--keep", choices=("mine", "theirs"), default="", help=about)
+    about = "drop all older versions of the files from the branch, so that what was purged is not in them either"
+    command.add_argument("--new-history", action="store_true", help=about)
+    about = f"{PERSON} and a name, to drop the history, or with --keep a version that a person or a check has settled"
+    command.add_argument("--by", default="", help=about)
+
+    more = "list the files that can't be read, and the entries that contradict each other, for whoever puts them right"
+    command = add("problems", _problems, more)
+    # Nobody knows what is in a file that can't be read, so no hosted model may get its name.
+    command.add_argument("--here", action="store_true", required=True, help=here)
     return parser
 
 
@@ -204,6 +223,10 @@ def _consolidate(arguments: argparse.Namespace) -> int:
     return _answer(_memory(arguments).consolidate())
 
 
+def _export(arguments: argparse.Namespace) -> int:
+    return _answer(export(_memory(arguments), _reader(arguments), arguments.folder, now()))
+
+
 def _purge(arguments: argparse.Namespace) -> int:
     memory = _memory(arguments)
 
@@ -222,6 +245,18 @@ def _mcp(arguments: argparse.Namespace) -> int:
     author = _author(arguments) if arguments.write else None
     Server(_memory(arguments), _reader(arguments), author, now).serve(sys.stdin, sys.stdout)
     return DONE
+
+
+def _sync(arguments: argparse.Namespace) -> int:
+    memory, keep, by = _memory(arguments), arguments.keep, arguments.by
+    if by and not (keep or arguments.new_history):
+        raise Refused("--by only counts with --keep or --new-history")
+
+    def ask(what: str, about: str) -> None:
+        _ask_a_person(by, what, lambda: about)
+
+    wanted = {"remote": arguments.remote, "keep": keep, "new_history": arguments.new_history}
+    return _answer(sync(memory, here=arguments.here, by=by, ask=ask, **wanted))
 
 
 def _problems(arguments: argparse.Namespace) -> int:

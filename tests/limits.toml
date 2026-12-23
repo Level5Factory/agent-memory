@@ -2,7 +2,7 @@
 # on every pull request, without a model.  The names of the groups are the ones that agent-cognition uses.
 #
 # A change that needs more, or finds less, says why beside the new limit.  Finding less to save tokens is no reason.  A
-# change that makes something better writes the better number here, so that it stays.
+# change that makes something better by more than 2% writes the better number here, so that it stays.
 
 # What stands at the start of every prompt, in characters.  Vendors keep it in their cache, but each run pays for it once.
 [fixed_chars]

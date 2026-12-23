@@ -112,13 +112,16 @@ def test_a_client_that_knows_no_version_of_ours() -> None:
         ('{"jsonrpc": "2.0", "id": 1}', -32600),
         ('{"jsonrpc": "2.0", "id": null, "method": "tools/list"}', -32600),
         ('{"jsonrpc": "2.0", "id": [1], "method": "tools/list"}', -32600),
+        ('{"jsonrpc": "2.0", "id": {"a": [1]}}', -32600),
         ('{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": []}', -32602),
         ('{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": 1}}', -32602),
     ],
 )
 def test_what_is_no_request(line: str, code: int) -> None:
     server = serve()
-    assert server.answer(line)["error"]["code"] == code
+    answer = server.answer(line)
+    assert answer["error"]["code"] == code
+    assert isinstance(answer.get("id", ""), str | int)  # what is no id is not sent back
     assert tools(server)  # and it goes on
 
 
@@ -219,6 +222,7 @@ def test_only_the_parts_that_are_on_are_offered() -> None:
 def test_nothing_is_offered_or_named_that_could_only_fail() -> None:
     server = serve(filled("runs"), author=AGENT)
     assert tools(server) == ["recall", "explain", "dispute", "feedback"]  # there are no suggestions without their part
+    assert "Suggest" not in json.dumps(ask(server, "tools/list"))
     for each in ("decisions", "runs"):
         server = serve(filled(each))
         said = ask(server, "server/discover")["instructions"]

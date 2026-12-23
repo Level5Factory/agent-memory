@@ -19,8 +19,7 @@ same Git repository.  What is around the repository can be another project's, or
 import os
 import re
 import tomllib
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -101,10 +100,8 @@ class _Closed(Files):
         super().__init__(Path())
         self._why = why, about
 
-    @contextmanager
-    def use(self) -> Iterator[None]:
+    def look(self) -> None:
         raise Refused(*self._why)
-        yield
 
 
 def _settings(path: Path) -> tuple[Path, Policy]:
@@ -123,7 +120,8 @@ def _settings(path: Path) -> tuple[Path, Policy]:
             raise ValueError(f"sharing can only be {' or '.join(SHARING)}")
     except ValueError as error:
         raise Refused(f"{path.name}: {error}", str(path)) from None
-    return path.parent / Path(folder).expanduser(), Policy(parts=tuple(parts), checks=tuple(checks))
+    policy = Policy(parts=tuple(parts), checks=tuple(checks), sealed=sharing == "sealed")
+    return path.parent / Path(folder).expanduser(), policy
 
 
 def _policy(path: Path, policy: Policy) -> Policy:
