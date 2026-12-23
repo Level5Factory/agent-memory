@@ -91,6 +91,7 @@ UNSEEN = re.compile(
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
+Gate = Callable[[Sequence[Entry], Mapping[str, Sequence[Event]]], str]
 
 
 class Refused(Exception):
@@ -206,9 +207,11 @@ def failure(error: Exception) -> str:
 
 
 class Store:
-    def __init__(self, shelf: Shelf, policy: Policy) -> None:
+    def __init__(self, shelf: Shelf, policy: Policy, gate: Gate | None = None) -> None:
+        """The gate sees all that is about to be written, but for what a purge leaves, and says why it may not be."""
         self.shelf = shelf
         self.policy = policy
+        self._gate = gate
         self.scratchpad = Scratch()
 
     @call(lambda problem: Kept(problem=problem))
@@ -393,7 +396,7 @@ class Store:
                 wrong.append(f"it replaces {id}, which has another type")
         if wrong:
             raise Refused("; ".join(wrong))
-        self.shelf.save([replace(entry, learned_at=entry.learned_at or entry.written_at)])
+        self._keep([replace(entry, learned_at=entry.learned_at or entry.written_at)])
         return Kept(ids=(entry.id,))
 
     @call(lambda problem: Kept(problem=problem))
@@ -495,6 +498,8 @@ class Store:
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:
             raise Refused("; ".join(wrong))
+        if self._gate and (why := self._gate(entries, events or {})):
+            raise Refused(why)
         self.shelf.save(entries, events)
 
     def _admit(self, reader: Reader) -> None:

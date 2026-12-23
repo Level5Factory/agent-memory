@@ -64,7 +64,7 @@ These are small additions that other projects asked for, the first one first. No
 
 **Recall for one place in the work.** Done: `recall` and `standing` take a context, such as `{"stage": "2.3", "role": "reviewer"}`, and give what is for it. [ADOPTION.md](ADOPTION.md#one-memory-for-several-roles) says how. It stays as long as recall is better with it than without, at the same token budget, which [every pull request measures](../tests/limits.toml).
 
-**A check of the project's own before a write.** A line in `memory.toml` names a command that sees what is about to be written and may refuse it. Every write can be refused with a reason already, so no call has to change.
+**A check of the project's own before a write.** Done: a program of the project sees what is about to be written and may refuse it. [ADOPTION.md](ADOPTION.md#a-check-of-your-own-before-a-write) says how. The environment names the program, and no file in the repository can, so nothing runs on the machine of somebody who only looks at a project.
 
 **A list of all that holds**, for a type, a scope or a label, always in the same order. `recall` leaves out what doesn't fit the budget, and `get` needs the exact key.
 
