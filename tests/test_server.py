@@ -162,7 +162,7 @@ def test_a_vendor_that_is_not_listed_gets_no_memory() -> None:
     "error", [Refused("it can't be read", "/the/pond"), PermissionError(13, "it can't be read", "/the/pond")]
 )
 def test_the_model_does_not_get_to_know_where_the_memory_is(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
-    def fail(*_: Any) -> Any:
+    def fail(*_: Any, **more: Any) -> Any:
         raise error
 
     memory = filled()
@@ -180,6 +180,18 @@ def test_the_other_tools_that_read() -> None:
     assert use(server, "explain", id="d-0")[0] == "Nothing was found.\n\nSome memories may not be shown here."
     assert use(server, "check", tool="net")[0].startswith("warn\n\n[r-1] Leave it")  # because nobody confirmed the rule
     assert use(server, "check", tool="spoon", text="soup")[0] == "clear"
+
+
+def test_a_context_from_the_command_holds_for_every_answer() -> None:
+    """The model is told nothing of it, so the list of tools stays as it is."""
+    memory = filled()
+    for id, role in (("d-3", "reviewer"), ("d-4", "builder")):
+        contract.propose(memory, entry(id, title=f"The newt of the {role}", labels={"role": role}))
+        contract.confirm(memory, id)
+    server = Server(memory, HOSTED, None, lambda: AT, {"role": "reviewer"})
+    for text, _ in (use(server, "recall", query="newt"), use(server, "standing")):
+        assert "[d-3]" in text and "[d-4]" not in text and "1 more are for another place in the work." in text
+    assert ask(server, "tools/list") == ask(serve(memory), "tools/list")
 
 
 def test_what_stands_is_only_what_is_confirmed() -> None:
@@ -247,7 +259,7 @@ def test_a_memory_that_cannot_be_used_says_so_in_every_tool(
 
 
 def test_a_mistake_in_memory_itself_does_not_end_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(*_: Any) -> Any:
+    def fail(*_: Any, **more: Any) -> Any:
         raise KeyError("the newt is secret")
 
     memory = filled()

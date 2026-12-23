@@ -19,7 +19,7 @@ from agent_memory.server import INSTRUCTIONS, Server
 from agent_memory.standin import InMemory
 from agent_memory.store import Store
 from bench import run, ways
-from bench.histories import History, make
+from bench.histories import History, Statement, make
 
 LIMITS = tomllib.loads((Path(__file__).parent / "limits.toml").read_text("utf-8"))
 SLACK = 0.02  # what a number may be better than its limit before the limit has to follow
@@ -128,6 +128,31 @@ def right_share() -> dict[str, float]:
     return {name: sum(answers) / len(answers) for name, answers in found.items()}
 
 
+def for_one_place() -> dict[str, float]:
+    """An agent at one place asks who has a role there, and doesn't say where it is.  Its context does."""
+    found: dict[str, list[bool]] = {"250 tokens": [], "250 tokens, without a context": []}
+    for seed in (1, 2, 3):
+        history, memory = make(seed), InMemory()
+        told = [each for each in history.said if isinstance(each, Statement)]
+        for number, each in enumerate(told):
+            labels = {"place": each.subject}
+            contract.propose(memory, entry(f"d-{number}", title=each.text, labels=labels, written_at=str(each.told)))
+        for question in history.questions:
+            place, role = question.path[:2]
+            if question.kind == "now":
+                for name, answers in found.items():
+                    context = None if "without" in name else {"place": place}
+                    given = memory.recall(f"Who is the {role} here today?", 250, HERE, context=context)
+                    read = "\n".join(item.text for item in given.items)
+                    answers.append(run.right(run.careful(history, question, read), question))
+    return {name: sum(answers) / len(answers) for name, answers in found.items()}
+
+
+def test_a_context_finds_more_with_the_same_tokens() -> None:
+    found = for_one_place()
+    assert found["250 tokens"] > found["250 tokens, without a context"] + 0.2
+
+
 def _ask(history: History, memory: ways.Store, found: dict[str, list[bool]]) -> None:
     memory.learn(history)
     for name, answers in found.items():
@@ -136,7 +161,7 @@ def _ask(history: History, memory: ways.Store, found: dict[str, list[bool]]) -> 
             answers.append(run.right(run.careful(history, question, read), question))
 
 
-@pytest.mark.parametrize("measure", [fixed_chars, step_chars, stable_share, right_share])
+@pytest.mark.parametrize("measure", [fixed_chars, step_chars, stable_share, right_share, for_one_place])
 def test_no_number_gets_worse(measure: Callable[[], dict[str, float]]) -> None:
     limits: dict[str, Any] = LIMITS[measure.__name__]
     found = measure()
@@ -152,4 +177,4 @@ def test_no_number_gets_worse(measure: Callable[[], dict[str, float]]) -> None:
 
 
 def test_every_limit_is_measured() -> None:
-    assert LIMITS.keys() == {"fixed_chars", "step_chars", "stable_share", "right_share"}
+    assert LIMITS.keys() == {"fixed_chars", "step_chars", "stable_share", "right_share", "for_one_place"}

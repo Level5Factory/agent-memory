@@ -123,6 +123,28 @@ def test_what_stands_for_the_start_of_a_prompt(run: Command) -> None:
     assert run("standing", "--budget", "1", *HERE)[1] == {"items": [], "left_out": 1}
 
 
+def test_a_context_leaves_out_what_is_for_another_place(run: Command) -> None:
+    for id, labels in (("d-1", {}), ("d-2", {"role": "builder"}), ("d-3", {"role": "reviewer", "stage": "2.3"})):
+        assert run("propose", *AUTHOR, given=DECISION | {"id": id, "key": id, "labels": labels})[0] == 0
+        assert run("settle", id, "confirmed", "--by", "process:tests")[0] == 0
+    for command in (["recall", "newt"], ["standing"]):
+
+        def ids(*context: str, command: list[str] = command) -> set[str]:
+            found = run(*command, *HERE, *context)[1]
+            assert found.get("elsewhere", 0) == 3 - len(found["items"])
+            return {item["entry"]["id"] for item in found["items"]}
+
+        assert ids() == {"d-1", "d-2", "d-3"}
+        assert ids("-c", "role=reviewer") == {"d-1", "d-3"}
+        assert ids("--context", "role=reviewer", "--context", "stage = 2.4") == {"d-1"}
+        assert ids("-c", "role=reviewer", "-c", "role=builder") == {"d-1", "d-2", "d-3"}
+        text = run(*command, "--text", *HERE, "-c", "role=planner")[1]
+        assert text.endswith("2 more are for another place in the work.\n")
+        with pytest.raises(SystemExit) as stop:
+            run(*command, *HERE, "-c", "reviewer")
+        assert stop.value.code == 2
+
+
 def test_a_run_is_recorded_and_worked_through(run: Command) -> None:
     lines = [
         {"v": 1, "run": "a1", "seq": 1, "at": "2026-03-02T09:00:00Z", "kind": "step", "data": {"text": "Saw a newt"}},

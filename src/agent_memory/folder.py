@@ -42,13 +42,13 @@ PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
 KEPT = ("index.md", ".gitattributes", *PLACES, REMOVED)  # all that Git has to keep
 WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
-_INDEX = 2  # changes with the tables below, and then the index is built again
+_INDEX = 3  # changes with the tables below, and then the index is built again
 _TABLES = """
     CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
     CREATE INDEX file_id ON file (id);
     CREATE TABLE entry (
         id TEXT PRIMARY KEY, path TEXT NOT NULL, type TEXT, key TEXT, rule INTEGER NOT NULL,
-        local INTEGER NOT NULL, rank INTEGER NOT NULL, age INTEGER NOT NULL, problem TEXT
+        local INTEGER NOT NULL, rank INTEGER NOT NULL, age INTEGER NOT NULL, labels TEXT, problem TEXT
     );
     CREATE INDEX entry_key ON entry (key);
     CREATE TABLE cites (id TEXT NOT NULL, cited TEXT NOT NULL, PRIMARY KEY (cited, id)) WITHOUT ROWID;
@@ -61,7 +61,7 @@ _TABLES = """
     CREATE INDEX piece_id ON piece (id);
     CREATE VIRTUAL TABLE found USING fts5 (words, content='piece', content_rowid='number', tokenize='ascii');
 """
-_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 _UNREAD = "one of the files that this needs can't be read, and `problems` says which"
 _USES = """
     CREATE TABLE IF NOT EXISTS use (
@@ -241,6 +241,10 @@ class Files:
         total = self._db.execute(_TOTAL, told).fetchone()[0]
         told["worth"] = json.dumps({phrase: rarity(count, total) for phrase, count in self._db.execute(_HAVING, told)})
         return [Hit(*row) for row in self._db.execute(_SEARCH, told)]
+
+    def labels(self) -> dict[str, dict[str, str]]:
+        found = self._db.execute("SELECT id, labels FROM entry WHERE labels IS NOT NULL")
+        return {id: json.loads(labels) for id, labels in found}
 
     def used(self, id: str) -> Use:
         row = self._db.execute("SELECT recalled, helped, hurt FROM use WHERE id = ?", (id,)).fetchone()
@@ -489,13 +493,14 @@ class Files:
             why = str(error).encode("utf-8", "backslashreplace").decode()
             # Nobody knows whether it is local only, so it is.
             rule = any(map(self._may_be_a_rule, paths))
-            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, None, rule, True, 0, 0, why))
+            self._db.execute(_ENTRY, (id, (notes or paths)[0], None, None, rule, True, 0, 0, None, why))
             if isinstance(error, OSError):  # that may be over in a moment, so the next call looks again
                 self._db.execute("UPDATE file SET stamp = '' WHERE id = ?", (id,))
             return
         rank = HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
         about = (entry.type, entry.key, bool(entry.rule), entry.local_only, rank, age(entry))
-        self._db.execute(_ENTRY, (id, notes[0], *about, None))
+        labels = json.dumps(dict(entry.labels)) if entry.labels else None
+        self._db.execute(_ENTRY, (id, notes[0], *about, labels, None))
         self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
         self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
         for place, text in texts.items():

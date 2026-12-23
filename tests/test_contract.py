@@ -125,6 +125,16 @@ def then(memory: InMemory, call: str, act: Callable[[], object]) -> None:
     after(memory, call, keep)
 
 
+def change_context(memory: InMemory, change: Callable[[dict[str, str]], dict[str, str]]) -> None:
+    for call in ("recall", "standing"):
+        original = getattr(memory, call)
+
+        def changed(*args: Any, original: Any = original, context: Any = None) -> Any:
+            return original(*args, context=change(dict(context or {})))
+
+        setattr(memory, call, changed)
+
+
 def without(memory: InMemory, call: str, **values: Any) -> None:
     after(memory, call, lambda answer, *args, **more: replace(answer, **values))
 
@@ -260,12 +270,42 @@ def looks_at_no_time(memory: InMemory) -> None:
 @breaks("recall_keeps_to_the_budget")
 def ignores_the_budget(memory: InMemory) -> None:
     original = memory.recall
-    memory.recall = lambda query, budget, reader: original(query, 10**9, reader)  # type: ignore[method-assign]
+    unlimited: Any = lambda query, budget, *args, **more: original(query, 10**9, *args, **more)  # noqa: E731
+    memory.recall = unlimited  # type: ignore[method-assign]
 
 
 @breaks("recall_keeps_to_the_budget")
 def says_nothing_of_what_it_left_out(memory: InMemory) -> None:
     without(memory, "recall", left_out=0)
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
+def takes_no_notice_of_the_context(memory: InMemory) -> None:
+    for call in ("recall", "standing"):
+        original = getattr(memory, call)
+        setattr(memory, call, lambda *args, original=original, context=None: original(*args))
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
+def narrows_only_what_is_asked_for(memory: InMemory) -> None:
+    original: Any = memory.standing
+    memory.standing = lambda *args, context=None: original(*args)  # type: ignore[method-assign]
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
+def does_not_say_that_more_is_for_another_place(memory: InMemory) -> None:
+    without(memory, "recall", elsewhere=0)
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
+def compares_values_letter_by_letter(memory: InMemory) -> None:
+    """So that what is for stage 2.1 comes with stage 2.10."""
+    change_context(memory, lambda context: context | {"stage": "2.1"} if context.get("stage") == "2.10" else context)
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
+def takes_two_values_for_one(memory: InMemory) -> None:
+    change_context(memory, lambda context: {name: value.replace(",", "_") for name, value in context.items()})
 
 
 @breaks("standing_is_what_is_confirmed_and_true_now")

@@ -38,7 +38,7 @@ GIVEN = {
     "true_until": "the day or moment until which it holds",
     "check_again": "the day on which it should be looked at again",
     "tags": "words to sort it by",
-    "labels": "a project's own fields, with a text in each",
+    "labels": 'a project\'s own fields; what only a builder needs has {"role": "builder"}, see `recall --context`',
     "local_only": "true if no hosted model may ever see it",
     "rule": "for a Rule: the answer, and the tool and the texts that it looks for",
 }
@@ -105,6 +105,8 @@ def text(given: Answer) -> str:
         found.append("Nothing was found.")
     if isinstance(given, Recalled) and given.left_out:
         found.append(f"{given.left_out} more were left out, because of the budget.")
+    if isinstance(given, Recalled) and given.elsewhere:
+        found.append(f"{given.elsewhere} more are for another place in the work.")
     if given.partial and found != ["clear"]:
         found.append("Some memories may not be shown here.")
     return "\n\n".join(found)

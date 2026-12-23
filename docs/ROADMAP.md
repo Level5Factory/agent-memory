@@ -62,15 +62,7 @@ These cover phases 0 and 1. Each becomes a pull request that can be reviewed in 
 
 These are small additions that other projects asked for, the first one first. None of them may hold v0.1.0 up.
 
-**Recall for one place in the work.** An agent that reviews needs other memories than one that builds.
-
-- `recall` takes a context as well, such as `{"stage": "2.3", "role": "reviewer"}`. An entry says in its labels what it is for.
-- The words are those of [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so that one context serves both. Its example has `stage`, `role`, `task` and `situation`. Each project chooses its own names and values, so memory has no fixed list either.
-- As there, a value also stands for everything below it: what is for stage 2.3 fits stage 2.3.1, and what is for 2.1 doesn't fit 2.10. Several values are written with commas, as in `builder,reviewer`, and with several names all have to fit.
-- An entry without such a label fits everywhere. Without a context, `recall` answers as before.
-- It narrows what is found and protects nothing. Who may see an entry is up to the vendor list and "local only".
-
-It stays only if the recall is better with it than without, at the same token budget.
+**Recall for one place in the work.** Done: `recall` and `standing` take a context, such as `{"stage": "2.3", "role": "reviewer"}`, and give what is for it. [ADOPTION.md](ADOPTION.md#one-memory-for-several-roles) says how. It stays as long as recall is better with it than without, at the same token budget, which [every pull request measures](../tests/limits.toml).
 
 **A check of the project's own before a write.** A line in `memory.toml` names a command that sees what is about to be written and may refuse it. Every write can be refused with a reason already, so no call has to change.
 

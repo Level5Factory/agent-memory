@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, get_args
 
 from agent_memory import __version__, folder, project, wire
-from agent_memory.api import HERE, Action, Answer, Author, Outcome, Preflight, Reader, Settled, Use
+from agent_memory.api import HERE, Action, Answer, Author, Context, Outcome, Preflight, Reader, Settled, Use
 from agent_memory.entry import CHECK, PERSON
 from agent_memory.export import export
 from agent_memory.policy import PARTS
@@ -64,6 +64,12 @@ def _parser() -> argparse.ArgumentParser:
         if text:
             command.add_argument("--text", action="store_true", help="give the text for a prompt")
 
+    def place(command: argparse.ArgumentParser) -> None:
+        about = "a place in the work, such as role=reviewer; can be repeated. Entries for another one stay out"
+        command.add_argument(
+            "-c", "--context", type=_named, action="append", default=[], metavar="NAME=VALUE", help=about
+        )
+
     def write(command: argparse.ArgumentParser, always: bool = True) -> None:
         about = "the program that writes, such as example-agent/1.0"
         command.add_argument(
@@ -79,10 +85,12 @@ def _parser() -> argparse.ArgumentParser:
     command = add("recall", _recall, "find what fits a question or a task")
     command.add_argument("query", help="in plain words")
     command.add_argument("--budget", type=int, default=1000, metavar="TOKENS", help="for all texts together (1000)")
+    place(command)
     read(command)
 
     command = add("standing", _standing, "get all that is confirmed and true now, for the start of every prompt")
     command.add_argument("--budget", type=int, default=2000, metavar="TOKENS", help="for all texts together (2000)")
+    place(command)
     read(command)
 
     command = add("get", _get, "get the entries with an exact key, the one that holds now first")
@@ -128,6 +136,7 @@ def _parser() -> argparse.ArgumentParser:
     command = add("mcp", _mcp, "serve agents over the Model Context Protocol, on the standard input and output")
     command.add_argument("--write", action="store_true", help="let them suggest and dispute entries, and give feedback")
     write(command, always=False)
+    place(command)
     read(command, text=False)
 
     here = "only somebody on this machine sees it"
@@ -169,12 +178,14 @@ def _init(arguments: argparse.Namespace) -> int:
 
 
 def _recall(arguments: argparse.Namespace) -> int:
-    answer = _memory(arguments).recall(arguments.query, arguments.budget, _reader(arguments))
+    context = _place(arguments)
+    answer = _memory(arguments).recall(arguments.query, arguments.budget, _reader(arguments), context=context)
     return _answer(answer, arguments.text)
 
 
 def _standing(arguments: argparse.Namespace) -> int:
-    return _answer(_memory(arguments).standing(arguments.budget, _reader(arguments)), arguments.text)
+    answer = _memory(arguments).standing(arguments.budget, _reader(arguments), context=_place(arguments))
+    return _answer(answer, arguments.text)
 
 
 def _get(arguments: argparse.Namespace) -> int:
@@ -243,7 +254,8 @@ def _mcp(arguments: argparse.Namespace) -> int:
     if not arguments.write and any((arguments.author, arguments.author_vendor, arguments.author_model)):
         raise Refused("who writes only counts with --write, and without it nothing can be written")
     author = _author(arguments) if arguments.write else None
-    Server(_memory(arguments), _reader(arguments), author, now).serve(sys.stdin, sys.stdout)
+    context = _place(arguments)
+    Server(_memory(arguments), _reader(arguments), author, now, context).serve(sys.stdin, sys.stdout)
     return DONE
 
 
@@ -275,6 +287,21 @@ def _memory(arguments: argparse.Namespace) -> Store:
 
 def _reader(arguments: argparse.Namespace) -> Reader:
     return HERE if arguments.here else Reader(vendor=arguments.vendor)
+
+
+def _named(text: str) -> tuple[str, str]:
+    name, given, value = text.partition("=")
+    if not name.strip() or not given:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a name, = and a value")
+    return name.strip(), value
+
+
+def _place(arguments: argparse.Namespace) -> Context:
+    """A name that is given twice has the values of both."""
+    found: dict[str, str] = {}
+    for name, value in arguments.context:
+        found[name] = f"{found[name]},{value}" if name in found else value
+    return found
 
 
 def _author(arguments: argparse.Namespace) -> Author:

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, TextIO, get_args
 
 from agent_memory import __version__, wire
-from agent_memory.api import Action, Answer, Author, Kept, Outcome, Reader, RuleAnswer, SourceKind
+from agent_memory.api import Action, Answer, Author, Context, Kept, Outcome, Reader, RuleAnswer, SourceKind
 from agent_memory.entry import CHECK, PERSON
 from agent_memory.files import cited
 from agent_memory.folder import reason
@@ -74,8 +74,15 @@ class Tool:
 
 
 class Server:
-    def __init__(self, memory: Store, reader: Reader, author: Author | None, now: Callable[[], str]) -> None:
-        """Without an author, nothing can be written."""
+    def __init__(
+        self,
+        memory: Store,
+        reader: Reader,
+        author: Author | None,
+        now: Callable[[], str],
+        context: Context | None = None,
+    ) -> None:
+        """Without an author, nothing can be written.  The context holds for all answers, so no model has to know it."""
         if author and not author.name.strip():
             raise Refused("an agent that writes needs a name")
         if author and author.name.strip().casefold().startswith((PERSON, CHECK)):
@@ -83,6 +90,7 @@ class Server:
         self._memory = memory
         self._reader = reader
         self._now = now
+        self._context = context
         on = memory.policy.parts
         offered = [*self._reading(), *(self._writing(author) if author else ())]
         self._tools = {tool.name: tool for tool in offered if not tool.parts or any(part in on for part in tool.parts)}
@@ -173,7 +181,7 @@ class Server:
         return _told(wire.text(answer), wrong=isinstance(answer, Kept) and bool(answer.problem))
 
     def _reading(self) -> list[Tool]:
-        memory, reader = self._memory, self._reader
+        memory, reader, place = self._memory, self._reader, self._context
 
         def budget(usual: int) -> dict[str, Any]:
             return {"type": "integer", "minimum": 1, "description": f"the most tokens to get back; {usual} if left out"}
@@ -186,7 +194,9 @@ class Server:
                 " earlier runs. Use names and words that are likely to be in it.",
                 properties={"query": text, "budget": budget(BUDGET)},
                 needs=("query",),
-                give=lambda given: memory.recall(given["query"], min(given.get("budget", BUDGET), MOST), reader),
+                give=lambda given: memory.recall(
+                    given["query"], min(given.get("budget", BUDGET), MOST), reader, context=place
+                ),
             ),
             Tool(
                 name="standing",
@@ -194,7 +204,7 @@ class Server:
                 " of a session.",
                 properties={"budget": budget(STANDING)},
                 parts=("decisions", "rules"),
-                give=lambda given: memory.standing(min(given.get("budget", STANDING), MOST), reader),
+                give=lambda given: memory.standing(min(given.get("budget", STANDING), MOST), reader, context=place),
             ),
             Tool(
                 name="get",

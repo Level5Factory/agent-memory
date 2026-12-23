@@ -29,3 +29,9 @@
 [right_share]
 "250 tokens" = 0.588
 "500 tokens" = 0.84
+
+# How many of the judge's questions on how things are now have their answer in a recall of so many tokens, if the
+# question doesn't say which place it is about.  With a context, the memories of other places take none of the tokens.
+[for_one_place]
+"250 tokens" = 1.0
+"250 tokens, without a context" = 0.405

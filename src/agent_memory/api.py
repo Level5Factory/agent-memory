@@ -21,10 +21,11 @@ from agent_memory.entry import (
     Status,
 )
 
-INTERFACE = "0.1"  # changes when a call or a promise does, and not with every version of the package
+INTERFACE = "0.2"  # changes when a call or a promise does, and not with every version of the package
 
 Outcome = Literal["helped", "no difference", "hurt"]
 Settled = Literal["confirmed", "disputed", "withdrawn"]
+Context = Mapping[str, str]  # a place in the work, such as {"stage": "2.3", "role": "reviewer"}
 
 __all__ = [
     "HERE",
@@ -33,6 +34,7 @@ __all__ = [
     "Answer",
     "Author",
     "Confirmation",
+    "Context",
     "Entry",
     "Event",
     "Explained",
@@ -121,6 +123,7 @@ class Item:
 class Recalled(Answer):
     items: tuple[Item, ...] = ()  # of `recall`, the most useful first
     left_out: int = 0  # how many more were found but did not fit
+    elsewhere: int = 0  # how many more were found that are for another place in the work
     partial: bool = False
 
 
@@ -176,8 +179,11 @@ class Memory(Protocol):
         key is left out of the data of the events before they are written, and refused in a name.
         """
 
-    def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
+    def recall(self, query: str, budget: int, reader: Reader, *, context: Context | None = None) -> Recalled:
         """The most useful entries for a query, which together stay within the budget in tokens.
+
+        With a context, only those whose labels fit it: what is for stage 2.3 comes with 2.3.1 too, and with several
+        names all have to fit.  An entry without a label of such a name comes with every context.
 
         Of an episode, the text shows only the events that fit the query.
 
@@ -191,8 +197,9 @@ class Memory(Protocol):
         named and can't be read, for example because its file is gone.
         """
 
-    def standing(self, budget: int, reader: Reader) -> Recalled:
+    def standing(self, budget: int, reader: Reader, *, context: Context | None = None) -> Recalled:
         """All that is confirmed and true now, but for episodes: the memory that every prompt can start with.
+        A context narrows it as it does `recall`.
 
         It goes from what was confirmed first to what was confirmed last, so that a new entry comes after all others
         and a vendor's cache can use again what is before it.  If not all of it fits into the budget, what was confirmed

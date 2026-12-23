@@ -79,6 +79,9 @@ class Dicts:
         found.sort(key=lambda each: (-sum(worth[word] for word in each[-1]), HOLDS.index(each[0].status)))
         return [Hit(entry.id, entry.type, place, text) for entry, place, text, _ in found]
 
+    def labels(self) -> dict[str, Mapping[str, str]]:
+        return {entry.id: entry.labels for entry in self.entries.values() if entry.labels}
+
     def save(
         self,
         entries: Iterable[Entry] = (),

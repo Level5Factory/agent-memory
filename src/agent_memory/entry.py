@@ -225,6 +225,25 @@ def is_true(entry: Entry, at: datetime) -> bool:
     return started and (not entry.true_until or at < moment(entry.true_until))
 
 
+def fits(labels: Mapping[str, str], context: Mapping[str, str]) -> bool:
+    """An entry with these labels is for this place in the work, such as {"stage": "2.3", "role": "reviewer"}.
+
+    A name that only one of the two has says nothing, and neither does one without a value.  Of a name that both have, a
+    value stands for everything below it, so what is for stage 2.3 fits 2.3.1, and what is for 2.1 doesn't fit 2.10.
+    Commas stand between several values, of which one is enough.  The names and values are those of the project.
+    """
+    pairs = ((_several(labels[name]), _several(context[name])) for name in context.keys() & labels.keys())
+    return all(
+        any(f"{value}.".startswith(f"{each}.") for each in wanted for value in given)
+        for wanted, given in pairs
+        if wanted and given
+    )
+
+
+def _several(values: str) -> list[str]:
+    return [value for each in values.split(",") if (value := each.strip().casefold())]
+
+
 @functools.cache
 def _types(kind: type) -> tuple[tuple[str, Any], ...]:
     return tuple(get_type_hints(kind).items())
