@@ -122,7 +122,7 @@ The first line makes the memory's folder a repository with the branch `agent-mem
 - **Each `sync` sends one commit at most, and it names nobody.** Its author is always `agent-memory`, its time zone is UTC, and it isn't signed. Commits that were made in the folder in the meantime, by hand or while there was no network, are not sent themselves. So a version that is gone again when the folder is saved, for example because it was purged, never leaves the machine.
 - **Nothing half done is saved.** If somebody has begun a merge by hand, `sync` waits until it is taken back.
 - **Git's hooks still run**, because one of them may be a check that you rely on. If it says no, `sync` does too. What a hook writes into the message of a commit isn't sent.
-- **Nothing is left out in silence.** If Git was told to ignore a file of the memory, `sync` stops and says so.
+- **Nothing of the memory is left out in silence.** If Git was told to ignore one of its files, `sync` stops and says so. Only what isn't part of a memory stays on this machine, such as an editor's backup copy of an entry.
 - **What was purged stays away.** A purge holds against every change of the same entry on another machine, whatever `--keep` says, and its file is never sent again.
 
 ### Purging older versions too

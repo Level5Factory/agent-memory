@@ -195,10 +195,13 @@ class _Branch:
             self._only_files("ls-files", "--stage", then=nothing)
             saved = {path.split("/")[0] for path in self._paths("ls-files")}
             known = [name for name in KEPT if name in saved or (self._shelf.root / name).exists()]
-            if ignored := self._paths("ls-files", "--others", "--ignored", "--exclude-standard", "--", *known, *_LEFT):
+            ignored = self._paths("ls-files", "--others", "--ignored", "--exclude-standard", "--", *known, *_LEFT)
+            if ignored := [path for path in ignored if _is_read(path)]:
                 why = f"{nothing}, because Git was told to ignore a file of the memory (`git check-ignore -v`)"
                 raise Refused(why, ignored[0])
             self._ask("add", "--all", "--", *known, *_LEFT)
+            new = self._paths("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=A")
+            self._leave_out([path for path in new if not _is_read(path)])
             self._leave_out_purged()
             try:
                 self._only_files("ls-files", "--stage", then=nothing)
@@ -260,16 +263,20 @@ class _Branch:
         return found.stdout.split()[0]
 
     def _fetch(self, there: str) -> None:
-        whole = self._ask("rev-parse", "--is-shallow-repository").strip() != "true"
-        depth = () if whole else ("--unshallow",)
+        depth = ("--unshallow",) if self._is_shallow() else ()
         self._ask("fetch", "--quiet", "--no-tags", *depth, self._remote, f"refs/heads/{self._name}")
         self._only_files("ls-tree", "-r", there, then="nothing was loaded")
 
+    def _is_shallow(self) -> bool:
+        return self._ask("rev-parse", "--is-shallow-repository").strip() == "true"
+
     def _load(self, there: str) -> int:
         """Take what is at the remote, and put what is only here on top.  Or, if that can't be, change nothing."""
-        if not self._git("merge-base", "--is-ancestor", there, "HEAD").returncode:
+        is_known = not self._git("merge-base", "--is-ancestor", there, "HEAD").returncode
+        if not is_known or self._is_shallow():  # once the history is begun again, the older commits can't be had
+            self._fetch(there)
+        if is_known:
             return 0
-        self._fetch(there)
         is_same = not self._git("merge-base", "HEAD", there).returncode
         if not is_same:
             known = not self._git("rev-parse", "--quiet", "--verify", self._synced).returncode
@@ -354,8 +361,11 @@ class _Branch:
         """A person decided that these have to go, so it holds against every change of them, whoever made it."""
         paths = [path for path in self._ask("ls-files", "-z", more=index).split("\0") if path]
         marks = {path for path in paths if path.startswith(f"{REMOVED}/")}
-        if gone := [path for path in paths if _is_purged(path, marks)]:
-            self._ask("update-index", "-z", "--force-remove", "--stdin", given=gone, more=index)
+        self._leave_out([path for path in paths if _is_purged(path, marks)], index)
+
+    def _leave_out(self, paths: Collection[str], index: Mapping[str, str] | None = None) -> None:
+        if paths:
+            self._ask("update-index", "-z", "--force-remove", "--stdin", given=paths, more=index)
 
     def _marks(self, commit: str) -> set[str]:
         return set(self._paths("ls-tree", "-r", "--name-only", commit, "--", f"{REMOVED}/"))
@@ -414,6 +424,14 @@ class _Branch:
             raise Refused("Git is not installed") from None
         except subprocess.TimeoutExpired:
             raise Refused(f"git {command[0]} took longer than {SECONDS:.0f} seconds") from None
+
+
+def _is_read(path: str) -> bool:
+    """It is part of a memory.  Anything else in its folders, such as an editor's backup copy, is only on this machine.
+
+    A purge wouldn't find it there.
+    """
+    return "/" not in path or path.startswith(f"{REMOVED}/") or path.casefold().endswith((".md", ".jsonl"))
 
 
 def _is_purged(path: str, marks: Collection[str]) -> bool:
