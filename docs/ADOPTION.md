@@ -91,7 +91,7 @@ agent-memory check shell "git push --force" --vendor anthropic
 
 ## One memory for several roles
 
-An agent that plans needs other memories than one that builds. So an entry can say in its `labels` what it is for, and a question where in the work it comes from:
+An agent that plans needs other memories than one that builds. So from version 0.1.1 on, an entry can say in its `labels` what it is for, and a question where in the work it comes from:
 
 ```sh
 agent-memory propose --author example-agent/1.0 < for-builders.json    # with "labels": {"role": "builder", "stage": "2"}
@@ -109,7 +109,7 @@ It gives an agent more of what it needs for the same tokens. In the judge's hist
 
 ## A check of your own before a write
 
-A project can let a program of its own look at everything before it is written, for example to keep names of customers out. Whoever sets up the agent names the program in the environment, as a list in JSON:
+From version 0.1.1 on, a project can let a program of its own look at everything before it is written, for example to keep names of customers out. Whoever sets up the agent names the program in the environment, as a list in JSON:
 
 ```sh
 export AGENT_MEMORY_GATE='["python", "tools/check_memory.py"]'

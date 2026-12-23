@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -295,3 +296,17 @@ def test_the_text_for_agents_leaves_the_vendor_open() -> None:
     guide = (Path(__file__).parent.parent / "docs" / "START.md").read_text("utf-8")
     [text] = re.findall(r"^```markdown\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
     assert set(re.findall(r"--vendor (\S+)", text)) == {"<vendor>"}
+
+
+@pytest.mark.skipif(os.name != "nt" or not shutil.which("agent-memory"), reason="needs Windows and an installed copy")
+@pytest.mark.parametrize("shell", ["powershell", "pwsh"])
+def test_the_guides_line_for_powershell_keeps_all_letters(run: Command, shell: str) -> None:
+    if not shutil.which(shell):
+        pytest.skip(f"there is no {shell} here")
+    guide = (Path(__file__).parent.parent / "docs" / "START.md").read_text("utf-8")
+    [line] = re.findall(r"^In PowerShell, write `(.*?)`", guide, re.MULTILINE)
+    given = DECISION | {"title": "Der Molch schläft übermäßig"}
+    Path("decision.json").write_text(json.dumps(given, ensure_ascii=False), "utf-8")
+    done = subprocess.run([shell, "-NoProfile", "-Command", line], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert run("get", "newt", *HERE)[1]["entries"][0]["title"] == given["title"]
