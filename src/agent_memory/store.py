@@ -27,6 +27,7 @@ from agent_memory.api import (
     Answer,
     Author,
     Confirmation,
+    Context,
     Entry,
     Event,
     Explained,
@@ -43,7 +44,7 @@ from agent_memory.api import (
     Use,
     size,
 )
-from agent_memory.entry import CHECK, is_id, is_true, missing, overlap, problems, texts, weight
+from agent_memory.entry import CHECK, fits, is_id, is_true, missing, overlap, problems, texts, weight
 from agent_memory.files import cited, successor
 from agent_memory.okf import moment
 from agent_memory.policy import PARTS, Policy, part_of
@@ -90,6 +91,7 @@ UNSEEN = re.compile(
 
 P = ParamSpec("P")
 A = TypeVar("A", bound=Answer)
+Gate = Callable[[Sequence[Entry], Mapping[str, Sequence[Event]]], str]
 
 
 class Refused(Exception):
@@ -157,6 +159,9 @@ class Shelf(Protocol):
         is, or the order would tell what they say.
         """
 
+    def labels(self) -> Mapping[str, Mapping[str, str]]:
+        """The labels of each entry that has some, by its id."""
+
     def save(
         self,
         entries: Iterable[Entry] = (),
@@ -202,9 +207,11 @@ def failure(error: Exception) -> str:
 
 
 class Store:
-    def __init__(self, shelf: Shelf, policy: Policy) -> None:
+    def __init__(self, shelf: Shelf, policy: Policy, gate: Gate | None = None) -> None:
+        """The gate sees all that is about to be written, but for what a purge leaves, and says why it may not be."""
         self.shelf = shelf
         self.policy = policy
+        self._gate = gate
         self.scratchpad = Scratch()
 
     @call(lambda problem: Kept(problem=problem))
@@ -239,14 +246,16 @@ class Store:
         return Kept(ids=tuple(new), secrets=secrets)
 
     @call(lambda problem: Recalled(problem=problem))
-    def recall(self, query: str, budget: int, reader: Reader) -> Recalled:
+    def recall(self, query: str, budget: int, reader: Reader, *, context: Context | None = None) -> Recalled:
         self._admit(reader)
         self._need(*PARTS)
         hidden = self._hidden(reader)
         asked = words(query)
         needed = [word for word in words(_SHORT.sub(" ", query)) if word not in _SMALL]
         found = self.shelf.search(asked, needed or asked, hidden)
-        hits = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
+        away = {id for id, labels in self.shelf.labels().items() if not fits(labels, context)} if context else set()
+        every = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
+        hits = [hit for hit in every if hit.id not in away]
         entries: dict[str, Entry] = {}
         chosen: dict[str, dict[int, str]] = {}
         items: dict[str, Item] = {}
@@ -274,21 +283,23 @@ class Store:
         return Recalled(
             items=tuple(items.values()),
             left_out=len({hit.id for hit in hits}) - len(items),
+            elsewhere=len({hit.id for hit in every} & away),
             partial=bool(hidden),
             problem=self._missing(),
         )
 
     @call(lambda problem: Recalled(problem=problem))
-    def standing(self, budget: int, reader: Reader) -> Recalled:
+    def standing(self, budget: int, reader: Reader, *, context: Context | None = None) -> Recalled:
         self._admit(reader)
         self._need("decisions", "rules")
         hidden = self._hidden(reader)
         now = datetime.now(UTC)
-        entries = [
+        every = [
             self._view(entry, hidden)
             for entry in self.shelf.confirmed()
             if entry.id not in hidden and self._is_on(entry.type) and is_true(entry, now)
         ]
+        entries = [entry for entry in every if fits(entry.labels, context or {})]
         entries.sort(key=lambda entry: (min(moment(each.at) for each in entry.confirmed), entry.id))
         items: list[Item] = []
         for entry in reversed(entries):
@@ -300,6 +311,7 @@ class Store:
         return Recalled(
             items=tuple(reversed(items)),
             left_out=len(entries) - len(items),
+            elsewhere=len(every) - len(entries),
             partial=bool(hidden),
             problem=self._missing(),
         )
@@ -384,7 +396,7 @@ class Store:
                 wrong.append(f"it replaces {id}, which has another type")
         if wrong:
             raise Refused("; ".join(wrong))
-        self.shelf.save([replace(entry, learned_at=entry.learned_at or entry.written_at)])
+        self._keep([replace(entry, learned_at=entry.learned_at or entry.written_at)])
         return Kept(ids=(entry.id,))
 
     @call(lambda problem: Kept(problem=problem))
@@ -486,6 +498,8 @@ class Store:
     def _keep(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]] | None = None) -> None:
         if wrong := [problem for entry in entries for problem in problems(entry)]:
             raise Refused("; ".join(wrong))
+        if self._gate and (why := self._gate(entries, events or {})):
+            raise Refused(why)
         self.shelf.save(entries, events)
 
     def _admit(self, reader: Reader) -> None:

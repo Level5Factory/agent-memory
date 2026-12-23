@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 
 import agent_memory
 from agent_memory import cli, project
+from agent_memory.server import META, MODERN
 
 HERE = ["--here"]
 AUTHOR = ["--author", "example-agent/1.0"]
@@ -121,6 +123,39 @@ def test_what_stands_for_the_start_of_a_prompt(run: Command) -> None:
     code, text, _ = run("standing", "--text", *HERE)
     assert code == 0 and text.startswith("[d-1] The newt sleeps")
     assert run("standing", "--budget", "1", *HERE)[1] == {"items": [], "left_out": 1}
+
+
+def test_a_context_leaves_out_what_is_for_another_place(run: Command) -> None:
+    for id, labels in (("d-1", {}), ("d-2", {"role": "builder"}), ("d-3", {"role": "reviewer", "stage": "2.3"})):
+        assert run("propose", *AUTHOR, given=DECISION | {"id": id, "key": id, "labels": labels})[0] == 0
+        assert run("settle", id, "confirmed", "--by", "process:tests")[0] == 0
+    for command in (["recall", "newt"], ["standing"]):
+
+        def ids(*context: str, command: list[str] = command) -> set[str]:
+            found = run(*command, *HERE, *context)[1]
+            assert found.get("elsewhere", 0) == 3 - len(found["items"])
+            return {item["entry"]["id"] for item in found["items"]}
+
+        assert ids() == {"d-1", "d-2", "d-3"}
+        assert ids("-c", "role=reviewer") == {"d-1", "d-3"}
+        assert ids("--context", "role=reviewer", "--context", "stage = 2.4") == {"d-1"}
+        assert ids("-c", "role=reviewer", "-c", "role=builder") == {"d-1", "d-2", "d-3"}
+        text = run(*command, "--text", *HERE, "-c", "role=planner")[1]
+        assert text.endswith("2 more are for another place in the work.\n")
+        with pytest.raises(SystemExit) as stop:
+            run(*command, *HERE, "-c", "reviewer")
+        assert stop.value.code == 2
+
+
+def test_a_server_gets_its_context_from_the_command(run: Command) -> None:
+    for id, role in (("d-1", "builder"), ("d-2", "reviewer")):
+        assert run("propose", *AUTHOR, given=DECISION | {"id": id, "key": id, "labels": {"role": role}})[0] == 0
+    meta = {f"{META}protocolVersion": MODERN[0], f"{META}clientCapabilities": {}}
+    params = {"name": "recall", "arguments": {"query": "newt"}, "_meta": meta}
+    asked = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+    code, found, _ = run("mcp", *HERE, "-c", "role=reviewer", given=asked)
+    text = found["result"]["content"][0]["text"]
+    assert code == 0 and "[d-2]" in text and "[d-1]" not in text and "1 more are for another place" in text
 
 
 def test_a_run_is_recorded_and_worked_through(run: Command) -> None:
@@ -273,3 +308,17 @@ def test_the_text_for_agents_leaves_the_vendor_open() -> None:
     guide = (Path(__file__).parent.parent / "docs" / "START.md").read_text("utf-8")
     [text] = re.findall(r"^```markdown\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
     assert set(re.findall(r"--vendor (\S+)", text)) == {"<vendor>"}
+
+
+@pytest.mark.skipif(os.name != "nt" or not shutil.which("agent-memory"), reason="needs Windows and an installed copy")
+@pytest.mark.parametrize("shell", ["powershell", "pwsh"])
+def test_the_guides_line_for_powershell_keeps_all_letters(run: Command, shell: str) -> None:
+    if not shutil.which(shell):
+        pytest.skip(f"there is no {shell} here")
+    guide = (Path(__file__).parent.parent / "docs" / "START.md").read_text("utf-8")
+    [line] = re.findall(r"^In PowerShell, write `(.*?)`", guide, re.MULTILINE)
+    given = DECISION | {"title": "Der Molch schläft übermäßig"}
+    Path("decision.json").write_text(json.dumps(given, ensure_ascii=False), "utf-8")
+    done = subprocess.run([shell, "-NoProfile", "-Command", line], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert run("get", "newt", *HERE)[1]["entries"][0]["title"] == given["title"]

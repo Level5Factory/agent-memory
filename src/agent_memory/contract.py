@@ -280,6 +280,45 @@ def recall_keeps_to_the_budget(make: Make) -> None:
 
 
 @promise
+def a_context_leaves_out_what_is_for_another_place(make: Make) -> None:
+    """An entry says in its labels what it is for, and one that says nothing of it fits everywhere.  A value stands for
+    everything below it, and of several names each has to fit.  What was left out for this is counted."""
+    memory = make(None)
+    labels = {
+        "any": {},
+        "team": {"team": "red"},
+        "s-2.3": {"stage": "2.3"},
+        "s-2.1": {"stage": "2.1"},
+        "both": {"stage": "2.3", "role": "builder, Reviewer"},
+        "empty": {"stage": " , "},
+    }
+    propose(memory, *(entry(id, title="Feed the quokka", labels=names) for id, names in labels.items()))
+    for id in labels:
+        confirm(memory, id)
+    asked: list[tuple[dict[str, str], set[str]]] = [
+        ({}, {*labels}),
+        ({"stage": "2.3"}, {"any", "team", "s-2.3", "both", "empty"}),
+        ({"stage": "2.3.1"}, {"any", "team", "s-2.3", "both", "empty"}),
+        ({"stage": "2.10"}, {"any", "team", "empty"}),
+        ({"stage": "2"}, {"any", "team", "empty"}),
+        ({"stage": "2.3", "role": "reviewer"}, {"any", "team", "s-2.3", "both", "empty"}),
+        ({"stage": "2.3", "role": "planner"}, {"any", "team", "s-2.3", "empty"}),
+        ({"stage": "2.1,2.3", "role": "BUILDER"}, {*labels}),
+        ({"stage": "", "role": "planner"}, {"any", "team", "s-2.3", "s-2.1", "empty"}),
+    ]
+    for context, expected in asked:
+        recall, standing = (
+            memory.recall("quokka", 10_000, HERE, context=context),
+            memory.standing(10_000, HERE, context=context),
+        )
+        for name, answer in (("recall", recall), ("standing", standing)):
+            found = {item.entry.id for item in answer.items}
+            must(found == expected, f"{name} with {context} gives {sorted(found)}, and not {sorted(expected)}")
+            must(answer.elsewhere == len(labels) - len(expected), f"{name} left out {answer.elsewhere} for {context}")
+            must(not answer.left_out, f"{name} says that the budget left out {answer.left_out}")
+
+
+@promise
 def standing_is_what_is_confirmed_and_true_now(make: Make) -> None:
     """It goes from what was confirmed first to what was confirmed last, and within the budget the last count most."""
     memory = make(None)

@@ -39,6 +39,7 @@ folder = "../orchard-memory"    # a path from this file, or one that starts with
 parts = ["decisions", "runs"]   # and "rules", for checks before an action
 checks = ["process:tests"]      # programs that may confirm an entry; without this line, only a person may
 sharing = "private"             # or "sealed"; the shared shelf follows later
+# gate = true                   # nothing is written that a check of your own hasn't seen, see below; from 0.1.1 on
 ```
 
 `agent-policy.toml` lists the AI vendors that may receive the project's private data, with the day on which a person checked the terms of the account:
@@ -84,9 +85,48 @@ agent-memory check shell "git push --force" --vendor anthropic
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
 - **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
-- The question of `recall` is compared word by word. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels are kept, but not searched yet.
+- The question of `recall` is compared word by word. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels aren't searched. They say what an entry is for, see [One memory for several roles](#one-memory-for-several-roles).
 - A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`. A check that isn't named there can't settle anything, not even dispute an entry, because what a check says has more weight than what an agent says.
 - What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where they see first what it is about. An author (`--author`) is always a program, so `human:` is refused there. This prevents mistakes. It can't stop a program that means to lie.
+
+## One memory for several roles
+
+An agent that plans needs other memories than one that builds. So from version 0.1.1 on, an entry can say in its `labels` what it is for, and a question where in the work it comes from:
+
+```sh
+agent-memory propose --author example-agent/1.0 < for-builders.json    # with "labels": {"role": "builder", "stage": "2"}
+agent-memory recall "How do we graft?" -c role=builder -c stage=2.3 --vendor anthropic --text
+```
+
+- **The names and values are yours.** They are written as in [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so one context serves both. One thing is different: a prompt for a role waits there until the role is known, and memory gives an entry for a role also if the question names none.
+- **A value stands for everything below it.** What is for stage 2 also comes for stage 2.3, and what is for 2.1 doesn't come for 2.10. The other way round, an entry for stage 2.3 doesn't come for stage 2.
+- **Several values** are written with commas, as in `builder,planner`, and one of them is enough. If an entry has several names that the context has too, each has to fit.
+- **What says nothing comes too.** An entry without the label fits everywhere, and a name that the question leaves out rules nothing out.
+- **Where it counts.** For `recall` and `standing`, and in `agent-memory mcp` for all their answers, since whoever sets up the agent names the context there and the model doesn't have to know it. An answer says how many more there are for another place. `get`, `explain` and `check` look at all entries, because an exact name and a rule hold wherever one is. So two entries for two places need two keys.
+- **It protects nothing.** Whoever may ask can also ask without a context. Who may see an entry is up to the vendor list and `local_only`.
+
+It gives an agent more of what it needs for the same tokens. In the judge's histories, an agent that asks who has a role at its place, without naming the place, finds the answer in 250 tokens every time with a context, and in 41% of cases without one.
+
+## A check of your own before a write
+
+From version 0.1.1 on, a project can let a program of its own look at everything before it is written, for example to keep names of customers out. Whoever sets up the agent names the program in the environment, as a list in JSON:
+
+```sh
+export AGENT_MEMORY_GATE='["python", "tools/check_memory.py"]'
+```
+
+It runs in the folder of `memory.toml`, without a shell, and gets on its input what `propose`, `record` or `settle` is about to write, without the fields of an entry that are empty:
+
+```json
+{"entries": [{"id": "graft-low", "type": "Decision", "title": "Graft low", "status": "assumed"}], "events": {}}
+```
+
+- **With exit code 0** all of it is written. **With 1** nothing is, and the first 300 characters that the program prints say why. The agent gets to read them, so they shouldn't quote what is local only. A Python program that breaks ends with 1 as well, and then there is no reason.
+- **Anything else refuses too**: a program that isn't there, ends with another code, or takes longer than 10 seconds. So a broken check never lets something through.
+- **`gate = true` in `memory.toml`** makes sure that nobody writes without it. Where the environment names no program, every write is refused and says so, and reading goes on.
+- **`memory.toml` can't name the program**, because it would then run on the machine of everybody who uses memory in a repository that they only looked at. For the same reason, name it for the agent of this project and not for the whole machine, or with its full path.
+- **The program can't use this memory**, because memory waits for its answer. All it needs is in its input.
+- **What it doesn't see.** A purge and `feedback` never ask, so what has to go can always go. What `sync` loads was written elsewhere, and what somebody changes in the files by hand is up to them.
 
 ## Over MCP
 
