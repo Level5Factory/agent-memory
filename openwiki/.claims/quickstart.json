@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:380aba8301d6e16cdd0ecf394b7da6bb83bdb6fff1c54268da4c526ef324da6e",
+  "claims": [
+    {
+      "id": "claim_08f14e05811348c8aef516242e829e0e",
+      "statement": "Every call answers with a problem in place of raising an error, because `call` turns a refusal and any other exception into an answer.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L177-L201",
+          "version": "repo-lines-v1:sha256:2144131a7a557c7ff1f2ab56091a692963571e89cd5f704a6f42fd88a5d37e27:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2OWI4NWUxZDEwY2U0NzNiNWE3MWZmZjQ5NGI5MzA5ZTQ3NzhmMmYxODVkOWZhNzRiMzlmNTlhZjRmMTU4MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzNTZmMDhhM2QwMjcyZDY1ZDVjMWVkYmQxNzI2NWZlNTYzMzAwOTJiMDVkN2RiNTdiOWRjM2YxNGJlMGMzZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxOGJjNDg3MDhiZmY0NzA5NzViYWFkNGE0M2Y3NDY2ZDIxMjM5OWJjZDY3Njk4ZjZlZDI1MzBjNzdlZDUwZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1Y2JlNDUxODIyZDZhNDMzY2M5YWZmZDAwMmFhNzE3ZTljNmM1NWZiMGZkYjNiYTI5YzkxYjFlOTZiNWU4YmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ddebf1f123324d119c454cd65e022212",
+      "statement": "Store carries out the calls for any shelf, and Folder is the Store whose shelf is a folder of files.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L126-L131",
+          "version": "repo-lines-v1:sha256:737439219ebf599b8a3f85f40d82ae7671ed9d6964d0b50e4fbf1c3cdcaced69:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODgzNTc5NjkxNmNkOTdiNGVmMDU3NWZhZDM3N2NkZjc3NTZlOWVjZmZhNWQ1ZWZiZWExYmZjNTdlZmExMjUxOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJlYzhkNWRkMDA5NjdiYTcyNmZiYjAyZjQwMzdlMzZhZjgwYTY1MzYzYmI1ODFkNTYwNWU5NGYwOWY3MjYxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDlmOTMwODNjMTk3MTIxYjk4MjcwMGJhOGFmYWJkMTcyMmNmMWQzZTc0MDQ1MDllODBlZmEyNzI0N2Y2MmYwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzU5NjJjNGJjNWZiMzZiMWYwMWE5Y2I0YTU3ZjMyY2U3OWIxYzk5YjI1OGNiZjhlMTJlNzE3NzYxMDAxZDMyZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/standin.py#L13-L21",
+          "version": "repo-lines-v1:sha256:41ef95394e6fa9afb5db5bb8e4d10c7da9b888a874f5c2fe7e615475bcb75077:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVlMDIyYTE5MzNmYjFlNjM1NTI1OTJiODQxYzBlMzY5MGY1ZTZhZjk3NmZhMzdiMzlhZTZmNDk3ZjZmNmVkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY3ODE2OTdmZTg1MmM5NjdkODgzNTliNmY2YWM2OWE3ZTI4NDZhYjhkODg4OGMxM2U5ODBlZmYwNGRmNmQ1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDZhYTMyY2ZiNjI2N2Q4ZTQ2ZGM5MWYwY2VmMDZmZjMzNDE4MDNmMGM2M2M3YTdkOTk4OGMyMTg2MGRkNDc5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzMwZjgyYzA2MDcwNWVlNjQ5OTYwM2YyMDYwMWM1ZDYyM2EzZDJkN2U2YmU3ZDJjN2ExOGQ4MTJiOThkOWNlOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2478cdcd39ff4c4d9defecc84084cd72",
+      "statement": "On the command line, an answer with a problem has another exit code than one that worked, and so has a rule that doesn't answer clear.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L308-L317",
+          "version": "repo-lines-v1:sha256:cf1f7c7ba15bfbc6591b4fa714cdec89a667f40575e0272a7ffcf353f7d0fa05:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3NzdhNjY2ODZmNTFkMWFjODY2OTFkNTAyOWNlNWQyMTZkM2FhNTQ5YjE4YzI4ZmU0Zjc4YWQxMDA1OTNiMDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhNjFmZTY0ZWZhOTVlZWYzOGY5MmM3YTZkMTZmMGY4NDU3ZWY5NjhlYjRmNzYzY2MzMDAxMmEzMmYxYjgyZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkYTdjNjEzYWU3N2FjYTE5NzdlMmYzOGZlNjgyNGE5MDU0YTJjYjhjMjIyMDExZWNhMTlkNTYzYjFkYzFjOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwNGY5MTc4YTBiOWNkZGIyYzhmMDJjNTFiNWFmMDhlMmExOGQ4OGNmZGVmMWY5YzU3NWFkMTg4OTg1Y2IwMWMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T03:03:23.949Z"
+  }
+}

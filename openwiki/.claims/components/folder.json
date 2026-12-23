@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4b43f897e1f68fe27d446b47e1babdc9eb78d8e381c1ed4eb84235831d90b91a",
+  "claims": [
+    {
+      "id": "claim_a44113eb592344b5b31f9213db81686f",
+      "statement": "Each call checks the folder, takes the lock, opens the index, finishes what was left undone and reads changed files again before it does its work.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L166-L182",
+          "version": "repo-lines-v1:sha256:f1e8acc80345ae0d97854d9b6f9e76dd4665d7400944f7f60ac8d1a50edc9723:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1NjdlYTcxNTM5ZmEwOTRhYmNlNmU3MWU3ZGFlYTllZjQyMTg5YmQ3ZmE5MjExOTZiN2VlYjFkMzY4YmQ5M2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MDY4MGFhYWRmOWRjM2YyMDllZDRjNjA1ZGJjODk2YzY3NDMyMjEzZmEwNjA1ODQyNjcwZTljZDBmMzg3MmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzMGRmMzJjMmU0NDAxNmMwOWNlOTc1OGRmYjU3ODVjMDU3ZWQ1ZDA0YmM5ZGYxM2U1ZDZlNDdiNzQxYTUyZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhMjQxYjFlMzEyNTc4MzEwMWI5ZGJkNzUxMWZjMGRkY2ZlOTM4MzMyY2U0MGUxNWQzNmUxY2M4ZWMwMDhiMTkifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L538-L558",
+          "version": "repo-lines-v1:sha256:2234786a3c60e52045163a571155c3465a9f2d1d93050caa63874d699e285c5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3OTkxNjhjNjNhOTJmNjU5ZDEwNDBiN2RjYmYxZGE1MDU4MzcxMjQ0YzAzNzU2ODZiZThlODZlMjI1N2I5ZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3OWFhNjFlYTUzOGI0MjVmNGQzNzBkNWM3YmJkOGU5M2RlMzlmODgwZDkxNzQwZjY1NTcwNWY5MTY3MGU5ODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkZGQxNmQ1NjRjNTBjNTE2MTg3YTU4NWQ3NDdkMjQ1ZGQ5Mjg4MDBiNmI4NGY4OTIwODQ0MTc4NjEwY2JlZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhZGMxZDczYjZkMmE3M2Q1MDE5YjdmYTIzN2QwYjU4ZjhkYjNkZGJiNjUxZDE4NjdkZGI3NzFhMGQ4NDc0OWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_df8aa54059f64e81b7c7590dca591a9f",
+      "statement": "A process waits up to 20 seconds for the lock, which is not in the index.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L351-L362",
+          "version": "repo-lines-v1:sha256:45b7767e87ed8a16e388c10342df295175485655cff1536ccf5cf3337991b36d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1NjdlYTcxNTM5ZmEwOTRhYmNlNmU3MWU3ZGFlYTllZjQyMTg5YmQ3ZmE5MjExOTZiN2VlYjFkMzY4YmQ5M2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjMjZkZTBkMmU5MGY3Zjk4YWUxM2U1ZWZiYWNhNmRlYTc4ZjEwMjRkNzA2NmUwYmE3NjhjNWQyZTAxMjRmNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MWY4NDM3NzdkOTIwMzVmZDUyMjFmYzExMWQwNGY5Y2I5NTVkZTg1ZjdmZmMyNTdjOGYyNjk0MTA3YzRlZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmNWZmMjk1YTBlYTJjNTMyYTNkNzY2ZGVmOTg5MjcyNmMyOTg0YjI4YmJjYmM5ZDE3NTEyYmYxYTM5OTNjOTMifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L44-L44",
+          "version": "repo-lines-v1:sha256:08ddcc9690928154b9ead988e4edd305ea4496d1b7adaed219a4e80c9b2e9ef0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkZGNjOTY5MDkyODE1NGI5ZWFkOTg4ZTRlZGQzMDVlYTQ0OTZkMWI3YWRhZWQyMTlhNGU4MGM5YjJlOWVmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkZGNjOTY5MDkyODE1NGI5ZWFkOTg4ZTRlZGQzMDVlYTQ0OTZkMWI3YWRhZWQyMTlhNGU4MGM5YjJlOWVmMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGM0MjdjMDg4YjdkNDNlYzcwMzAxMDkyMTRmMWNjOWRmYjQ3MjAyM2M1MmRmZjcwNGU1YjEyMmYyMTIwYjZhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzUwYjkzZTk1NGQ5NDE5MTgxYzlhMGJhYWVjMTUzOTljNWNlMzdiNDMzMmI3OTNjMjZmYTY0MWUyNGNmZTk5NyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_087c65141b3a4fc8becbabd3c3a802f9",
+      "statement": "A file is read again only if its times or its size have changed.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L408-L426",
+          "version": "repo-lines-v1:sha256:b0d747b8eabc57dbe93bde86b19fdb0e8f7b3db04b23dffe0ddf0c643928ace6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNzYxNWFlNWQ1ZDY1MWZmOTNmMzNiMjJiYTdkN2Q5NWZkNmQ5MjMwYTM3ZDFiY2NjNWY4M2Q5MGQ5ZjhiYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlMDI2OWIwMDM3ODk5ZjAwYmI4YzA0MzAyNWM0OTUxNDg2MTVhM2MxZjRiMjQwMmEzMDNjM2ViMGUxMTRkNTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkY2UxOGVkMzk5YzY2Y2QxMWYyZWI0MmU0NjViOTRmZWY2ZGVkMzE1MzI3YmZjN2RjN2FiYzAwYzQyYzdkMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyOGI5YzY2NGJiYTU1NzA0YThhMjFlMTIwYmViNmVmMzQ3NzQ3M2M4NjgzOWZiZjdjNmYzMjkyNTEwYmZiN2IifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L592-L594",
+          "version": "repo-lines-v1:sha256:d3a34f6e65a60f4c34beb720aa110a175b0852b73815431877df931476c52225:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTAwOTBiMmFjZjA2YzEwZTE0NDllZjIxODcyYWYzMGJjMjdlMGNhM2YyMjIyNzU1NDBkMWU2ZDJmNTE3YmY0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDY2ZDZmNGI2YWZiODEwNTNlN2E4N2ZhZmFkZTA3MTIxOGEwMmFlZDQxZWVlMTEyNmJhMTlmMTgwOGYwNTIxNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDMxNzI0NmU1NWFhODQ5ZjU2MjhjZWIxM2VhNTA1YzNjNmIyZTBiNTQ5NzM1N2M4OWVlNDA4NjY0Yzc0ZWZkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjliODcxY2M2ZmY2M2IwOGEwNzE4NGU0ZjQxOWU4OGJkNzM4Y2E3YTg2ZjdhZGFhYzUxN2QyMTZjNmZlNjA3NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_da64a1e9005b4b7592115f28dcb93ef4",
+      "statement": "What can't be read counts as local only, and as a rule unless it clearly says that it is something else.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L488-L495",
+          "version": "repo-lines-v1:sha256:4e7a65f24fcd6baf0adcb0cdaeca02ae330dbf97ea59daf0bd5eed0fc9ca16c7:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjA2NjFjMGQ4M2E0NDRjMDUzYWZiYjgwNWM2NTk5NDI2MzRmZWNkNzkyODc0YWVkNWY5YTNiYjJkZDAzN2E4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWU3YmNkMzZlZjUzYjQ0NTIzZTY1ZTk4ZDE5NDQ5OTNlMGZmMTc0NmY1NTM2YzFhNTExNzQ2ZjNlMDFlNzU2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzBiNjA5NDQ1M2E3ZWEzYmFlZWMwMTcwYzQxMTczMzA5M2I4NWNiNWY4NDc3YzNlZDU1NTcxODYxYTMzNDRhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjI3OTRkNWNlY2M0MWYyYTc0NTE1MWJhOGUyZGIzMDEyMjczMzQ1MmE1Y2NhYjEyNzA2NWNjYTliNjMzYTJmMiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L506-L516",
+          "version": "repo-lines-v1:sha256:5158b515eac78972f2eac20b1ad75a6fbdd25caac5a33a15097a0413d6d8fcae:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlYzJkOTExZjJkMmM4MDhjYWUzZGMwNDk2ZTQ3MDA0MmQ0YmI0MzNhOTI2YmM5MWI1OTk4M2FjMzk1NmRlNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYTc3M2Q5OTA0M2IzZmVmNDQwMWJiYTJhY2I3ZjlkMTZhYWVmZmE4Nzg2NzhiNDk1NTRkZWNlYmQzYTg1NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1YWI3ODljYzNiNzgxYzcwY2Q1MmE0N2Q4MGU1NTg0ZWFhZWMyOWJjODM1ZWIwNWMwN2VmZTllNjUxNzQxNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkNDAyZTZmNDUzYTQ2NjY2YjJiNzM2NTMzMzljZmIxYTg2MjFjMWJmNDQ0M2I2NGE3ZmU4NmQ2MjJhY2YzODIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c565f79676994a62a5453cda62290ee4",
+      "statement": "A change is checked, written down in one file, carried out, and carried out by the next call if the program was stopped.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L258-L316",
+          "version": "repo-lines-v1:sha256:2b1f6e2778bef8f23e2973d040af2d91cf676ae5496d0bf92fdf73708dec92fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYTBiOTI3Y2IyZmY0YmRhZDRkN2MzNjc0ZDQwMjE0MDQ2MDc0ZDk5NmY1NzFkNDgxZTA2ZjljYWU5YTU0MTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExMmFkN2U2YWYzNGYzNmNhOGJkMDhhOTQ1OWU1MmIwNjM1ZThhN2VkNjliNjdjNGMzZWI1YzEwNTA0NzZkMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwNzM2ZDNmZjI4NTVhYTg0MjBmZmNlZTViODVlYjlkY2Q1ZDYxMDI4N2YxYmQ2MTY4NDkzMDJiZmU1OTRlOWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzNGUyNTk4ZTZjMmM5OWQ5MDMzNDY2NDMwNzU3MmFlMzM2NjBjM2RiZjE4MmQ2NWUzZjA5MGMzMTEzNTMzMjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_725e27fafb524f338c3bf4def01082ba",
+      "statement": "An entry is written under another name and moved to its place, and events are written into the log from its former end on.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L318-L329",
+          "version": "repo-lines-v1:sha256:4687b8f46e87b426f9c24dae67da9ec2d5b3966cf8bd8c3493500dc76d20bd8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNDY5YjRmYjA3NGFlMTJmOTllMjYxYjM3NjlmNDZhMzZlMDA4ZWIxZTEzZjgzOTMzZTRkNjdmZTJkZWZmNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NWM2OWZkMTg2YmU4ZDQ0YTI0ODkyNjc3ZWVmYTI4MDFkYzM4MjQ3NWVhOTk0ODczMGU3NzRiZTk3NzQ5OTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViMzVjMDc0NzU4MzM2MjMzNzMyZTZlOWQwM2RjNDc1NjY0MmExODE3MjNmZGM5ZjUyOWQ1M2EyNDI5NzM1M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljZDk0MWEyNDAxNTdiMGYyMmM4MTBjZWFiMWIzZDhjN2U5Njk4ZTAzZmFmOGRjMmIwZDBmYmZmYjlmOTE3ZjAifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L625-L646",
+          "version": "repo-lines-v1:sha256:90db4097e1979bbbc539e82032618cb3288fe926bbbd1671f0f85f6c3ede3d15:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZjE0YjA5NDY3MTdlMTRiNmE0MmQwOTJhZGZhY2NkZmI5ZjhiNDQ5NjA5NDE2OTdiYjNkOTZlMzdlZmE4YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYjIyMzQzZTljNzU1OTIzM2RjNDZkY2VhNTg5OTY1OGY2Yzg2YTczMTRmYTQ2MjA5OGYyOTI4YWY2YWQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkNGFjMzM2ZmEyNzM2ZGJlNzBjOWJmN2M3NjQ4NTVhZGQxNDhlNGNmNzMyMjA0MDAzMTg4MmQwNDQ2NTFjZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3MmI4ODY5YWRlYzQ1NzFjZDg5OTMyODVjZDE0YjcyODFhMzY2MjVlMTRlZDViMGU3ZGZhMmNjZTJjNWNlN2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_60ad024b61aa49e08d5a0161e495d248",
+      "statement": "An index with another version or other tables than this package makes is built again.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L380-L406",
+          "version": "repo-lines-v1:sha256:375d810716bac2bd7f38b99a7551c9c76c87a4d74fbdee84797b34d6046782a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyM2IxOWFjY2Q1NDEwOGQ4NGViNjk5N2E4YjFjMDdkN2VhN2EwOGE3MTEwMmJjN2M3MzNiYjNjN2I4MzRiZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNjFjOGY2MjM3NDEwZDZiYjM5ZjZkNzAxNmYyNjg3MjY0ZWE3YTZlNmE1OGNhZDFjNjdiNmUwYTEwMmY2MjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2MTBmZjdlNjExMjMwMjIyN2E4ZjVlNjNmMjMxZWQ0NjI0NmFlNDE0ZTg2MTg5N2U2NzY1ZTNkOWM5YWVkYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1YWNmNjIwMzEzYjY0MGY4YWVmNDI5ZWE2YjUwNTk1NzM2YTVhMDgxNDczOTQzYWQ5NzYxNGFhYTAxOGYxOWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_226e7b5fa3f54cd6ab87d1fd81256943",
+      "statement": "The search is built anew when a file is gone, and SQLite overwrites what it deletes.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L395-L395",
+          "version": "repo-lines-v1:sha256:01d1151ae37a37903bbf2716f47808613b28f34e402fd3734efc04b06ce06b60:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFkMTE1MWFlMzdhMzc5MDNiYmYyNzE2ZjQ3ODA4NjEzYjI4ZjM0ZTQwMmZkMzczNGVmYzA0YjA2Y2UwNmI2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFkMTE1MWFlMzdhMzc5MDNiYmYyNzE2ZjQ3ODA4NjEzYjI4ZjM0ZTQwMmZkMzczNGVmYzA0YjA2Y2UwNmI2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTlhYTJjYzU0MDQyZDUyZjgzMTI3OTc4MjRjNzdiOGY3ZWYxODZiY2U4MDVlNmZmMTRhNzhhY2NjZWYwZWY4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2E0YzJlM2Y2N2Q1YzU1YWYwYjc2MjE1NjkxYjllMmNkZDA1MGY4Zjk1NjdjYzUzZTVmNmRlM2RkYjA3NTI5MCJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L451-L454",
+          "version": "repo-lines-v1:sha256:72a31e8c1270f71ee05c8bab528826dc00060cd0e4571134559209dd682ccced:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWRkYmRkZDlkNTQzNzA3NDU5ZTdhN2U2MWNlMjg3YmYzZjY4MDRkZDhiMGJmYmUyNTdkYjNjNTk4YTRjM2U0MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZkYWJlNWVkNWExN2E5MjRhNTU2YzEyMjgxYzM4NTAzNzA3YTNmMTA4MzdjZDkwMzEyYTcwNTdkMjBhZWM4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDEyZGY2NTdkN2U2OGNhYTBiMTY0ODEyZTE1MTk0MzRjNTBkYTg0N2M5ZDNlZDNmOTYxNjU1MGVlMzRiNjRmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2IwZDg4NTFhNWNkNWVhMmIxZWM5NzU5NzQ0ODQ0ZDgyMjE0ZTc0MjQ4YzZiYWFhOGQ1NmE5MjkzNWY0MzU3ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0b3dcf18474b4ec58d7b4d81b43cc330",
+      "statement": "A mark in removed is named by a hash of the id, and an entry with such a mark is not read.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L475-L476",
+          "version": "repo-lines-v1:sha256:63c70f95051e293ca76704653cd6f8a24b6648b32a186c861f95cf49e77d9092:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDNjZWU1ZmRkNTc5YzM2YTc5MGNmODA3MjUzOWQxZWFjNGY3Y2I1MDc1ZDUwNmI2ZWFmNDgyYTI5NDY1Y2Y0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDliM2YyMTRlZmJiYmJmZmZiZTg2MGE3MjUyZTgyM2Y5ZDNjMjc2Zjk1OGE2YTcyZWI3Mjk5NTM1MTE5ZWEwNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWMzYjkyZWQzOTRmMjM2NjYxMGFlZWIxNTY0MGRiMTU2YmI0MzY0YzY4NTFjNzZhYTYzNjdjMjY4NDlkZjRiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjE5NzJhOTM3ZjQ1YWJiZDVhYWE5OTlkN2YzOTMzNmU2ZTI0NzgwNzAwM2MzMmIzOGE2YWJiNjk2ZjY4ODkwMCJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L676-L677",
+          "version": "repo-lines-v1:sha256:734b0057f8e76d117322f673f9f9b09e939d19b1f2ff30ab24cb000b82191dd4:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViNThlZGJhNjI4YjQxY2JhMzE2YzEwYTljZThjZDZiMTRmZTY1NTE1Mzc1M2ExMDkwMjEyZGRlZjJlOTNmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNkMzE0NjE0YjZhMDFkNDI2MDlkZWE1YjQ1ZDdmYjc5NDYyZTRlZDlmNzg3NDgwNTMxZWMzMWVlMmQzZGVhNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ2ODExN2E4ODNkZjI0N2VlNGRiODczMWU4ODhhMjRiMGEwYWJmYzJmZDE0M2U3ZjE0NmZmZGI0NzE1ZDdmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmExOGY1NDBkNGZhMThmYmRkOGUxZDNhNjA3M2Q1OGUwYmUzYmJmYTMzZWUxNTg3YjE0MjNhNTBkMDg5ZWNkNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2ecdc748fd224cb2a5454be7d227f8e5",
+      "statement": "An entry is written only if it comes back from its own text as it is.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/files.py#L69-L83",
+          "version": "repo-lines-v1:sha256:6c837fa4d3f069f8e7d9b7db4c8d7f2448fca5e135a23c3312b0773cafbdd7d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYTY0MGIxZmZlOWU0ZTUzMDJiNjkxZDBjMDQ2Mzk1MDhkMTkyMDhkNzZjZTA2MWVlYTZjMTUyMTVlYWRiMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhYjhmNGY0MTM1OWY2YzBiZjdhYmMwNDdkNGM1Nzc0NTcyMjMzNGY1ZDJkNmU3MmUxNjZhNTViM2EwOTc0NzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhY2Q1ZmM4YjJhZTRjNTY3MGI5YTllZTQxYWY0NGM2MTEyYWQ4NzYxOWJjNjgzMzQ1NjQ3NDRhYjlhMjJhNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1NzY2ZTU4ZDUyMGExYjA2ZmZmODI4MWY2NThmZjRlOGI5NWNmYjNmYTNlYzk5NWM4YzkzNmM2NzRkNDgzZGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_48e15755c2004749b57990baaf97bce4",
+      "statement": "A field whose name is nearly that of one of memory's own makes a file unreadable, and any other unknown field is kept.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/files.py#L225-L258",
+          "version": "repo-lines-v1:sha256:a81bb2ada727225360d8ecdda5750116e43238254deaa5866f04123abdb7575f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3NmU4ZjRhYjhmNjY2ZmYxN2RmOWM4ZDczZTlhY2YwMWNmNmI3NmUwY2M1MzRhZGZlN2MyM2Q1NmRlYmU2ZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlMTkzYWNjNGE5NWJlNTBlN2U1YzA5MGQ5YmZjNTA2NTUxMWQ0MTNjYTQyZTg5ZmYxYzYzYzIyYjEyM2I5NDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmNmIyMGZmNWQwOTZkZWZhNDNmNWVjMmE1NTQ4YTE2NTBiNWY5MDM0Nzc0NmVhMDY0MzI2NjRkNTMzN2U1ZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0MjJlMjdmYzI4NDllNTIzYjM0NDFiZjBmODBjM2Y3ZWJiMDM1NWNmMTgzMDYzMmY0MDk4MTdjZDhlNzUzZTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d543b72139ad46588eb10276f3081901",
+      "statement": "If OKF's status and memory's own don't fit together, OKF's fields decide, and an entry is confirmed only if a person or a check has confirmed it since the last change that the file names.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/files.py#L192-L204",
+          "version": "repo-lines-v1:sha256:336152a5955f1c8dd0d40b3843c5ae125e32c497363a362d6a2e630e640ecaef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4NTUyYzczMTFmMTRlMDNiNDgyMTY1YjYzMjM1NmQ3OGJjNjgxZjViNGQ5NjQ3MWY4YjNiYWNkODhlYTdkYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNTFiNDU2NzEwMzBmMmUwYzk5NGNjZTY5NDMyOTEwZWVlMzFhZDRhMjk3M2ExMjlkZmIyYjNmMmRkYTMxMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkN2M5M2YwMjg5OGFhNTViZWI1YTUyMDk0ZWIxM2UxMTMzY2QzODk3OGY4ZDc1ZTYzYTVjZTQ3OTUzZmQyN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwNmM0MTYzMzE4NjMxZDQyNmY5OWI1OTY1MTVmNTZkNDUwZGJjMThjMTZhNTRmNGI2MDU0YzVjYmI3YzE4YjAifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T03:03:23.949Z"
+  }
+}

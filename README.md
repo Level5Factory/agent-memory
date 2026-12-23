@@ -10,6 +10,7 @@ Version 0.1 keeps decisions and the log of past runs, finds them again by key or
 - The specification, as the project's owner wrote it: [docs/SPEC.md](docs/SPEC.md)
 - The design, and which choices are still proposals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - The build order and how each phase is judged: [docs/ROADMAP.md](docs/ROADMAP.md)
+- How the code works, for whoever changes it: [openwiki/quickstart.md](openwiki/quickstart.md)
 - The research and measurements behind the design: [docs/EVIDENCE.md](docs/EVIDENCE.md)
 
 Its companion, [agent-cognition](https://github.com/Level5Factory/agent-cognition), runs an agent's live work. Each works without the other.

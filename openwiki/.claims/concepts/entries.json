@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:556c285e18868b199cd742980cbc370f2caa25bb009188680bb9e33c67822518",
+  "claims": [
+    {
+      "id": "claim_3d5042c1f9ac43a4a8ff5b3dcbfe58b4",
+      "statement": "A name that starts with human weighs 2, one that starts with process 1, and any other 0, and an entry has the most weight of anybody who settled it.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/entry.py#L135-L137",
+          "version": "repo-lines-v1:sha256:7c71aac168330d9c4659884b3e47d5d06b3519353e1e4e18f252ddbb9e3ef8a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI4NzliNzQwYzA1YmIwOTExYjU1ZDBjZDA0ZDNmNzRkNTRmOTIyNWU1OGJiY2U5NDBjMGQ1YTU0OTA3ZGYzOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTEyYzAzNDk2M2Q2MmZlZjg3NzJiYTdkMWIxMDg3ZTcwNDgxNWJhOTRiM2IxZmVhMWE5MWNkOGMwZGUxOGVjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmJlZmJmODYzMzQ0YjFiYzk1ZDdkZTM4YWY4NzQzOTBlOThjNTA2NWYyNzJhN2Q3YmJhNWFlOWI4MTMwMDYxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2I1NzgxY2NjYzdmZmNkYTY5NDdmZGI1OThjZTNlZjI1Nzk2MDc2Zjg4OWQzZjMyNTk4MDk4ZThhYWU2NjY4NiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/entry.py#L96-L99",
+          "version": "repo-lines-v1:sha256:3283aea4592efe428075565042eeec0345df78ee3e1fe610553a4198522a1458:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNkMDBjZjI3MDk2NGQ0NGExM2RmYWM4NzUyYjA5ZmNjNDM1YjBmMTliMzE2YWJjZjgxYTdhYTY0YmIxMjJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTk5ZjRkMGY4ZDI0YmJmOGVjMjI3NzI4NTIxZWVhNzE4MDA5ZDg1MGY3YTc0MjUxNDAwYThjYTQ4ZDU0MzBkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTNjZDYxMmUxZDczOGY2ZTNiNTVhNWUyNTU1NGQ3N2M2MmRmMDJkNWM5MGE5OTQ3YzFlYmU4ZTIwYjUzMmUzYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDMzNmJlOTczMzdkMzRiODE3MWJkMjI1ZjhmMTU5NDc1YjhiZjM4YTExZWRjM2FmNmY0NWZjMzdmNzFiNzBhNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_746baeba4ebf46a19f6d8dbdb8eab2af",
+      "statement": "Whoever has less weight than an entry can't settle it, a superseded or withdrawn one can't be settled again, and only a person or a check can confirm or withdraw.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L559-L588",
+          "version": "repo-lines-v1:sha256:5ea41cd34ee182c727512d92fbd87de7d4283b70865ece4340b66d745acee63d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNWVmZTQ3YjNjOTRmMDIxODU3ZTQzMTg2OGJjNTFlN2VhZjIxMGVlYjU1Nzc1ODk0OGYxZTQyNTA1OTBjZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlYWFhYzdiOTVkNzAzNWMyYTEyY2RjNzMyZTc4YzA3MGQwMDQ4ZDA5Y2I1YzgyNmIxZjdkNmVlZWIxZjY1ZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1NjIyZDg1Y2E4ZTg1YWI2MzJjNmExMGNjNzZiNGFhNWM4MzFiNmE3ZWEzNTYwMmU4MDBlM2Q2Y2ZiMzI1YzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwNTc5YjMyOTg4ZGViMjdjMzZkMjk5M2I5YmNhMDQ1YWU1ZDVkM2M3YjhlMWQ0N2RiYjcyYmNlODZiNTBjYTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_aa1ba5ac47804810b577451550629afb",
+      "statement": "A second entry for a key can't be confirmed while another confirmed one is true at the same time, unless it replaces that one.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/entry.py#L215-L219",
+          "version": "repo-lines-v1:sha256:dc36557bb06ee8520e8304467b05b5cc4e7995933285bc24d67ac1813fd550bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDNhZGE5ODNjNzMzMjQzOWM0YWQxZWFjZDY4ZmQ3Y2JmNjQxZjZjN2NkOWNiMWRlM2Q1ZWM1Zjc1MTczOGM2MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmYwZmJlYmMwNzk1M2I1Yjk2NTU1Y2E5YzFhOGY1YjgzZTU1NTYwZGVkOTIxY2NiNmFjMzAzMzliNTVlN2Y1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTJkNjhkMzAzYWU4ZjA1ZWFlNzNhMDdhYTE4ODhmYTUxNjdkNjZiMmE0ZDA5NGQxOWZiYjM1YzUxMTlmZDU5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTEwMTQzOGY3ZDc0ZGQzZWZhM2YyYWQzZjIxYjRlMGMxMzA4ZmUyNWE0NjljNTIzZWYyZmZjMWRjZDUwMGVmZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/store.py#L585-L587",
+          "version": "repo-lines-v1:sha256:a8c467ddc32e662459157a2254577aa2f2e82fdcaa8dec1367391fcc71175470:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjExOWY3ZTA3OTI2NmJhN2I5YzRlNjE2MGI1NTYxNDJmZWQyMmVmMDhlNjk1NDNiZTkzYmYyMTI3MGIxNjdhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGU1Mzk0NjExYjczYzc3NjUxODc5NDZhMTI5NTRhNDFiMjY2NGRkNDAwMTg4ZTY1NTM4MTBiMTIzNzRlMDU3YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmI1MGU1MDM2YzJjMTYwOGIxYjBiMmFhZDFlNTZiY2Y0OWQzMTEzZDQyZWNjY2I5YTBiOTkxOTE4ZjAyMjI4NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDEyODkwYzdiNTU2MDFlYjc0NzRkNDY3NmE1Yjg1MzAyNmZmYzE5YjM2YmRmY2JmMzIxZjcyYjMwNGVlNTVhOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d37125054de04023b3aacddaf42c1c4d",
+      "statement": "Confirming an entry makes those that it replaces superseded, with the day and with who did it.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L391-L406",
+          "version": "repo-lines-v1:sha256:2e165b5c41ec261fe0add8c9c015f566bfe3961b83a68a9fc174497132c71086:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkNzVkZDU5OWY3OTk5ZjhiYmExNDYxYjg4MDVhMDA2YmJjYWEyYWJiZWM4NjllMWM1ODk4YzQzMjU4YWYzYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MTA2ODQ5NWIxZjIxYzIzYTIxZDM3NTQ4NzhkODI4YzBjZjZhNDBhY2IzMThjMzYzNWZjZGIwMTE2MjQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4ZmU4NDhjNmM1YmYxNmFiNWZlZmI4NjQ3NGUzMDhkZjI5MGJhZjg5NzZmYmM4MTZkZDM3M2VlOGRkMjI4ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjNWUzOTE2NzkyZWI4ODYwYmI5ZTEwYjI3MjAyNGQwNGNjZjY3ZjEzMDM5NWRiMmE3ZWY0ZGQxZDg0Y2ZjZDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_40936b59c2904c5ea66f6faa810fc383",
+      "statement": "If memory.toml leaves out checks, no check can settle an entry, but a Policy made without them in code allows any.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/policy.py#L15-L21",
+          "version": "repo-lines-v1:sha256:710dbac0cf4dccf82013a03e4c7c52a3f878891c63176087e22b882acd19de72:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY5YTEzOTc1YzI1NmVjODMyMGUyMDE2MDgzYzk2ZGY2MzdjYTNkMzViZWJkZTIzMTRiZWUzYTQ3MTFiNTZjYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA3YzY2ODYxN2QwMWRlNjI0ZWU4Y2U5ZWM4ZjMxYWFlODEyM2NhN2E1YzZhNjg5MzNkMWY5N2QwZjQzYzE3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDlmOTMwODNjMTk3MTIxYjk4MjcwMGJhOGFmYWJkMTcyMmNmMWQzZTc0MDQ1MDllODBlZmEyNzI0N2Y2MmYwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE4OWM5YzQ0ZGU1ODE5MjBjZWJhMDE3OTQ5Y2FhOTdmYTllZWM1YmJjZGU5ZmI0M2U1MjkzYTA5NjA1MDM5NiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/project.py#L116-L123",
+          "version": "repo-lines-v1:sha256:07fc65a2943e04baaeceae4e133f67b1a73be7a5b3065e3460990fbaa89431d7:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk1ODgxNWFhMDY0ZWYzYTQ1MWEyOWNjZjU5OWQ3ZDk4NmRlNGZiMTc4NWFhYzMxZTk2NDA1NjVjMjhhMGExYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzgzMjE0OGU5OWE3Y2MyN2M3NmM5OThjNTQwZTBjZWUwYmQ5YjBkOTVlZmZkOGY0ZDZlN2RmZjk2OTQ5ODI0NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjAxMmUwMjMzZjg3MTZjZTJhMTMwMjJkYWVjNmZhNTlkOWI1ZjYxNjFmZjliOGRhZWU4MDA5YjE1NWZmNjExYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDljNmQzMDhkMjgxZDBmNDc0Y2M0MGRlNjI3NTA3ZDBjYzg0YWMwNmMxN2E1N2FlOWY4ZjQxNGY1NzRmMjJiYSJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/store.py#L573-L574",
+          "version": "repo-lines-v1:sha256:2802868843c86304b005d9d8ff65caacd149614aead8170e937896c99ab9100a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZlNDVmZmY4MWRhMWY5NTk2MThkMjVhZjNkNDIwYWI1NjY2NzIzZDM4OThmZGU1YmMwZjJhMWU0ODc4OTRmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTJlNmEyZGFlODhhZjczZTU4YjVkMzcyMWY0ZDMxNzVjYjVhMjQ1MGNjMzA0YTJlZjU0YjBhN2QyNDZlNTY2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTc3NDMyZmE5NGMxNGRmMWE1MDlmODRlYjE5NGFmNzIyYWQyNDc5OWM4NTc1ZTQ1MjFkNTk0ZmI3Mjg4NGUxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmQ0NTM0YzRiYTc5NTY1OTE3NjE4MWFkYzY2OGY4ZmI0NDI0YWEzYzYzNWZmOTdlNDQyMzM2ZWY3ZGU1MzUyMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e7fb5902d56b41b9acb71661f92d3773",
+      "statement": "The end of the time for which an entry is true is not part of it.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/entry.py#L222-L225",
+          "version": "repo-lines-v1:sha256:b5cf1b7da48d8bebf0cbe20983f94e7695db702eb196973bf61f32537020597b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZkNjc3ZGExNmY0YTlmNmJlNzFlMTVlNzAzOWMzYWIzZmYxZDE4ZjM1YjdjMTM2NWE4OTVmNTA2NDk3ZjZlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmViYTllYzAwNWQ5Mjc5NGYzMzNjODU5NjRhNTM0ZTBmYzM3ODUxNDIwNGQwZTI3OWFjNmUwMzNiNTg3Yzk4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzZiMGUzOTdlZjIzYThlOGE3ZjNlZDU1MWU0MmFkYjEwMmE5Yjg4YzFjOWNmZDMxOTExZWZmNWIwZjc4MmFlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODk1NjU3Y2Y1NzUwMGE2ODQ2MmFkYjVmYzA0NTk1NTEyY2M1MWUwNjJjYzlmY2NjZWNiYmJlN2ZjZGU5NDNlMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_17b5c3674ab941ad8817bd27daaa3596",
+      "statement": "An episode has no end until a task was closed in its run, and an episode without an end can't be found by a recall.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L521-L557",
+          "version": "repo-lines-v1:sha256:66c1e52f6e7bfe9df25a3e54b70faabaab1579dc05a64b52b72b2a4b0cb34503:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZjE3ZTI3NDRiZGRhNDlhZGZiMmY2ZTdiZTY2NjNiZmY5NjE4MWViYzE1OTY3M2YxOWQxMTM3NzY3NTJjOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwNTdmMDcyZDk0NTRjNzI1NjM4YTIxZWVlMTcwNjdhMjRlZjBiZTkyYzZkMjJkNTYxNWRmNzE5ZmE5NDkzMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxZGRlZTJjN2FjNDdiMDViMWEyMjhjYjc0YTNkOTlkOGI1OTcwZWY3YzAzZTJjMGY4NDkzYjUwNjg2NDdkYmUifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/store.py#L663-L669",
+          "version": "repo-lines-v1:sha256:b08040ab216d565b4f9a98c56da5210a8a216ec59a1c0b8c81bb243d93c8fc86:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzhhZTQ5MWE0ZDFiMzlkZTUxY2QyNDAzNmVlMWE2MDMxZjJkMGVkOGIxMmYzOGQyZmNmN2ZjZDk0NzI5NTcwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWMyZGYxNmU3MGQ5MWUwNzhlZDZiOGFmOGQzMzAxZjQ1NTE0YTc0Y2FlYjExMjAxZTE5MGUxM2JhMTI5ZWIxMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODkxYTc0YzBhOTI3NmZlMjI2MDY0YzI2NGQ1MzA1Zjg5YzJkZTFjN2RmNjVmMTVkMmMyNTM0Njg2MmQzNTFkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQ4MjViYWI2NTNmZmMzMjcwNTI0NmQwMGM2MmE4OTQzNTU0OGYwMmI5YmE4MjMxOGE2YzdlNzE1YmRmZDVjYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_00019d891e914f22b3c7e5cf29b651f9",
+      "statement": "Secrets are cut out of the data of an event and counted, but a suggestion that seems to hold one is refused.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L216-L239",
+          "version": "repo-lines-v1:sha256:6399860135ae3a4d5330482527d9d97d28f779387eea1b1ea50190c07af5fc84:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ODhjNGMwYWVlNzkwMjQ1NTkwNTgwZDc3ODY3MTY5ZTMzNzk4ZjVjOWUyOTZmZGRiNTRlMjE4OWYyNjRlZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZWUzMzI1ZmE0N2I5YjE1MzAyNmIwZmE0ODYzY2VmMTE0OGEwM2JhOTZlYWNlOGY0NTMyMDA4NmVmMTFmYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NzFjMjljOGY4MzRjN2IyMTI3ZGI2ZmM5YzViY2UzN2IyODhlNjFmMmIyYmM3ZDFmZDQ2MTNhYWY3ZGY2ZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkOTEzOWE5OGY1NDNkOWI3MjIyZTJiMGM0MDNjMzgwMDJhNzdhZTE3NDJiMzQ0M2RhMTVlMGQ5Y2NkNjMxN2QifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/store.py#L365-L373",
+          "version": "repo-lines-v1:sha256:e9e52becfa8cccee08228d708c7dafb4e47c89059742bfe0ffe00c0d6f88be73:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ZlZGU4MjQxODliMzcwZTU1M2Y3MjdhN2NlZGNiODcyOWE0YzhlYmI1N2YzZTcwZWE2ZWE1NzY5ODhjMDIzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGFhMGZjZmYzNGQxYmI4MmM2YTY2NmY4YTIyZjE3MzhiZDE5YWJmZTFjZTY0NjBjMWI1ZWZhMmJiY2M4N2I5MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTg2MDBiOTkyZTg3M2UxYjYwN2RiNjI5OTAwODlmYjBlMzEyMWZlZjQyNGY4MmY0OWYwZjBhNjQxZjMwMTJhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJjZmUyMDU0MWI4ZTRlMThjMWE1MTk3ZmQ2YjU4M2U3OTA3YmNmNzhiNWNmOTM1YzY2OGIyYjhlYzA0YmU5YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a627300a72d4c638c3bc144437adffc",
+      "statement": "A purge needs a person, deletes all that cites an entry, and is refused if that takes along something settled by a person that was not named.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L426-L443",
+          "version": "repo-lines-v1:sha256:1806bef12c9a6ff60885e433f54974fc14e5dc43f5f787e13c4f3d4ac7c5250a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiOGVlMzc2YWY5MjFmNjEzYzU5NGExZmVmMjRjMTRhZWYzOWY5ZjE3OWY4NTViOTIyODRmZTgxYzhiMmVmMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0NTlhZmUyZmI4NGM0YmJkYzg5NmYzYWI3MmVlN2VjOTU0ZjhhMWI3MWJjYTEwYjFlMzIyMGU0MjIzYWU5MTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzZWZjZWM1ZmY0YzgyMzBiMmRjNDAyZDY5OTc1M2U1YTBhNWJkY2Q3MjE0ZDQ0OGVjOTgzODgwMDdlMTBjNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZmFlMWIzZGJiNDAxNjQ4ZGQ4OGI1ZGMyYjY4YTU2NmY0ZmZhODhhZDI1ZmI4ZTdmY2EzNmY1M2I2ZDgxMGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1f8de2054f894149b46c792a6cf622f4",
+      "statement": "The MCP server refuses an agent whose name looks like that of a person or a check.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/server.py#L77-L82",
+          "version": "repo-lines-v1:sha256:b24ec907a0c1323505cacb60f25eb3fd0329812c79c4edfdf325ea4cc53f57b5:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzNjZWZiMWIyMDcwMGI4MzhiODA3NzZkNmU4MzM4ZGZhMDIzMmQ4MGQ5YWM2YTcwMDkwMWU4N2JjZjQ0YzcwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDY3ZDMyNDhkZWY2ZTQ4Yjk2N2FiMDA4MTExMWE4YjYxMTY4NTAxNTE5OTY5YzVmNGVhMmZiZjQzY2RmMDRhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjJlNjI1OTExOGYyNDU4MjNhMmJkOTQzYzg3ZjEzNDBiNjY3MzIwODU2MDFkZWFmMDljZTkzY2Y4YjU4NTY4MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTg2YzMzNzgwZTlmMTc4NGI5MmU0MGU3ZmY5NGI3Y2I5YzBmZjIwNWJlNzNmMDBhNGFkMjI2OGU4NDg3NDNkYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cdddf3c736f34494b58d69035a9cf2e1",
+      "statement": "The command line lets only somebody at a terminal who types yes act in a person's name.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L291-L305",
+          "version": "repo-lines-v1:sha256:56011bd3551120635a766d90c51d72c430890e24349cfd0a9442417a93122d95:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0YmE4MjkzYjYzY2IzM2U4MzgzNGU2Nzc1MTk0M2Y3YWQzYzE5MmEwZmI1YmExMDcyNTA2Yzk5OTliNzhlMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5ZjgzZmY3Njc0ZTg0NDliZWYwOGMwZGRiNzgzYjdhMTFkOGEyMjJhMWFjZDk5ZjVjNzM1N2E3OWY5MzFhYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZGZiMTliMTAzMGRjMmJiNmFiYzQ2MmZhYjAwY2IzNmNmODlmYjQzZDFhZTEzZmI5YjM5YjM0Y2E2ZWFjNjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiZThmYjgzZmVhNzVmMmQ2MTY2YmFlYjA4MzRlY2QyMDM4MjRkZWFhYWRjYWEyMTMwMGMzOTg4Yjc1OTFiMDEifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T03:03:23.949Z"
+  }
+}

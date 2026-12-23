@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:a4695dd5503b0bcf549a748627c69e5559e3c566ca38b5d68882a7eac8b14092",
+  "claims": [
+    {
+      "id": "claim_e8d94daf7e1b429f87917fbeca76e19d",
+      "statement": "Each function marked with promise is a case of the contract with its docstring as the promise, and failures runs all of them without a test runner.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/contract.py#L54-L77",
+          "version": "repo-lines-v1:sha256:ff8af2a6fb232d8db4b2224090585d86b02eefae08b37fcf684e464e904a1d7e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhOTc0YWU0ZjQyYzhkYzRmYzhjOGQyNWMxOTYwZDM1YmJiMzQ3MGRiZmVkZmVkMzE5ZWY4NGRjYTcxYzAzMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkZTNiNjc0Zjc0ODAwYzg2ZWM3ZjI0ZjkxY2M2YzdjNDBhNzU0MzNjNTkxNWZmZmVmOTdlNWZiMGViM2E5MTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjZWEzYjQ1OTk5YmFhNTMzMjljNmRkMzgxMDZkNTRjNTQzNmVjY2QzN2NjZjA5NWRlMDQwMzUwNjY1ODVkYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_72798064c4e54bb78edb354656509b80",
+      "statement": "There is at least one planted fault for each promise, and its case has to notice each of them.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_contract.py#L635-L646",
+          "version": "repo-lines-v1:sha256:f23c4a114508bb7b340988c0ad5e8849bb3402bbd1cf6b5b33776bf565ae7662:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1YjQyZGYyYjk2OWJiYmFmYWUzM2I2NDRiZWRhMGEzZThiMWYxN2FmMzg2MTE5MTMyMWZlYTdkNTVjMjI0ZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0ZDNhMDA5NmU0Zjc5OTUwNzVmZDM3YzI5Yzk5NTNhMjZhMmU2Y2U1N2YzZjU4MjZlZmY5MTRjZGEwYmM3YTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxZWEyMmVkMzc3NjQzM2FlYTM5NTUyNmRkNjAzOGM2OWQwOTVkMGJlOWIyNGU1M2E0MjI4N2E5N2NiOTNhOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3114768011e24555a49ee158aeeae493",
+      "statement": "The store in a folder is run through the same cases.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_folder.py#L26-L41",
+          "version": "repo-lines-v1:sha256:9543da120844f4ac19a51e9f68a6a20a0fb053f79bf69668f679af92d7a54c6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzZjM2NmI5YmQ5YThkMGYzNDBhMmJjMGJlMWUyMmVlYTIwNTY4ZGQ3OGE0NTI4MWI3MjFiMzBmMjJkMDg3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkYTg4YTI5YjM2ZjcyNDQyZDAwOWU5YzUwNWRmMDNlNmFmNzNiN2VhNDQ0MDFiYThlNmQ2M2MwNDQwNDA1N2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjYWRiOTk0NzFjNTFlMGY4YTI2MjcwNGE1ZTdiNjU2MmI5OWNlZjA0MThiYzRjOTNhNDNlZGI1YzczYWI1ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxYzE0MjZiZWE3ZmFiYTA1YTEyYzFlMWM4NjBkYTY3YzYxNzM4ZmZjY2NjYTRmNjc2ZTRiOTI2ZGVhNjZlMDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6d0af042b2fd4f1da9e9cf808b79546c",
+      "statement": "A part may import only the standard library and the parts above it in the table of layers, and each file needs a row there.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_layers.py#L12-L17",
+          "version": "repo-lines-v1:sha256:671743592451919876ae254b14a4fd4428232dbbdf1673015b03f0e0664f5206:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM5NjdlNmI5OWFiMGNlNTdlZTE0NTQ1Y2YzN2YyZDlkZWQwMzRkOGZlZDQ2YjEzMjVjZmIzNTcxN2RlYjBhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDAzMDE1OGY2NmQ4MjU5ODliMzJjZTdkNTg2Mjk0YzRjNGU2MmJkYzUxNzhmMmM4N2M0OWQyZTcyY2EwNDBjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGY2OWM0MDQwZDg0NmFlYTM4OGVhNTY0YjNiMjc1MDMwZTU5ODcxMzAwMTVjNTM5ODkwMzgwY2M0M2M4MjRiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY0YzJlMDA3NGM4NjE5ODkzNTA3MTBkOTUwZDU5MzgzMDlkZTBmYjZmYzYzYzg4Mzk2M2ZlZmFhMmM5MGVjMyJ9"
+        },
+        {
+          "resource": "repo://tests/test_layers.py#L53-L77",
+          "version": "repo-lines-v1:sha256:22aef446a3db9b0fc4248b8bc5e8097bc362ccd1feb6eaa1ea10779f41121a74:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlYWY1Y2Q1MjI4ZTIxNmQ0ZTJmMzQxNGZmZDdiOWJkNWQ0ZTM4OWRhNTQ4ZTQwY2QyZGFmYjJlY2Q2ZTJiZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiYjM4Yjc3NTNlZWMxMmVhNmYyZTcwNjdkZWU4M2Q1Y2I2YjY2YzQ4YTVjYzJhZjM2Zjk1NTQ1MTQ0Nzg2ZDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3N2NjYWEyOGE3YjMyZjgwZTIwNDc5YTE2OGI5MWVkYmYxMTQyOWQ2MDQyNjU4NzNlNjUwYjk1YWQ4NmMwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2ODBiMGYyOTI4YWMwZGJmM2RkNGEzMWQ1YzE2ZTkxOThhMjlhNjA4NmQzOWNmYjU3YzIwZjYwYmUzM2E2NWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cfb8f4335fd04ece8d1e84bb32651dba",
+      "statement": "Importing the package starts no process, thread or connection.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_layers.py#L95-L102",
+          "version": "repo-lines-v1:sha256:5586873716cc303f8191140ed64b864dff6ee6093431080f2c54717d1b183ff7:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjNiNTIxMWEyNWNkZWY2ZWRmOTM1MDM1YzMzN2ViZTAwOTU4NzlkNTMzNTlmOTU1OGNhZDUxYzQwMjdjNmI5NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZhNTZkNjg5ZjBiN2FlZThhYTNkM2QyN2IzODRiZmYxNjJiYjRkNzE3ZDAxOTExYTBjYWNjMjk4YTBkNmI0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjliOGQ3NmRjYTAxMzQ4NjIzNTQ2ZmVlZTc4Y2Y5OTljMDFmNWMyZDdiNDExYmYzNjA1ZGQxOTNkY2E2MzdiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTY4MGIwZjI5MjhhYzBkYmYzZGQ0YTMxZDVjMTZlOTE5OGEyOWE2MDg2ZDM5Y2ZiNTdjMjBmNjBiZTMzYTY1ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_486c9bd2ba254ce282304fd3c7e15050",
+      "statement": "A number in limits.toml that gets worse fails the test, and so does one that gets better by more than 2%, or by more than 0.02 if it is a share.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_limits.py#L139-L151",
+          "version": "repo-lines-v1:sha256:8c026717de074cc45283fa03eacfcccbf5237420182a0f4b8c282e63a3ba97a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiOTJhNTcyMGU3ZmUzM2NhYzgwYTllMDg2ZDQ1ZmY4N2Q1OTZlZTllOGZmMzY0MTBlMTc5ZDhmMjJiOTFjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYzIxM2VlYmYxYWJmMjdlYzI1MzVjMDRjMTM5NWVmYWI0MzZhMzNkZDdiMjc4N2YyZWQzN2VjYTFiYTNkNTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2YmZhODYzN2RkMDk0MDIzMzkwZjE5NzhhMWJmNDc2YzExOGVjY2E2YWE5ZjI1ODY1YmMzNTA4ZGZjNWQ1ZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlMGUzNDhhNzk1OTljMmNmMjI1ODU3NzY5ZjI5NGRjMGU2NmMwMWYxYjgxOGNjYzA1ZDM2MDI4YTdiMmU3OTEifQ"
+        },
+        {
+          "resource": "repo://tests/test_limits.py#L25-L25",
+          "version": "repo-lines-v1:sha256:4a44ee5280aeda6b3d0e84b6dbf7f480008337add7c7f2c628642532b85fc969:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGE0NGVlNTI4MGFlZGE2YjNkMGU4NGI2ZGJmN2Y0ODAwMDgzMzdhZGQ3YzdmMmM2Mjg2NDI1MzJiODVmYzk2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGE0NGVlNTI4MGFlZGE2YjNkMGU4NGI2ZGJmN2Y0ODAwMDgzMzdhZGQ3YzdmMmM2Mjg2NDI1MzJiODVmYzk2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzY2ZDI4ZmI0YjNmMjY5ODJmYmFkNDIwMTZhODAzZDNmM2E2NTIxYmJlM2JhNjM4N2U3NjMwNWE3MWVmYWRhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjc1NGM3YzUzNjUyZDZlYTI5MmM0ZjU5NWQ0MmZhNDkzMTk1ZjExZjVkMzA5MDFjOWMyZGVkZjMzMTNhNTQzMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cb1835c02c37463ead22fc6a9f23ce66",
+      "statement": "By default the judge uses a reader that draws the right conclusion from what it got, so a wrong answer means that something was missing there.",
+      "evidence": [
+        {
+          "resource": "repo://bench/__main__.py#L85-L85",
+          "version": "repo-lines-v1:sha256:da380ea085b61a5af1447e01fae1459305f2daea3db284bc661ee286688e748e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGEzODBlYTA4NWI2MWE1YWYxNDQ3ZTAxZmFlMTQ1OTMwNWYyZGFlYTNkYjI4NGJjNjYxZWUyODY2ODhlNzQ4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGEzODBlYTA4NWI2MWE1YWYxNDQ3ZTAxZmFlMTQ1OTMwNWYyZGFlYTNkYjI4NGJjNjYxZWUyODY2ODhlNzQ4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmUxNzk4YTFlZjljMDNiZjYwZGQ5Y2EzN2U1YTUxZGEzMTM0MGQyNWM2NjQ2YWE3MTI3YTJmNmM4MjAxZmM0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmM4Mzc2MWVmNjc0MjBiYjliNzc3MDg1Yzc4NGJjOWEzZWM3MGZkOWUyOWVlMzkxZmExNWRiZWYzYmI1YThjNCJ9"
+        },
+        {
+          "resource": "repo://bench/run.py#L38-L45",
+          "version": "repo-lines-v1:sha256:dd1dcc5c3a3894b48b1ed79387305d2a153171ff99bd9adff11d0f7f5d7fee04:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTc1Yjg3NDhiZDFiYjhmZjkyYmNkN2E1MTlkMDljY2MxNDA5NzBkOGZhYzJhNjFiYmFhYjdlNDBhMmJmOTFiYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVmZGNiZDgyMjEwNjkxNWMyM2VkMjM3NzlmMTQ3ZGI4ZWIxYmY5Y2JlYjc3ODM5Mjk5NTI4ZjFiMzkzYTA5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTJkNjhkMzAzYWU4ZjA1ZWFlNzNhMDdhYTE4ODhmYTUxNjdkNjZiMmE0ZDA5NGQxOWZiYjM1YzUxMTlmZDU5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjJmNDRmMDMzMjY1ZmM2NTU1ZGRjZTI3NDI2ZjBkODg5Nzg2MTg4YzAyMTcxNmIzMjVlNzI2OWNmOGQ1NzUxYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_76f32c6d3d674ad0b6f27635f9afb8e5",
+      "statement": "Nothing is sent to a real model without a price and a limit that allows the estimate.",
+      "evidence": [
+        {
+          "resource": "repo://bench/__main__.py#L38-L56",
+          "version": "repo-lines-v1:sha256:be49dd75cc6e797b186f4bd48b5d934c0e23efdc97975c8ed586159c2705a572:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0ODFlMGVjYzE5MDEyMzc0MTNlNTU3YTNmN2IyMGU5MzQyM2YxYTRjOTVhM2Y3MDE3ZmJjMjM4OTM2YzQ0ZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhYmU5MTgzN2EwMTIxMDYxMDY0OGM2ZGVjOWE0ZWFjOGY2ZmE1ZTNlNjQxNGUyNjQzOGFhNDllY2Q0MGM0NTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzZDZlZmExNDZhZTQ5YTg1ZmYzMmQzYjExYzI0YjExMGE4MDE1MzRmNzZkMGExNjEzNDEwNmVlNzU1Njg1YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzZDQyMzgxOWRiZDAyYzRhNzQ2MjEyNGU3N2U3MzU4M2NkNjFjNjE0ODczZmQ4MTRiZDFmYjFjM2ZjOGI3MmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_38f14e3adf164307929fc42bba3ef233",
+      "statement": "A difference counts only with three histories, with three runs of a real model, and if it is larger than what separates one of them from another.",
+      "evidence": [
+        {
+          "resource": "repo://bench/run.py#L61-L80",
+          "version": "repo-lines-v1:sha256:2d69f01bf7503f69189e612043a9f3bf55f0b6e15a88c49a94d68765dee19df8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3YmE3ZjMxNWU1OGM5YmMyYjY5ODM3MTljOWU4Mzc3ZjZmZTQ2Zjg3OThkZjhjOGZiMTM1ZTk3NmMwYjM0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3ZmI5ZWE0N2MxMmQxN2ExNjM0NDBhOWIyMGZlYmFlZWJkZjJmNWIyMjZjYmM0MzljY2FjZDRmYzFkMWZhOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2NjY2MjQyNTg4MTI1YzdlMGQ5ZmNlODg3YzQ1ZTNmYTIyOTRiYTJjYTJlZWU5NjVlODBhZDk5MTIxODBkODcifQ"
+        },
+        {
+          "resource": "repo://bench/run.py#L93-L109",
+          "version": "repo-lines-v1:sha256:2986da028dd822da92cbfafd351b95a30615f122625c14dfb281e2258b614d43:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ODVhM2VlYzViZTRiYzFkMDYwMWM5NmFkZTNmODNmZjI5MmU1ZjI2ZTc0ZDJhNmM0OTEyMzAyMjA3OWUwMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyZDY4ZDMwM2FlOGYwNWVhZTczYTA3YWExODg4ZmE1MTY3ZDY2YjJhNGQwOTRkMTlmYmIzNWM1MTE5ZmQ1OTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjM2IzMzNhMmRhYWMwMDQ3MzU5NGJkMTIwYjA3MTY5NzQ2OGU1ZDM0YjExNzFjNTFhNDk0NDRmNzA0MWJjNWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_66a5b8cc4ad94b2ea034d40d82acc9c0",
+      "statement": "The checks run on Linux and Windows with Python 3.11 and 3.13.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/checks.yml#L24-L34",
+          "version": "repo-lines-v1:sha256:0274c6b7d93f6db25f648d95edbef4e6575c90554fdc31f3fcb70b92f7c5139f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4MmIzMWRiY2E5MmY1YzQ1NDFiYWI2YmE2MGE5YzkyMDkxOTFhZGNjODBjYmQ4ZTZlOGY3YjViNWIwNTRlOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4MmMwOGVjOGZlM2Y4NjFkZTY1MjY0MTMxNmY5MjFmZmE4NzZhNGUzYTQ5MjRlZGI2YzA4Nzg4NjZmYjAxYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiMjU3NjUzYWIwZDU5MjA3N2Y5NTM0MWEwNzJkNmQ4MjAwMTM0ZmNjZDJhMTVhZTRiYTRhMGJmYWQyZmI1ZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwM2Y2ZTQzMGY4YTU3ZjI0MjZjMWU5OTI5YzNjMWYyMzYzZTJjYWQ4NzMwNDVkZjJlMmQ1NTY5MWZjODNjMzUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T03:03:23.949Z"
+  }
+}
