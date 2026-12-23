@@ -1,6 +1,6 @@
 # Using memory in a project
 
-**Status:** the parts "decisions" and "runs", saving to Git, copies for other tools, the command line and the MCP server are written, but not released. The other parts are the design. See the [roadmap](ROADMAP.md).
+**Status:** v0.1.0 has the parts "decisions", "runs" and "rules", saving to Git, copies for other tools, the command line and the MCP server. The other parts are the design. See the [roadmap](ROADMAP.md). For the first steps, see [START.md](START.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 
@@ -11,7 +11,7 @@ Memory improves an agent's work in one way: the agent stops repeating what was a
 | Shared shelf | Two projects follow different rules or do the same work twice | One approved rule reaches every project that opted in | 1 |
 | Facts | An agent works from something that was true last month | Answers are correct for the date in question | 2 |
 | Search by meaning | The right memory exists but uses other words | More of what is known gets found | 3 |
-| Rules before an action | The same mistake is made and fixed again and again | The mistake is caught before it happens | 4 |
+| Rules before an action | The same mistake is made and fixed again and again | The mistake is caught before it happens | 4, but rules that somebody writes work already |
 | Skills | Each session works out the same steps from nothing | A proven procedure is reused, and costs fewer tokens | 4 |
 
 ## How a project decides
@@ -78,9 +78,9 @@ agent-memory check shell "git push --force" --vendor anthropic
 ```
 
 - `agent-memory --help` lists all commands: `init`, `recall`, `standing`, `get`, `explain`, `check`, `record`, `propose`, `settle`, `feedback`, `consolidate`, `sync`, `export`, `purge`, `mcp` and `problems`.
-- Every command that reads needs `--vendor`, the vendor of the model that will see the answer, or `--here`, if only a person or a model on the same machine will. `problems` only takes `--here`, because it names files that nobody can read, and those may be local only.
+- Every command that reads needs `--vendor`, the vendor of the model that will see the answer, or `--here`, if only a person or a model on the same machine will. Memory goes by this name and can't check it. So a text that agents of several vendors read, such as an `AGENTS.md`, tells each to name its own, as in [START.md](START.md#5-give-it-to-an-agent). `problems` only takes `--here`, because it names files that nobody can read, and those may be local only.
 - What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only. The MCP server doesn't do that.
-- `agent-memory standing --text` gives all that is confirmed and true now, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
+- `agent-memory standing --text` gives what is confirmed and true now, as far as its budget reaches, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
 - **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
@@ -122,7 +122,7 @@ The first line makes the memory's folder a repository with the branch `agent-mem
 - **Each `sync` sends one commit at most, and it names nobody.** Its author is always `agent-memory`, its time zone is UTC, and it isn't signed. Commits that were made in the folder in the meantime, by hand or while there was no network, are not sent themselves. So a version that is gone again when the folder is saved, for example because it was purged, never leaves the machine.
 - **Nothing half done is saved.** If somebody has begun a merge by hand, `sync` waits until it is taken back.
 - **Git's hooks still run**, because one of them may be a check that you rely on. If it says no, `sync` does too. What a hook writes into the message of a commit isn't sent.
-- **Nothing is left out in silence.** If Git was told to ignore a file of the memory, `sync` stops and says so.
+- **Nothing of the memory is left out in silence.** If Git was told to ignore one of its files, `sync` stops and says so. Only what isn't part of a memory stays on this machine, such as an editor's backup copy of an entry. If somebody has committed one, the next `sync` takes it off the branch, and only a [new history](#purging-older-versions-too) takes it out of the older versions there. A purge doesn't find such copies, so look for them yourself.
 - **What was purged stays away.** A purge holds against every change of the same entry on another machine, whatever `--keep` says, and its file is never sent again.
 
 ### Purging older versions too

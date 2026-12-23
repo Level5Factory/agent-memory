@@ -316,6 +316,20 @@ def test_a_new_history_has_nothing_of_what_was_purged(first: Folder, remote: Pat
     assert "About d-3" in everything(root) and "The olm sleeps" not in everything(root)
 
 
+def test_a_short_clone_goes_over_to_a_new_history_too(first: Folder, remote: Path) -> None:
+    propose(first, entry("d-2"))
+    synced(first)
+    second = clone(remote, "second", "--depth", "1")
+    is_short = ("rev-parse", "--is-shallow-repository")
+    assert git(second.shelf.root, *is_short).strip() == "true"
+    assert synced(second) == (0, 0)
+    assert git(second.shelf.root, *is_short).strip() == "false"
+    assert not sync.sync(first, new_history=True, by=PERSON).problem
+    propose(second, entry("d-3"))
+    assert synced(second) == (1, 0)
+    assert len(git(remote, "rev-list", BRANCH).split()) == 2
+
+
 def test_the_same_entry_changed_before_and_after_a_new_history(first: Folder, remote: Path) -> None:
     second = clone(remote, "second")
     synced(second)
@@ -554,13 +568,49 @@ def test_only_the_memory_is_sent(first: Folder, remote: Path) -> None:
     (root / "decisions" / ".editor").mkdir()
     (root / "decisions" / ".editor" / "open.json").write_text("{}", "utf-8")
     propose(first, entry("d-2"))
+    for name in ("d-1.md~", "d-1.md.bak"):  # if the entry is purged, nobody thinks of these
+        (root / "decisions" / name).write_text("as it was", "utf-8")
+    git(root, "config", "core.excludesFile", str(root.parent / "ignored"))
+    (root.parent / "ignored").write_text("*.bak\n", "utf-8")
     assert synced(first) == (1, 0)
+    assert synced(first) == (0, 0)
+    assert (root / "decisions" / "d-1.md~").read_text("utf-8") == "as it was"
+    assert "as it was" not in everything(remote)
     assert sorted(git(remote, "ls-tree", "-r", "--name-only", BRANCH).split()) == [
         *(".gitattributes", "decisions/d-1.md", "decisions/d-2.md", "index.md"),
     ]
     git(root, "add", "notes.txt")
     git(root, *ME, "commit", "--quiet", "-m", "x")
     assert "holds more than a memory" in trouble(first, "notes.txt")
+
+
+@pytest.mark.parametrize("where", ["here", "on the branch"])
+def test_a_backup_copy_that_somebody_committed_is_taken_out(first: Folder, remote: Path, where: str) -> None:
+    """A purge of the entry wouldn't find it, so its text would stay there."""
+    second = clone(remote, "second")
+    memory = first if where == "here" else second
+    copy = memory.shelf.root / "decisions" / "d-1.md~"
+    copy.write_text("as it was", "utf-8")
+    git(memory.shelf.root, "add", "--all")
+    git(memory.shelf.root, *ME, "commit", "--quiet", "-m", "x")
+    if where == "on the branch":
+        git(memory.shelf.root, "push", "--quiet")
+        third = clone(remote, "third")
+        copy.write_text("as it is now", "utf-8")
+        git(memory.shelf.root, *ME, "commit", "--quiet", "--all", "-m", "x")
+        git(memory.shelf.root, "push", "--quiet")
+        propose(third, entry("d-3"))
+        assert synced(third) == (2, 0)  # and nobody has to say which copy holds
+    said = copy.read_text("utf-8")
+    propose(first, entry("d-2"))
+    synced(first)
+    assert "d-1.md~" not in git(remote, "ls-tree", "-r", "--name-only", BRANCH)
+    assert (where == "here") == ("as it was" not in everything(remote))
+    synced(second)
+    assert "d-1.md~" not in git(remote, "ls-tree", "-r", "--name-only", BRANCH)
+    assert copy.read_text("utf-8") == said  # whoever made it still has it
+    assert not sync.sync(first, new_history=True, by=PERSON).problem
+    assert "d-1.md~" not in git(remote, "ls-tree", "-r", "--name-only", BRANCH)
 
 
 @pytest.mark.parametrize("path", ["facts/x.md", ".agent-memory/unfinished.json", "removed"])

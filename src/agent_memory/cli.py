@@ -132,7 +132,7 @@ def _parser() -> argparse.ArgumentParser:
 
     here = "only somebody on this machine sees it"
     command = add("sync", _sync, "save to and load from the branch of a private Git repository that the memory is on")
-    command.add_argument("--here", action="store_true", help=f"name the files that make trouble, because {here}")
+    command.add_argument("--here", action="store_true", help=f"name the files that make trouble; {here}")
     about = "of the private repository; needed only the first time on a machine, and makes the folder if there is none"
     command.add_argument("--remote", default="", metavar="ADDRESS", help=about)
     about = "which file holds if one was changed in this folder (mine) and elsewhere (theirs), for all such files"
