@@ -1,8 +1,9 @@
 """Saves a memory to a branch of a private Git repository, and loads what others saved there.
 
 The memory's folder is a Git repository or worktree of its own, with nothing else in it.  Git does the work, so it has
-to be installed, and it finds the remote and the login as it always does.  Nothing is ever forced: if the same entry was
-changed here and elsewhere, a person or an agent has to say which one holds.
+to be installed, and it finds the remote and the login as it always does.  If the same entry was changed here and
+elsewhere, a person or an agent has to say which one holds.  Nothing is ever forced, unless a person asks for a new
+history, so that what was purged is in no older version either.
 """
 
 import io
@@ -11,14 +12,15 @@ import re
 import subprocess
 import tempfile
 import time
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from agent_memory import scan
+from agent_memory import files, scan, wire
 from agent_memory.api import Answer
-from agent_memory.folder import KEPT, Files, Missing, reason
+from agent_memory.entry import weight
+from agent_memory.folder import KEPT, REMOVED, Files, Missing, reason, removed
 from agent_memory.store import Refused, Store
 
 TRIES = 3  # others may save at the same moment
@@ -29,11 +31,12 @@ _PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_O
 _NOBODY = f"{NAME} <{NAME}@example.invalid>"
 _LEFT = (":(exclude,glob)*/**/.*", ":(exclude,glob)*/**/.*/**")  # what editors and other programs leave there
 SAVED, LOADED = "Save the memory", "Load the memory"
+BEGUN_AGAIN = "Begin the history of the memory again, which began with"  # and the first commit that it ever had
 _OURS = re.compile(  # a commit as `sync` makes it, without a signature
     rf"tree \w+\n(parent \w+\n)*author {re.escape(_NOBODY)} \d+ \+0000\ncommitter {re.escape(_NOBODY)} \d+ \+0000\n"
-    rf"\n({SAVED}|{LOADED})\s*"
+    rf"\n({SAVED}|{LOADED}|{BEGUN_AGAIN} (?P<first>[0-9a-f]{{40,64}}))\s*"
 )
-_BEGUN = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
+_HALF_DONE = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 
 Keep = Literal["", "mine", "theirs"]
 
@@ -46,19 +49,28 @@ class Synced(Answer):
     loaded: int = 0  # files that were new or different on the branch
 
 
-def sync(memory: Store, *, here: bool = False, remote: str = "", keep: Keep = "") -> Synced:
+def sync(
+    memory: Store, *, here: bool = False, remote: str = "", keep: Keep = "", new_history: bool = False, by: str = ""
+) -> Synced:
     """Save and load.  Afterwards the folder and the branch are the same.
 
     An answer names the files that make trouble, and says what Git said, only if just somebody on this machine sees it.
     A hosted model may have no right to know that there is such an entry.
 
     With the address of a remote, a memory gets its repository, and a folder that is not there yet gets the memory.
-    `keep` says which file holds if one was changed here and elsewhere: mine is the one in this folder.
+    `keep` says which file holds if one was changed here and elsewhere, for all such files.  Mine is the one in this
+    folder.  With `new_history`, the branch then gets a history without any older versions.  `by` says who wants this,
+    because only a person may drop what a person has settled, or the history.
     """
     try:
         if not isinstance(memory.shelf, Files):
             raise Refused("only a memory in a folder can be saved to Git")
-        saved, loaded = _Branch(memory.shelf, remote, keep).sync()
+        if new_history and weight(by) < 2:
+            raise Refused("only a person may drop the history")
+        branch = _Branch(memory.shelf, remote, keep, by)
+        saved, loaded = branch.sync()
+        if new_history:
+            branch.begin_again()
         wrong = memory.problems()
     except Refused as error:
         return Synced(problem=str(error) if here else error.why)
@@ -71,9 +83,10 @@ def sync(memory: Store, *, here: bool = False, remote: str = "", keep: Keep = ""
 
 
 class _Branch:
-    def __init__(self, shelf: Files, remote: str, keep: Keep) -> None:
+    def __init__(self, shelf: Files, remote: str, keep: Keep, by: str) -> None:
         self._shelf = shelf
         self._prefer = keep
+        self._by = by
         is_new = self._begin() if remote else False
         if not is_new:
             shelf.look()
@@ -81,6 +94,7 @@ class _Branch:
         if not os.path.samefile(top, shelf.root):
             raise Refused("the memory needs a Git repository of its own", f"{shelf.root} is in that of {top}")
         self._name = self._ask("symbolic-ref", "--short", "HEAD", otherwise="the memory is on no branch").strip()
+        self._synced = f"refs/{NAME}/{self._name}"  # the commit that was last the same here and at the remote
         self._remote = self._git("config", f"branch.{self._name}.remote").stdout.strip() or "origin"
         address = self._git("config", f"remote.{self._remote}.url").stdout.strip()
         if remote and not address:
@@ -130,30 +144,47 @@ class _Branch:
                 self._loaded += self._load(there)
             head = self._head()  # only this one is looked at and sent, whatever is committed in the meantime
             if head == there:
+                self._ask("update-ref", self._synced, head)
                 return 0, self._loaded
             self._check(head, there)
             saved = self._changed(there, head)
             push = self._git("push", "--quiet", "--no-follow-tags", self._remote, f"{head}:refs/heads/{self._name}")
             if not push.returncode:
+                self._ask("update-ref", self._synced, head)
                 return saved, self._loaded
             if not left or self._there() == there:
                 raise Refused(f"it is kept here, but could not be saved to {self._remote}", _said(push))
         raise AssertionError
 
+    def begin_again(self) -> None:
+        """Replace the history by one commit with the same files."""
+        there = self._head()
+        self._fetch(there)  # all of it, or nobody knows how it began
+        new = self._commit(f"{there}^{{tree}}", f"{BEGUN_AGAIN} {self._first_commit(there)}")
+        place = f"refs/heads/{self._name}"
+        only_if = f"--force-with-lease={place}:{there}"  # and not if somebody has saved in the meantime
+        push = self._git("push", "--quiet", "--no-follow-tags", only_if, self._remote, f"{new}:{place}")
+        if push.returncode:
+            raise Refused("it is saved, but the branch still has its old history", _said(push))
+        self._ask("reset", "--quiet", "--soft", new)
+        self._ask("update-ref", self._synced, new)
+
     def _keep(self) -> None:
         """Take what has changed into the local history."""
         nothing = "nothing was saved"
         with self._shelf.use():
-            half = [each for each in _BEGUN if not self._git("rev-parse", "--quiet", "--verify", each).returncode]
+            half = [each for each in _HALF_DONE if not self._git("rev-parse", "--quiet", "--verify", each).returncode]
             if half or self._paths("ls-files", "--unmerged"):  # or a file with two versions in it would be saved
                 why = "a merge was begun by hand and is half done. `git status` in the folder says how to take it back"
                 raise Refused(f"{nothing}, because {why}")
             self._only_files("ls-files", "--stage", then=nothing)
-            known = [name for name in KEPT if (self._shelf.root / name).exists() or self._paths("ls-files", "--", name)]
+            saved = {path.split("/")[0] for path in self._paths("ls-files")}
+            known = [name for name in KEPT if name in saved or (self._shelf.root / name).exists()]
             if ignored := self._paths("ls-files", "--others", "--ignored", "--exclude-standard", "--", *known, *_LEFT):
                 why = f"{nothing}, because Git was told to ignore a file of the memory (`git check-ignore -v`)"
                 raise Refused(why, ignored[0])
             self._ask("add", "--all", "--", *known, *_LEFT)
+            self._leave_out_purged()
             try:
                 self._only_files("ls-files", "--stage", then=nothing)
                 for path in self._paths("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=d"):
@@ -163,7 +194,10 @@ class _Branch:
                 self._git("reset", "--quiet")
                 raise
             if self._git("diff", "--cached", "--quiet").returncode:
+                before = self._git("rev-parse", "--quiet", "--verify", "HEAD").stdout.split()
                 self._ask("commit", "--quiet", "-m", SAVED)
+                if not _OURS.fullmatch(self._ask("cat-file", "commit", "HEAD")):  # a hook has written into the message
+                    self._ask("reset", "--quiet", "--soft", self._commit("HEAD^{tree}", SAVED, *before))
 
     def _only_files(self, *listing: str, then: str) -> None:
         """Refused if a commit or the index has more than a memory in it, or a link, which could lead anywhere."""
@@ -216,28 +250,60 @@ class _Branch:
         if not self._git("merge-base", "--is-ancestor", there, "HEAD").returncode:
             return 0
         self._fetch(there)
-        if self._git("merge-base", "HEAD", there).returncode:
-            raise Refused(
-                f"the branch {self._name} at {self._remote} is another memory: give this one a branch of its own"
-            )
+        is_same = not self._git("merge-base", "HEAD", there).returncode
+        if not is_same:  # and then this one's history doesn't get there, because it may hold what was purged
+            known = not self._git("rev-parse", "--quiet", "--verify", self._synced).returncode
+            if not known or self._first_commit("HEAD") != self._first_commit(there):
+                why = f"the branch {self._name} at {self._remote} holds another memory, or this one with a new history"
+                more = "`sync --remote` loads what is there into a new folder, and this one stays as it is"
+                raise Refused(f"{why}, so nothing was loaded or saved: {more}")
         self._keep()  # what was written in the meantime
         with self._shelf.use():
             before = self._head()
-            base = self._ask("merge-base", before, there).strip()
+            base = self._ask("merge-base", before, there if is_same else self._synced).strip()
             pairs = ((base, before), (base, there), (before, there))
             here, elsewhere, still = (set(self._different(one, other)) for one, other in pairs)
+            taken = elsewhere - here
+            marks = {*(self._marks(before) - taken), *(self._marks(there) & taken)}
             # Git would put two changes of one entry together, and then a person may have confirmed what they never saw.
-            both = here & elsewhere & still
-            if both and not self._prefer:
-                why = "nothing was loaded or saved, because a file was changed here and elsewhere"
-                raise Refused(f"{why}: `sync --keep mine` or `--keep theirs` says which holds", ", ".join(sorted(both)))
-            taken = elsewhere - here | (both if self._prefer == "theirs" else set())
-            new = there if base == before else self._joined(before, there, taken)
+            both = sorted(path for path in here & elsewhere & still if not _is_purged(path, marks))
+            if both:
+                self._look_at(both, before, there)
+            if self._prefer == "theirs":
+                taken |= set(both)
+            parents = (before, there) if is_same else (there,)
+            new = there if base == before else self._joined(before, there, taken, parents)
             why = "nothing was loaded, because Git can't put the files into the folder"
-            self._ask("merge", "--quiet", "--ff-only", new, otherwise=why)
+            self._ask("reset", "--quiet", "--keep", new, otherwise=why)
             return self._changed(before, new)
 
-    def _joined(self, before: str, there: str, taken: Collection[str]) -> str:
+    def _look_at(self, both: Sequence[str], before: str, there: str) -> None:
+        """Refused if nobody said which of these files hold, or if it takes a person to say it."""
+        versions = {path: [self._version(commit, path) for commit in (before, there)] for path in both}
+        about = "".join(f"\n{path}\n  mine: {one[1]}\n  theirs: {two[1]}" for path, (one, two) in versions.items())
+        nothing = "nothing was loaded or saved, because"
+        if not self._prefer:
+            why = f"{nothing} a file was changed here and elsewhere"
+            raise Refused(f"{why}: `sync --keep mine` or `--keep theirs` says which holds, for all such files", about)
+        for mine, theirs in versions.values():
+            kept, dropped = (mine[0], theirs[0]) if self._prefer == "mine" else (theirs[0], mine[0])
+            if weight(self._by) < 2 and (dropped == 2 or dropped > kept):
+                raise Refused(f"{nothing} only a person may drop what a person or a check has settled", about)
+
+    def _version(self, commit: str, path: str) -> tuple[int, str]:
+        """The weight of whoever settled the entry in this version of a file, and what a person may know of it."""
+        found = self._git("cat-file", "blob", f"{commit}:{path}")
+        if found.returncode:
+            return 0, "it was deleted"
+        if "/" not in path or not path.endswith(".md"):
+            return 0, "it is no entry"
+        try:
+            entry = files.read(found.stdout, f"/{path}")
+        except ValueError:
+            return 2, "it can't be read"  # so a person may have settled it
+        return entry.weight, wire.line(entry)
+
+    def _joined(self, before: str, there: str, taken: Collection[str], parents: Sequence[str]) -> str:
         """A commit that goes on from both.  Each file is the one from there if it is taken, and else ours.
 
         This doesn't leave it to `git merge`, which puts changes together line by line, takes a new file that is like
@@ -245,13 +311,33 @@ class _Branch:
         """
         theirs = {each.split("\t", 1)[1]: each for each in self._paths("ls-tree", "-r", there)}
         gone = f"0 {'0' * len(there)}\t"
-        wanted = "".join(theirs.get(path, gone + path) + "\0" for path in sorted(taken))
+        wanted = (theirs.get(path, gone + path) for path in sorted(taken))
         with tempfile.TemporaryDirectory() as folder:
             index = {"GIT_INDEX_FILE": str(Path(folder) / "index")}
-            for command, given in ((("read-tree", before), ""), (("update-index", "-z", "--index-info"), wanted)):
-                self._told(_text(self._run(*command, given=given.encode(), more=index)), command)
-            tree = self._told(_text(self._run("write-tree", more=index)), ("write-tree",)).strip()
-        return self._ask("commit-tree", tree, "-p", before, "-p", there, "-m", LOADED).strip()
+            self._ask("read-tree", before, more=index)
+            self._ask("update-index", "-z", "--index-info", given=wanted, more=index)
+            self._leave_out_purged(index)
+            tree = self._ask("write-tree", more=index).strip()
+        return self._commit(tree, LOADED, *parents)
+
+    def _leave_out_purged(self, index: Mapping[str, str] | None = None) -> None:
+        """A person decided that these have to go, so it holds against every change of them, whoever made it."""
+        paths = [path for path in self._ask("ls-files", "-z", more=index).split("\0") if path]
+        marks = {path for path in paths if path.startswith(f"{REMOVED}/")}
+        if gone := [path for path in paths if _is_purged(path, marks)]:
+            self._ask("update-index", "-z", "--force-remove", "--stdin", given=gone, more=index)
+
+    def _marks(self, commit: str) -> set[str]:
+        return set(self._paths("ls-tree", "-r", "--name-only", commit, "--", f"{REMOVED}/"))
+
+    def _commit(self, tree: str, message: str, *parents: str) -> str:
+        return self._ask("commit-tree", tree, *(each for one in parents for each in ("-p", one)), "-m", message).strip()
+
+    def _first_commit(self, commit: str) -> str:
+        """The first one that the memory ever had, also if its history was begun again since then."""
+        first = self._ask("rev-list", "--max-parents=0", commit).split()[-1]
+        found = _OURS.fullmatch(self._ask("cat-file", "commit", first))
+        return found["first"] if found and found["first"] else first
 
     def _head(self) -> str:
         return self._ask("rev-parse", "HEAD").strip()
@@ -268,10 +354,10 @@ class _Branch:
         found = self._ask(*command[:place], "-z", *command[place:])
         return [path for path in found.split("\0") if path]
 
-    def _ask(self, *command: str, otherwise: str = "") -> str:
-        return self._told(self._git(*command), command, otherwise)
-
-    def _told(self, done: subprocess.CompletedProcess[str], command: Sequence[str], otherwise: str = "") -> str:
+    def _ask(
+        self, *command: str, otherwise: str = "", given: Iterable[str] = (), more: Mapping[str, str] | None = None
+    ) -> str:
+        done = _text(self._run(*command, given="".join(f"{line}\0" for line in given).encode(), more=more))
         if done.returncode:
             raise Refused(otherwise or f"git {command[0]} failed", _said(done))
         return done.stdout
@@ -296,6 +382,10 @@ class _Branch:
             raise Refused("Git is not installed") from None
         except subprocess.TimeoutExpired:
             raise Refused(f"git {command[0]} took longer than {SECONDS:.0f} seconds") from None
+
+
+def _is_purged(path: str, marks: Collection[str]) -> bool:
+    return "/" in path and removed(files.id_at(path)).lstrip("/") in marks
 
 
 def _nobody() -> dict[str, str]:

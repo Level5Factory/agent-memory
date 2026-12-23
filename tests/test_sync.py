@@ -1,10 +1,12 @@
 """What one session saves to the branch, the next one has, and nothing is lost or sent by mistake."""
 
 import errno
+import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import get_args
 
@@ -134,7 +136,9 @@ def test_the_same_entry_changed_on_both_sides(first: Folder, remote: Path) -> No
         explained = second.explain("d-1", HERE)
         assert explained.entry and explained.entry.status == "withdrawn"
         assert not git(second.shelf.root, "status", "--porcelain")
-    done = sync.sync(second, keep="mine")
+    for by in ("", "agent-b", "process:tests"):
+        assert "only a person may drop" in sync.sync(second, keep="mine", by=by).problem
+    done = sync.sync(second, keep="mine", by=PERSON)
     assert (done.saved, done.loaded, done.problem) == (2, 0, "")
     assert synced(first) == (0, 2)
     for memory in (first, second):
@@ -156,15 +160,192 @@ def test_the_file_from_elsewhere_can_hold_too(first: Folder, remote: Path) -> No
     assert git(remote, "ls-tree", "-r", BRANCH) == git(second.shelf.root, "ls-tree", "-r", "HEAD")
 
 
-@pytest.mark.parametrize("keep", ["mine", "theirs"])
-def test_what_was_purged_stays_away_whichever_file_holds(first: Folder, remote: Path, keep: sync.Keep) -> None:
+def test_an_agent_settles_only_what_no_person_has_settled(first: Folder, remote: Path) -> None:
+    propose(first, entry("d-2"))
+    synced(first)
     second = clone(remote, "second")
+    for memory, by, at in ((first, "agent-a", AT), (second, "agent-b", LATER)):
+        assert not memory.settle("d-2", "disputed", by, at=at).problem
+    propose(second, entry("d-3"))
+    synced(first)
+    assert not sync.sync(second, keep="mine").problem
+    path = first.shelf.root / "decisions" / "d-3.md"
+    synced(first)
+    path.write_text("---\ntype: [\n---\n", "utf-8")  # a person may have settled it, and nobody can tell
+    assert "need a look" in sync.sync(first).problem
+    confirm(second, "d-3")
+    assert "only a person may drop" in sync.sync(second, keep="mine").problem
+    assert "only a person may drop" in sync.sync(second, keep="theirs").problem
+    path.unlink()  # so nobody has settled what is there
+    synced(first)
+    assert not sync.sync(second, keep="mine").problem
+
+
+@pytest.mark.parametrize("keep", get_args(sync.Keep))
+@pytest.mark.parametrize("last", ["the one who purged it", "the one who changed it"])
+def test_a_purge_holds_against_every_change(first: Folder, remote: Path, last: str, keep: sync.Keep) -> None:
+    """Also if somebody says which file holds, because they may mean another one."""
+    first.record([event("a1", 1, text="Saw a newt"), event("a1", 2, "task-closed")], AGENT)
+    propose(first, entry("d-2"))
+    synced(first)
+    second = clone(remote, "second")
+    assert not first.purge(["d-1", "a1"], PERSON).problem
+    confirm(second, "d-1")
+    second.record([event("a1", 3, text="Saw a frog")], AGENT)
+    order = [first, second] if last == "the one who changed it" else [second, first]
+    if keep:
+        first.settle("d-2", "withdrawn", PERSON, at=AT)
+        second.settle("d-2", "disputed", PERSON, at=AT)
+    synced(order[0])
+    done = sync.sync(order[1], keep=keep, by=PERSON)
+    assert not done.problem
+    synced(order[0])
+    for memory in order:
+        assert memory.get("newt", HERE).entries == () and memory.explain("d-1", HERE).removed
+        assert [path.name for path in memory.shelf.root.glob("[a-q]*/*")] == ["d-2.md"]
+    there = git(remote, "ls-tree", "-r", "--name-only", BRANCH).split()
+    assert [path for path in there if path.startswith(("decisions", "episodes"))] == ["decisions/d-2.md"]
+
+
+def test_what_was_purged_and_comes_back_by_hand_is_not_sent(first: Folder, remote: Path) -> None:
+    path = first.shelf.root / "decisions" / "d-1.md"
+    before = path.read_bytes()
     assert not first.purge(["d-1"], PERSON).problem
     synced(first)
-    confirm(second, "d-1")
-    done = sync.sync(second, keep=keep)
-    assert second.get("newt", HERE).entries == ()
-    assert ("need a look" in done.problem) == (keep == "mine")  # then the file is still there, and has to be deleted
+    path.write_bytes(before)
+    propose(first, entry("d-2"))
+    said = sync.sync(first, here=True)
+    assert said.saved == 1 and "decisions/d-1.md" in said.problem  # the person who put it there may still need it
+    assert "decisions/d-1.md" not in git(remote, "ls-tree", "-r", "--name-only", BRANCH)
+    path.unlink()
+    assert synced(first) == (0, 0)
+
+
+def older(remote: Path) -> str:
+    """All that is in any commit of the branch."""
+    return git(remote, "log", "--patch", BRANCH)
+
+
+def test_a_new_history_has_nothing_of_what_was_purged(first: Folder, remote: Path) -> None:
+    second, third, late = (clone(remote, name) for name in ("second", "third", "late"))
+    propose(first, entry("d-2", title="The olm sleeps"))
+    synced(first)
+    synced(second)
+    synced(third)
+    confirm(second, "d-2")  # and it is not saved yet
+    propose(second, entry("d-3"))
+    assert not first.purge(["d-2"], PERSON).problem
+    propose(first, entry("d-4"))
+    for by in ("", AGENT.name, "process:tests"):
+        assert "only a person may drop the history" in sync.sync(first, new_history=True, by=by).problem
+    assert "The olm sleeps" in older(remote)
+    done = sync.sync(first, new_history=True, by=PERSON)
+    assert (done.saved, done.problem) == (3, "")
+    assert "The olm sleeps" not in older(remote)
+    assert len(git(remote, "rev-list", BRANCH).split()) == 1
+    propose(first, entry("d-5"))
+    assert synced(first) == (1, 0)
+
+    assert synced(second) == (1, 4)  # d-3 goes there; d-2 goes away, and its mark, d-4 and d-5 come
+    assert synced(third) == (0, 5)
+    assert synced(first) == (0, 1)
+    assert not sync.sync(second, new_history=True, by=PERSON).problem  # and once more, on another machine
+    propose(third, entry("d-6"))
+    assert synced(third) == (1, 0)
+    propose(late, entry("d-7"))
+    said = trouble(late)  # it has never synced, so nobody knows what is new in it
+    assert "another memory, or this one with a new history" in said and "into a new folder" in said
+    for memory in (first, second):
+        synced(memory)
+        assert sorted(path.stem for path in memory.shelf.root.glob("decisions/*")) == [
+            "d-1",
+            "d-3",
+            "d-4",
+            "d-5",
+            "d-6",
+        ]
+        assert git(memory.shelf.root, "rev-parse", "HEAD") == git(remote, "rev-parse", BRANCH)
+    assert "The olm sleeps" not in older(remote)
+    root = second.shelf.root  # as the guide says
+    git(root, "reflog", "expire", "--expire=now", "--all")
+    git(root, "gc", "--quiet", "--prune=now")
+    assert "The olm sleeps" not in git(root, "log", "--patch", "--all")
+    kept = git(root, "cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)").split("\n")
+    blobs = [line.split()[0] for line in kept if line.endswith("blob")]
+    assert blobs and not any("The olm sleeps" in git(root, "cat-file", "blob", blob) for blob in blobs)
+
+
+def test_the_same_entry_changed_before_and_after_a_new_history(first: Folder, remote: Path) -> None:
+    second = clone(remote, "second")
+    synced(second)
+    second.settle("d-1", "disputed", "agent-b", at=LATER)
+    confirm(first, "d-1")
+    assert not sync.sync(first, new_history=True, by=PERSON).problem
+    for _ in range(2):
+        assert "a file was changed here and elsewhere" in trouble(second, "decisions/d-1.md", "disputed", "confirmed")
+    assert "only a person may drop" in sync.sync(second, keep="mine").problem
+    assert not sync.sync(second, keep="theirs").problem
+    assert second.get("newt", HERE).entries[0].status == "confirmed"
+    assert len(git(remote, "rev-list", BRANCH).split()) == 2
+
+
+@pytest.mark.parametrize("when", ["before it is sent", "after it is sent"])
+def test_a_new_history_that_is_disturbed(
+    first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    second = clone(remote, "second")
+    propose(second, entry("d-2"))
+    run = sync._Branch._git
+
+    def disturbed(branch: sync._Branch, *command: str) -> subprocess.CompletedProcess[str]:
+        if command[0] != "push" or not any("force" in each for each in command):
+            return run(branch, *command)
+        monkeypatch.setattr(sync._Branch, "_git", run)
+        if when == "before it is sent":
+            synced(second)  # somebody else saves
+            return run(branch, *command)
+        run(branch, *command)
+        raise OSError(errno.EIO, "the power is gone")
+
+    monkeypatch.setattr(sync._Branch, "_git", disturbed)
+    said = sync.sync(first, new_history=True, by=PERSON).problem
+    assert ("still has its old history" in said) == (when == "before it is sent")
+    assert synced(first) == ((0, 1) if when == "before it is sent" else (0, 0))
+    propose(first, entry("d-3"))
+    assert synced(first) == (1, 0)
+    assert git(first.shelf.root, "rev-parse", "HEAD") == git(remote, "rev-parse", BRANCH)
+
+
+def test_another_memory_that_was_begun_again_stays_apart(first: Folder, remote: Path, tmp_path: Path) -> None:
+    folder.create(tmp_path / "other", "Another title")
+    other = Folder(tmp_path / "other")
+    git(tmp_path, "init", "--quiet", "--bare", "other.git")
+    assert not sync.sync(other, remote=(tmp_path / "other.git").as_uri()).problem
+    assert not sync.sync(other, new_history=True, by=PERSON).problem
+    git(tmp_path / "other", "push", "--quiet", "--force", remote.as_uri(), BRANCH)  # somebody mixed them up
+    propose(first, entry("d-2"))
+    before = git(remote, "rev-parse", BRANCH)
+    assert "another memory, or this one with a new history" in trouble(first)
+    assert (first.shelf.root / "decisions" / "d-2.md").exists() and git(remote, "rev-parse", BRANCH) == before
+
+
+def test_what_hooks_write_into_a_message_is_taken_off(first: Folder, remote: Path, tmp_path: Path) -> None:
+    """A person may have hooks for all of their projects.  One that checks something still counts."""
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    git(first.shelf.root, "config", "core.hooksPath", hooks.as_posix())
+
+    def hook(name: str, text: str) -> None:
+        (hooks / name).write_bytes(f"#!/bin/sh\n{text}\n".encode())
+        (hooks / name).chmod(0o755)
+
+    hook("commit-msg", 'echo "Signed-off-by: a@example.com" >> "$1"')
+    propose(first, entry("d-2"))
+    assert synced(first) == (1, 0)
+    assert "a@example.com" not in git(remote, "log", "--format=%B", BRANCH)
+    hook("pre-push", "echo Not today >&2; exit 1")
+    propose(first, entry("d-3"))
+    assert "could not be saved to origin" in trouble(first, "Not today")
 
 
 @pytest.mark.parametrize("begun", ["merge", "cherry-pick", "revert"])
@@ -220,7 +401,8 @@ def test_a_change_never_ends_up_in_another_entry(first: Folder, remote: Path) ->
     synced(second)
     assert not first.purge(["d-2"], PERSON).problem
     propose(first, entry("d-3", body=body))
-    assert "a file was changed here and elsewhere" in trouble(first, "decisions/d-2.md")
+    synced(first)
+    assert first.explain("d-2", HERE).removed
     explained = first.explain("d-3", HERE)
     assert explained.entry and explained.entry.status == "assumed" and not explained.entry.confirmed
 
@@ -444,13 +626,13 @@ def test_so_does_the_first_one(tmp_path: Path, remote: Path) -> None:
     done = sync.sync(memory, remote=address)
     assert (done.saved, done.loaded, done.problem) == (2, 0, "")
     folder.create(tmp_path / "other", "Another title")  # or both could make the same commit in the same second
-    assert "is another memory" in sync.sync(Folder(tmp_path / "other"), remote=address).problem
+    assert "holds another memory" in sync.sync(Folder(tmp_path / "other"), remote=address).problem
     login = address.replace("file://", "file://ada:hunter2@")
     git(tmp_path / "other", "remote", "set-url", "origin", login.replace("remote.git", "more.git"))
     said = sync.sync(Folder(tmp_path / "other"), remote=address, here=True).problem
     assert "has another remote already" in said and "more.git" in said and "hunter2" not in said
     git(tmp_path / "other", "remote", "set-url", "origin", login)  # only the login is an old one
-    assert "is another memory" in sync.sync(Folder(tmp_path / "other"), remote=address).problem
+    assert "holds another memory" in sync.sync(Folder(tmp_path / "other"), remote=address).problem
     assert git(tmp_path / "other", "remote", "get-url", "origin").strip() == address
 
 
@@ -488,7 +670,7 @@ def test_where_it_cannot_work(first: Folder, remote: Path, tmp_path: Path, monke
     git(tmp_path / "plain", "init", "--quiet", "-b", BRANCH)
     assert "has no remote" in trouble(plain)
     git(tmp_path / "plain", "remote", "add", "origin", remote.as_uri())
-    assert "is another memory" in trouble(plain)
+    assert "holds another memory" in trouble(plain)
     folder.create(first.shelf.root / "deep")
     assert "needs a Git repository of its own" in trouble(Folder(first.shelf.root / "deep"), str(tmp_path))
     git(first.shelf.root, "checkout", "--quiet", "--detach")
@@ -536,3 +718,38 @@ def test_the_command(first: Folder, monkeypatch: pytest.MonkeyPatch, capsys: pyt
     Path(project.SETTINGS).write_text('folder = "../none"\n', "utf-8")
     assert cli.main(["sync"]) == 2
     assert os.listdir() == [project.SETTINGS]
+
+
+class Terminal(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_a_person_says_it_in_a_terminal(
+    first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    second = clone(remote, "second")
+    first.settle("d-1", "confirmed", PERSON, at=AT)
+    second.settle("d-1", "withdrawn", PERSON, at=LATER)
+    synced(first)
+    monkeypatch.chdir(remote.parent)
+    Path(project.SETTINGS).write_text('folder = "second"\n', "utf-8")
+
+    def run(*more: str, given: io.StringIO) -> tuple[int, str, str]:
+        monkeypatch.setattr(sys, "stdin", given)
+        code = cli.main(["sync", *more])
+        told = capsys.readouterr()
+        return code, json.loads(told.out).get("problem", "") if told.out else "", told.err
+
+    assert "--by only counts with" in "".join(run("--by", PERSON, given=Terminal("yes\n"))[1:])
+    wanted = ("--keep", "mine", "--new-history", "--by", PERSON)
+    for given, why in ((io.StringIO("yes\n"), "only that person can do this"), (Terminal("no\n"), "nothing was done")):
+        code, problem, said = run(*wanted, given=given)
+        assert code and why in problem + said
+        assert len(git(remote, "rev-list", BRANCH).split()) == 2
+    assert "confirmed" in said and "withdrawn" in said and "for everybody and for good" in said  # both versions
+    code, problem, _ = run(*wanted, given=Terminal("yes\n"))
+    assert not code and not problem
+    assert len(git(remote, "rev-list", BRANCH).split()) == 1
+    assert synced(first) == (0, 1)
+    assert first.get("newt", HERE).entries[0].status == "withdrawn"

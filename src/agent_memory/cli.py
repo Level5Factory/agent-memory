@@ -121,7 +121,7 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("folder", type=Path, help="that is not there yet, outside of a public repository")
     read(command)
 
-    command = add("purge", _purge, "really delete entries and all that cites them; older versions in Git stay")
+    command = add("purge", _purge, "really delete entries and all that cites them; `sync --new-history` does so in Git")
     command.add_argument("ids", nargs="+", metavar="ID")
     command.add_argument("--by", required=True, help=f"{PERSON} and a name")
 
@@ -135,8 +135,12 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--here", action="store_true", help=f"name the files that make trouble, because {here}")
     about = "of the private repository; needed only the first time on a machine, and makes the folder if there is none"
     command.add_argument("--remote", default="", metavar="ADDRESS", help=about)
-    about = "which file holds if one was changed in this folder (mine) and elsewhere (theirs)"
+    about = "which file holds if one was changed in this folder (mine) and elsewhere (theirs), for all such files"
     command.add_argument("--keep", choices=("mine", "theirs"), default="", help=about)
+    about = "drop all older versions of the files from the branch, so that what was purged is not in them either"
+    command.add_argument("--new-history", action="store_true", help=about)
+    about = f"{PERSON} and a name, to drop the history, or with --keep a version that a person or a check has settled"
+    command.add_argument("--by", default="", help=about)
 
     more = "list the files that can't be read, and the entries that contradict each other, for whoever puts them right"
     command = add("problems", _problems, more)
@@ -244,7 +248,15 @@ def _mcp(arguments: argparse.Namespace) -> int:
 
 
 def _sync(arguments: argparse.Namespace) -> int:
-    return _answer(sync(_memory(arguments), here=arguments.here, remote=arguments.remote, keep=arguments.keep))
+    memory, keep, by = _memory(arguments), arguments.keep, arguments.by
+    if by and not (keep or arguments.new_history):
+        raise Refused("--by only counts with --keep or --new-history")
+    what = [f"keep the version that is called {keep}, and drop the other"] if keep else []
+    if arguments.new_history:
+        what.append("drop all older versions of the files from the branch, for everybody and for good")
+    _ask_a_person(by, ", and ".join(what), lambda: sync(memory, here=True, remote=arguments.remote).problem)
+    asked = {"remote": arguments.remote, "keep": keep, "new_history": arguments.new_history, "by": by}
+    return _answer(sync(memory, here=arguments.here, **asked))
 
 
 def _problems(arguments: argparse.Namespace) -> int:

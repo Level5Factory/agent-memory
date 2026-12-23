@@ -210,7 +210,7 @@ class Files:
             raise Refused(_UNREAD, f"{_log(id)}: {error}") from error
 
     def is_gone(self, id: str) -> bool:
-        return self._db.execute("SELECT 1 FROM file WHERE path = ?", (_removed(id),)).fetchone() is not None
+        return self._db.execute("SELECT 1 FROM file WHERE path = ?", (removed(id),)).fetchone() is not None
 
     def ids(self) -> list[str]:
         return [id for (id,) in self._db.execute("SELECT id FROM entry")]
@@ -279,7 +279,7 @@ class Files:
             steps.append({"do": "put", "path": path, "text": files.write(entry, path)})
         for id in gone:
             paths = [path for (path,) in self._db.execute("SELECT path FROM entry WHERE id = ?", (id,))]
-            steps += [{"do": "put", "path": _removed(id), "text": ""}]
+            steps += [{"do": "put", "path": removed(id), "text": ""}]
             steps += [{"do": "remove", "path": path} for path in (*paths, _log(id))]
         if steps:
             for step in steps:  # before they are written down, because then every call would try them again
@@ -443,7 +443,7 @@ class Files:
             self._read.pop(path, None)
         # A mark can come alone, for example if Git kept the file because it was changed here.
         known = self._db.execute("SELECT id FROM file UNION SELECT id FROM use").fetchall() if marks else []
-        marked = {id for (id,) in known if _removed(id) in marks}
+        marked = {id for (id,) in known if removed(id) in marks}
         for id in {id for path, id in ids.items() if path not in marks} | marked:
             self._forget(id)
             own = self._db.execute("SELECT path FROM file WHERE id = ? ORDER BY path", (id,)).fetchall()
@@ -673,7 +673,7 @@ def _log(id: str) -> str:
     return f"/{files.FOLDERS['Episode']}/{id}.jsonl"
 
 
-def _removed(id: str) -> str:
+def removed(id: str) -> str:
     return f"/{REMOVED}/{hashlib.sha256(id.encode()).hexdigest()[:32]}"
 
 

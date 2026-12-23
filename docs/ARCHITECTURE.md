@@ -182,10 +182,10 @@ Each part of the package imports only the parts above it, and a test checks that
 | `standin` | A store in memory, for tests. It forgets everything when the program ends. |
 | `folder` | A store in a folder of plain files, with a SQLite index that can be rebuilt |
 | `export` | A copy of what one reader may see, for other tools |
-| `sync` | Saves a folder to a branch of a private Git repository, and loads what others saved |
+| `wire` | Entries and answers as JSON |
+| `sync` | Saves a folder to a branch of a private Git repository, and loads what others saved. A person can also drop the older versions there. |
 | `project` | A project's memory, as its settings files say |
 | `contract` | The promises as tests that any store can run |
-| `wire` | Entries and answers as JSON |
 | `server` | The MCP server, for agents from any vendor |
 | `cli` | The command line |
 

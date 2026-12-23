@@ -116,12 +116,31 @@ The first line makes the memory's folder a repository with the branch `agent-mem
 
 - **All of the memory is saved**, also what is local only, because that is kept from hosted models and not from the service that has the repository. A sealed project can be saved like this too, because the repository is the place of its memory and no copy for others.
 - **Whoever may push to the repository can change any entry**, also one that a person has confirmed. So only those get this right who may decide for the project.
-- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody says which one holds: the one in this folder with `sync --keep mine`, or the other with `sync --keep theirs`. The two are never mixed. If both confirm an entry for the same key, `sync` says so. It names the files only with `--here`, for somebody on this machine, because a hosted model may have no right to know them.
+- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody says which one holds: the one in this folder with `sync --keep mine`, or the other with `sync --keep theirs`. The two are never mixed. This holds for all entries that were changed on both sides, so look at them first: `sync --here` shows both versions of each. It is for somebody on this machine, because a hosted model may have no right to know them. If both sides confirm an entry for the same key, `sync` says so.
+- **An agent can't drop what a person has settled.** That takes `--by person:NAME` as well, and that person has to type yes in a terminal.
 - **Nothing is sent that looks like a password or a key**, also if a person wrote it into a file or committed it by hand.
 - **The commits name nobody.** Their author is always `agent-memory`, their time zone is UTC, and they are not signed. A commit that somebody made by hand isn't sent. The answer has the command that takes it back and leaves the files as they are.
 - **Nothing half done is saved.** If somebody has begun a merge by hand, `sync` waits until it is taken back.
+- **Git's hooks still run**, because one of them may be a check that you rely on. If it says no, `sync` does too. What a hook writes into the message of a commit is taken off.
 - **Nothing is left out in silence.** If Git was told to ignore a file of the memory, `sync` stops and says so.
-- **A purge does not reach the history.** Older commits still hold what was purged. To remove it there as well, a person has to replace the branch by one without a history, and a leaked password or key always has to be replaced.
+- **What was purged stays away.** A purge holds against every change of the same entry on another machine, whatever `--keep` says, and its file is never sent again.
+
+### Purging older versions too
+
+After a purge, older commits still hold what was purged. A person removes it there as well:
+
+```sh
+agent-memory sync --new-history --by person:NAME
+```
+
+The branch then has one commit with the files as they are now, and nothing can be brought back to an older version. This is the only time that `sync` replaces what is on the branch, and it stops if somebody else saves in the same moment. The next `sync` on each other machine goes over to the new history. It takes along what wasn't saved there yet, and not the older commits. If it can't tell what is new in a folder, it leaves the folder alone and says how to load the memory into another one. If another machine wrote about the same thing in the meantime, that has to be purged as well, and then this is done once more.
+
+Two places still have the older commits, and only people can clear them:
+
+- **Each machine**, until somebody runs `git reflog expire --expire=now --all` and then `git gc --prune=now` in the memory's folder. If that is a worktree, this also clears what no branch holds any more in the rest of its repository.
+- **The service that has the repository**, which may keep them for a while and show them to whoever knows their number. Ask it to remove them. Only a new repository has surely none.
+
+A password or a key that got out always has to be replaced.
 
 ## A copy for other tools
 

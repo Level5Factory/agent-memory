@@ -1039,7 +1039,7 @@ def test_a_mark_alone_is_enough(root: Path) -> None:
     memory.feedback(["very-private"], "helped")
     path = root / "decisions" / "very-private.md"
     before = path.read_bytes(), path.stat().st_mtime_ns
-    mark = root / folder._removed("very-private").removeprefix("/")
+    mark = root / folder.removed("very-private").removeprefix("/")
     mark.parent.mkdir()
     mark.touch()
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
@@ -1060,7 +1060,7 @@ def test_a_mark_that_somebody_takes_back_counts_no_more(root: Path) -> None:
     assert memory.purge(["very-private"], contract.PERSON).ids
     path.write_bytes(data)
     assert not memory.recall("xylophone", 1000, HERE).items
-    (root / folder._removed("very-private").removeprefix("/")).unlink()
+    (root / folder.removed("very-private").removeprefix("/")).unlink()
     assert contract.recalled(memory, "xylophone") == ["very-private"]
 
 
