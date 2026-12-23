@@ -212,7 +212,7 @@ def test_a_purge_holds_against_every_change(first: Folder, remote: Path, last: s
     synced(order[0])
     for memory in order:
         assert memory.get("newt", HERE).entries == () and memory.explain("d-1", HERE).removed
-        assert [path.name for path in memory.shelf.root.glob("[a-q]*/*")] == ["d-2.md", "d-3.md"]
+        assert sorted(path.name for path in memory.shelf.root.glob("[a-q]*/*")) == ["d-2.md", "d-3.md"]
     there = git(remote, "ls-tree", "-r", "--name-only", BRANCH).split()
     assert [path for path in there if path.startswith(("decisions", "episodes"))] == [
         *("decisions/d-2.md", "decisions/d-3.md"),
