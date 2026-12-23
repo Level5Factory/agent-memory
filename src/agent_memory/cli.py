@@ -133,6 +133,10 @@ def _parser() -> argparse.ArgumentParser:
     here = "only somebody on this machine sees it"
     command = add("sync", _sync, "save to and load from the branch of a private Git repository that the memory is on")
     command.add_argument("--here", action="store_true", help=f"name the files that make trouble, because {here}")
+    about = "of the private repository; needed only the first time on a machine, and makes the folder if there is none"
+    command.add_argument("--remote", default="", metavar="ADDRESS", help=about)
+    about = "which file holds if one was changed in this folder (mine) and elsewhere (theirs)"
+    command.add_argument("--keep", choices=("mine", "theirs"), default="", help=about)
 
     more = "list the files that can't be read, and the entries that contradict each other, for whoever puts them right"
     command = add("problems", _problems, more)
@@ -240,7 +244,7 @@ def _mcp(arguments: argparse.Namespace) -> int:
 
 
 def _sync(arguments: argparse.Namespace) -> int:
-    return _answer(sync(_memory(arguments), here=arguments.here))
+    return _answer(sync(_memory(arguments), here=arguments.here, remote=arguments.remote, keep=arguments.keep))
 
 
 def _problems(arguments: argparse.Namespace) -> int:

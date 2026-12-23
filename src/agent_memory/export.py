@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Kept, Reader
-from agent_memory.folder import reason
+from agent_memory.folder import Files, reason
 from agent_memory.store import HOLDS, Refused, Store, newest_first
 
 MADE = f"{files.OWN}export"  # says for whom a copy is, and that it is none of our memories
@@ -27,6 +27,8 @@ def export(memory: Store, reader: Reader, root: Path, at: str) -> Kept:
     try:
         if os.path.lexists(root):
             raise Refused("the folder is there already, and a copy only goes into a new one", str(root))
+        if isinstance(memory.shelf, Files) and root.resolve().is_relative_to(memory.shelf.root.resolve()):
+            raise Refused("a copy can't go into the memory's own folder", str(root))
         found = memory.everything(reader)
         root.parent.mkdir(parents=True, exist_ok=True)
         new = Path(tempfile.mkdtemp(prefix=".export-", dir=root.parent))

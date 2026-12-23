@@ -108,20 +108,18 @@ agent-memory mcp --vendor anthropic --project /path/to/orchard
 The memory's folder can be a Git repository of its own, on a branch that holds nothing else. That keeps it for the next session, also when each session starts on a new machine. The repository has to be private, and the package can't check that.
 
 ```sh
-cd ../orchard-memory                          # which init has made
-git init -b agent-memory
-git remote add origin https://example.com/orchard-memory.git
-cd ../orchard
-agent-memory sync                             # saves, and loads what others saved
+agent-memory sync --remote https://example.com/orchard-memory.git    # the first time on each machine
+agent-memory sync                                                    # saves, and loads what others saved
 ```
 
-A new machine starts with `git clone --branch agent-memory --single-branch https://example.com/orchard-memory.git` in the place that `memory.toml` names. After that, a session runs `agent-memory sync` before its work, and again each time a task is done.
+The first line makes the memory's folder a repository with the branch `agent-memory`. If the folder isn't there yet, it loads the memory from that branch, and looks for links and for files of anything else before it writes a single file. So it takes the place of `git clone`. A session runs `agent-memory sync` before its work, and again each time a task is done.
 
 - **All of the memory is saved**, also what is local only, because that is kept from hosted models and not from the service that has the repository. A sealed project can be saved like this too, because the repository is the place of its memory and no copy for others.
 - **Whoever may push to the repository can change any entry**, also one that a person has confirmed. So only those get this right who may decide for the project.
-- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody merges the branch by hand. If both confirm an entry for the same key, `sync` says so. It names the files only with `--here`, for somebody on this machine, because a hosted model may have no right to know them.
+- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody says which one holds: the one in this folder with `sync --keep mine`, or the other with `sync --keep theirs`. The two are never mixed. If both confirm an entry for the same key, `sync` says so. It names the files only with `--here`, for somebody on this machine, because a hosted model may have no right to know them.
 - **Nothing is sent that looks like a password or a key**, also if a person wrote it into a file or committed it by hand.
-- **The commits that `sync` makes name nobody.** Their author is always `agent-memory`, and they are not signed.
+- **The commits name nobody.** Their author is always `agent-memory`, their time zone is UTC, and they are not signed. A commit that somebody made by hand isn't sent. The answer has the command that takes it back and leaves the files as they are.
+- **Nothing half done is saved.** If somebody has begun a merge by hand, `sync` waits until it is taken back.
 - **Nothing is left out in silence.** If Git was told to ignore a file of the memory, `sync` stops and says so.
 - **A purge does not reach the history.** Older commits still hold what was purged. To remove it there as well, a person has to replace the branch by one without a history, and a leaked password or key always has to be replaced.
 

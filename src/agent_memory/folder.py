@@ -145,6 +145,10 @@ def create(root: str | os.PathLike[str], title: str = "Memory") -> None:
     _look(root)
 
 
+class Missing(Refused):
+    """There is no memory in the folder, or no folder."""
+
+
 class Files:
     """The shelf of `Folder`.  A lock lets only one process at a time use the folder."""
 
@@ -155,11 +159,15 @@ class Files:
         self._db: sqlite3.Connection
         self._read: dict[str, tuple[str, Entry]] = {}  # entries that were read, with the stamps of their files
 
+    def look(self) -> None:
+        """Refused if there is no memory here.  This only reads."""
+        _look(self.root)
+
     @contextmanager
     def use(self) -> Iterator[None]:
         with self._lock:
             try:
-                _look(self.root)
+                self.look()
                 self._own.mkdir(exist_ok=True)
                 with self._alone(), self._index():
                     self._finish()
@@ -543,7 +551,7 @@ def _look(root: Path) -> None:
             raise Refused(f"index.md is {wrong}", str(root))
         fields, _ = okf.read((root / "index.md").read_text("utf-8"))
     except (FileNotFoundError, NotADirectoryError):
-        raise Refused("there is no memory in its folder", str(root)) from None
+        raise Missing("there is no memory in its folder", str(root)) from None
     except ValueError as error:
         raise Refused(f"index.md can't be read: {error}", str(root)) from None
     if fields.get(MARK) != LAYOUT:

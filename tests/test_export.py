@@ -115,6 +115,9 @@ def test_nothing_is_written_over(memory: Folder, tmp_path: Path) -> None:
     (tmp_path / "copy").mkdir()
     assert "is there already" in export(memory, HOSTED, tmp_path / "copy", AT).problem
     assert "is there already" in export(memory, HOSTED, tmp_path / "kept", AT).problem
+    for inside in ("copy", "decisions/copy", "decisions/../copy"):  # where it would become a part of the memory
+        assert "own folder" in export(memory, HOSTED, tmp_path / "kept" / inside, AT).problem
+    assert not memory.problems()
     assert not copied(tmp_path / "copy")
 
 
