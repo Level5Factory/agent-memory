@@ -11,15 +11,19 @@ links:
     to: concepts-reading
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T03:03:23.949Z
+    at: 2026-12-23T03:28:02.437Z
 sources:
   - id: openwiki-source-657194de1798affdd8f30661
     resource: repo://src/agent_memory/export.py
+  - id: openwiki-source-ae5a0d5318e70fe275a81a5c
+    resource: repo://src/agent_memory/folder.py
   - id: openwiki-source-ccf9caae193a48cd9ca1c1bd
     resource: repo://src/agent_memory/store.py
   - id: openwiki-source-c8a27e403bb73ef523912e28
     resource: repo://src/agent_memory/sync.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" }
+  - id: openwiki-source-4574ef66fd46215c747a252f
+    resource: repo://src/agent_memory/wire.py
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:28:02.437Z" }
 ---
 
 # Out of the folder
@@ -44,13 +48,13 @@ flowchart TD
 ```
 
 - **Entries are never merged line by line.** For each file one of the two versions is taken whole. Git would put two changes of one entry together, and then a person may have confirmed what they never saw.
-- **A person's word needs a person.** If the version that would be dropped was settled by somebody with more weight than the other, or by a person, `--keep` needs `--by human:NAME`. That person sees the title, status and dates of both versions, and says yes. Nobody else has to wait for the folder until then.
+- **A person's word needs a person.** If the version that would be dropped was settled by somebody with more weight than the other, or by a person, `--keep` needs `--by human:NAME`. That person sees the title, status and dates of both versions, or that one was deleted or can't be read, and says yes. Nobody else has to wait for the folder until then.
 - **A purge wins over every change.** If either side has the mark of a purge, the entry goes, whatever was changed in it elsewhere.
 - **What is sent is one commit.** It has the files as they are now, and no older local commits. So what was purged before it was ever sent doesn't go out, and neither does the name of whoever made a commit by hand. The commit names only `agent-memory`.
-- **Only a memory goes in or out.** If the branch has a link in it, or a file outside of the memory's folders, nothing is loaded or sent. Only a `README.md` and a `.gitignore` may stand beside the memory. The same holds for what somebody has committed or staged by hand here. What stands between the entries and is none, such as an editor's backup copy, stays on this machine. If it is on the branch already, the next sync takes it off, because a purge would not find it there. A secret in what would be sent stops it too.
+- **Only a memory goes in or out.** If the branch has a link in it, or a file outside of the memory's folders, nothing is loaded or sent. Only a `README.md` and a `.gitignore` may stand beside the memory. The same holds for what somebody has committed or staged by hand here. What stands between the entries and isn't named like one, such as an editor's backup copy, stays on this machine. If it is on the branch already, the next sync takes it off, because a purge would not find it there. A secret in what would be sent stops it too.
 - **Nothing is forced.** The one exception is `--new-history`, with which a person drops all older versions from the branch. The new first commit names the first one that the memory ever had. By this, other machines know that it is the same memory, and go on with what they have changed.
 
-Loading comes before saving. So a sync that stops may have loaded what was new, but what was changed here is still here, unless `--keep theirs` gave it up, and it can be run again. If a push fails because somebody else was faster, it starts again, three times in all. Afterwards the answer also counts entries that contradict each other, such as two for the same key that two machines have confirmed.
+Loading comes before saving. So a sync that stops may have loaded what was new, but what was changed here is still here, unless `--keep theirs` gave it up or the entry was purged elsewhere, and it can be run again. If a push fails because somebody else was faster, it starts again, three times in all. Afterwards the answer also counts entries that contradict each other, such as two for the same key that two machines have confirmed.
 
 ## Export
 

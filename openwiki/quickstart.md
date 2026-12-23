@@ -6,17 +6,31 @@ description: What agent-memory does, which page answers what, and which file to 
 tags: [start]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T03:03:23.949Z
+    at: 2026-12-23T03:28:02.437Z
 sources:
+  - id: openwiki-source-05ccef8d4cf1698187f20464
+    resource: repo://pyproject.toml
+  - id: openwiki-source-2bae37f186b8d506a5684d08
+    resource: repo://src/agent_memory/api.py
   - id: openwiki-source-8a9f40677a192a3ea9b96a82
     resource: repo://src/agent_memory/cli.py
   - id: openwiki-source-ae5a0d5318e70fe275a81a5c
     resource: repo://src/agent_memory/folder.py
+  - id: openwiki-source-2f7e1778ef08b7723db5d344
+    resource: repo://src/agent_memory/policy.py
+  - id: openwiki-source-054f8d533abd5f936e1d4b13
+    resource: repo://src/agent_memory/project.py
+  - id: openwiki-source-fab7109e0c1ff19d47a423f0
+    resource: repo://src/agent_memory/server.py
   - id: openwiki-source-1b92de0ffc32a023e9354d7d
     resource: repo://src/agent_memory/standin.py
   - id: openwiki-source-ccf9caae193a48cd9ca1c1bd
     resource: repo://src/agent_memory/store.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" }
+  - id: openwiki-source-a691d7f599a83ed4d6313a85
+    resource: repo://tests/test_layers.py
+  - id: openwiki-source-2474212d3cebf96cd7d1f586
+    resource: repo://tests/test_server.py
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:28:02.437Z" }
 ---
 
 # Quickstart
@@ -50,8 +64,8 @@ flowchart LR
     F --> O["files.py, okf.py: an entry as text"]
 ```
 
-- **The command line** (`cli.py`) looks for the project's settings from the current folder upwards, and answers in JSON or, with `--text`, as a model would see it. Its exit code says whether all was done. A rule that speaks against an action has a code of its own. Some commands go beyond the protocol: `sync`, `export` and `problems`.
-- **The MCP server** (`server.py`) is started by the command `agent-memory mcp`. It offers the questions as tools, and with `--write` also what an agent may write: to suggest, to dispute, and to say what helped. Whoever starts it says which vendor's model reads the answers, so the model can't.
+- **The command line** (`cli.py`) looks for the project's settings from the current folder upwards, and answers in JSON or, for a question with `--text`, as a model would see it. Its exit code says whether all was done. A rule that speaks against an action has a code of its own. Some commands go beyond the protocol: `sync`, `export` and `problems`.
+- **The MCP server** (`server.py`) is started by the command `agent-memory mcp`. It offers the questions as tools, and with `--write` also what an agent may write: to suggest, to dispute, and to say what helped. A tool that needs a part which is switched off is missing. Whoever starts it says which vendor's model reads the answers, so the model can't.
 - **A call never raises an error.** An answer has a field `problem`, and a store that could not look says so there. Inside, a refusal is the exception `Refused`, which `call` in `store.py` turns into an answer.
 
 ## Words that the code uses

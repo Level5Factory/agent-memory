@@ -11,13 +11,17 @@ links:
     to: concepts-entries
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T03:03:23.949Z
+    at: 2026-12-23T03:28:02.437Z
 sources:
   - id: openwiki-source-d33b46f79a95551eaffbd57a
     resource: repo://src/agent_memory/files.py
   - id: openwiki-source-ae5a0d5318e70fe275a81a5c
     resource: repo://src/agent_memory/folder.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" }
+  - id: openwiki-source-1c00d5f511d5cb38001fb803
+    resource: repo://src/agent_memory/okf.py
+  - id: openwiki-source-ccf9caae193a48cd9ca1c1bd
+    resource: repo://src/agent_memory/store.py
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:28:02.437Z" }
 ---
 
 # The folder and its index
@@ -30,7 +34,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" 
 2. `_alone` waits up to 20 seconds for other processes. The lock is a file of its own, because the index may be deleted at any time.
 3. `_index` opens the index, or builds a new one.
 4. `_finish` carries out what a killed program has left undone.
-5. `_refresh` compares the time and size of each file with the index, and reads again only those that differ.
+5. `_refresh` compares the time and size of each file with the index, and reads the entries again whose files differ.
 6. Then the call itself runs.
 
 ## Entries as files
@@ -40,12 +44,12 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" 
 - What OKF has a field for goes there, and the rest under names that start with `x-agent-memory-`.
 - Every value is written as JSON, which is valid YAML. Read is only that, and the plain words and dates that a person would type. Any other line is an error that names it, and never a guess.
 - Somebody who edits a file may change OKF's `status` and not know ours. If the two don't fit together, OKF's fields count. If the file names a later day for its last change than for its confirmation, it is no longer confirmed. An edit by hand that leaves that day as it was goes unnoticed.
-- `write` reads its own text again. If the entry doesn't come back as it was, it isn't written.
-- A name that is nearly one of memory's own fields is an error too. If `x-agent-memory-local-only` with a wrong letter were passed over, a hosted model could see the entry. Any other unknown field is kept as it is.
+- `write` reads its own text again, with the ends of the lines as on Linux. If the entry doesn't come back as it was, it isn't written.
+- A name that is nearly one of memory's own fields is an error too. If `x-agent-memory-local-only` with a wrong letter were passed over, a hosted model could see the entry. Any other unknown field is kept as it is. In what a rule looks for, an unknown one is an error, because the rule could match more than it should.
 
 ## What can't be read
 
-One bad file doesn't stop the others, unless its name isn't even UTF-8. The index keeps it with the reason and treats it with care: it counts as local only, since nobody knows, and as a rule, unless it says clearly that it is something else. Then `preflight` answers `not checked`. Answers count such files, and the command `problems` names them. The same holds for a link, a folder in a folder, and a file whose entry was purged. If two files have the same id, neither is read.
+One bad entry doesn't stop the others, unless its name isn't even UTF-8. The index keeps it with the reason and treats it with care: it counts as local only, since nobody knows, and as a rule, unless it is a log or says clearly that it is something else. Then `preflight` answers `not checked`. `recall`, `standing` and `get` say how many such files there are, and the command `problems` names them. The same holds for a link, a folder in a folder, and a file whose entry was purged. If two entries have the same id, neither is read.
 
 ## A change is whole or not at all
 
@@ -53,7 +57,7 @@ One bad file doesn't stop the others, unless its name isn't even UTF-8. The inde
 
 ## The index
 
-It is SQLite, with `fts5` for the words, and it holds all that a call has to look up without opening every file. If its version or its tables aren't what this package makes, it is built again. A foreign one could have a trigger that hides a rule. One that can't even be opened is built again too. If the damage only shows later in a call, the call says so and deletes the index, and the next one builds a new one. Lost are only the counts of use, because the files don't have them.
+It is SQLite, with `fts5` for the words, and it holds all that a call has to look up without opening every file. If its version or its tables aren't what this package makes, it is built again. A foreign one could have a trigger that hides a rule. One that is too damaged to be opened is built again too. If the damage only shows later in a call, the call says so and deletes the index, and the next one builds a new one. Lost are only the counts of use, because the files don't have them.
 
 Two things in it are for the sake of a purge. SQLite overwrites what it deletes, and the search is built anew once a file is gone, so that no words of it are left there.
 

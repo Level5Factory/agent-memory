@@ -26,6 +26,12 @@ Use the commands on that page only if the review approved a change and the workf
 
 Every review costs money. So keep the description short and true, mend everything that a review names in one push, and don't push for remarks that are not in the way.
 
+## Wiki
+
+[`openwiki/`](openwiki/quickstart.md) says how the code works now, for whoever changes it. Change it only with `tools/wiki.py` of common-agent-infrastructure-operations, as [its guide](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/documentation.md#keep-the-wiki-true) says. Run `wiki.py due` once a week or after a larger change, not after each pull request. It says whether an update is worth it, and what to do then.
+
+OpenWiki writes the section below. Where it asks for the narrowest validation, that is meant for the time while you work. Before you say that work is done, all the commands above have to pass.
+
 <!-- OPENWIKI:START -->
 
 ## OpenWiki

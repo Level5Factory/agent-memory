@@ -11,16 +11,28 @@ links:
     to: components-folder
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T03:03:23.949Z
+    at: 2026-12-23T03:28:02.437Z
 sources:
   - id: openwiki-source-cd9ba4e69e55e460553a85cc
     resource: repo://.github/workflows/checks.yml
   - id: openwiki-source-31851da5992a358177de6f42
     resource: repo://bench/__main__.py
+  - id: openwiki-source-e62f355cdcfabf891f3a36b0
+    resource: repo://bench/histories.py
+  - id: openwiki-source-e76b88236479fdb5efa69d6e
+    resource: repo://bench/model.py
   - id: openwiki-source-5b679d8d3afb1890033d6f94
     resource: repo://bench/run.py
+  - id: openwiki-source-f034207936af6a0ad378001a
+    resource: repo://bench/ways.py
+  - id: openwiki-source-05ccef8d4cf1698187f20464
+    resource: repo://pyproject.toml
+  - id: openwiki-source-2bae37f186b8d506a5684d08
+    resource: repo://src/agent_memory/api.py
   - id: openwiki-source-05e8c15ccfaff415cc8b0a42
     resource: repo://src/agent_memory/contract.py
+  - id: openwiki-source-ae5a0d5318e70fe275a81a5c
+    resource: repo://src/agent_memory/folder.py
   - id: openwiki-source-5a85a51e4733099e9cec3f27
     resource: repo://tests/test_contract.py
   - id: openwiki-source-a5cbb26c1a03a74a0761eccd
@@ -29,12 +41,12 @@ sources:
     resource: repo://tests/test_layers.py
   - id: openwiki-source-34f19409acce27bb03b9d119
     resource: repo://tests/test_limits.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:28:02.437Z" }
 ---
 
 # Changing the code
 
-[AGENTS.md](../../AGENTS.md) has the rules and the commands to run, and says how a pull request is reviewed and merged. Beside the tests of each part, three kinds of test hold what the documents promise, and a judge measures whether a memory helps.
+[AGENTS.md](../../AGENTS.md) has the rules and the commands to run. It also says how a pull request is reviewed and merged, and how this wiki is kept up to date. Beside the tests of each part, three kinds of test hold what the documents promise, and a judge measures whether a memory helps.
 
 ## The contract
 
@@ -46,7 +58,7 @@ A rule on who may see or change what belongs into `Store`, and then holds for ev
 
 ## The layers
 
-The table *Layers* in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#layers) is read by `tests/test_layers.py`. A part may import only parts above it and the standard library. A new file needs a row in the right place. The same test looks that importing the package starts no process, no thread and no connection.
+The table *Layers* in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#layers) is read by `tests/test_layers.py`. A part may import only parts above it and the standard library. A new file needs a row in the right place. The same file tests that importing the package starts no process, no thread and no connection.
 
 ## The limits
 
@@ -59,7 +71,7 @@ The table *Layers* in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#layers) 
 | `stable_share` | How much of a text stays the same if something changes, from its start on |
 | `right_share` | How many of the judge's questions have all that their answer needs in a recall |
 
-A number that gets worse fails the test. So does one that gets better by more than 2%, or by more than 0.02 if it is a share, until the better number is in the file. So what was won once stays, and nobody saves tokens by finding less without anybody noticing. `pytest tests/test_limits.py -rA` shows each number.
+A number that gets worse fails the test. So does one that gets better by more than 2%, or by more than 0.02 if it is a share, until the better number is in the file. So what was won once stays, and nobody saves tokens by finding less without anybody noticing. `pytest tests/test_limits.py -rA` shows the numbers.
 
 ## The judge
 

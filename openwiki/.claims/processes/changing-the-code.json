@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a4695dd5503b0bcf549a748627c69e5559e3c566ca38b5d68882a7eac8b14092",
+  "pageVersion": "sha256:0d8a637ff9c5c477dcf44f5667c596e78b795fb19feeecee4a8266efac66eacc",
   "claims": [
     {
-      "id": "claim_e8d94daf7e1b429f87917fbeca76e19d",
+      "id": "claim_53d6dd50b85641f1b3fec7c532c63274",
       "statement": "Each function marked with promise is a case of the contract with its docstring as the promise, and failures runs all of them without a test runner.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_72798064c4e54bb78edb354656509b80",
+      "id": "claim_521b7c1cce0d4a6590b7ee691c353567",
       "statement": "There is at least one planted fault for each promise, and its case has to notice each of them.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_3114768011e24555a49ee158aeeae493",
+      "id": "claim_44c86d98db944bf3bdb6b41281d7d6fe",
       "statement": "The store in a folder is run through the same cases.",
       "evidence": [
         {
@@ -33,8 +33,8 @@
       ]
     },
     {
-      "id": "claim_6d0af042b2fd4f1da9e9cf808b79546c",
-      "statement": "A part may import only the standard library and the parts above it in the table of layers, and each file needs a row there.",
+      "id": "claim_863c6be42bae423388181fa6ec8b5f60",
+      "statement": "A part may import only the standard library and the parts above it in the table of layers, and each file but __init__ and __main__ needs a row there.",
       "evidence": [
         {
           "resource": "repo://tests/test_layers.py#L12-L17",
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "id": "claim_cfb8f4335fd04ece8d1e84bb32651dba",
+      "id": "claim_c01bc0dd57f1421b822c419a0b9ee165",
       "statement": "Importing the package starts no process, thread or connection.",
       "evidence": [
         {
@@ -57,7 +57,7 @@
       ]
     },
     {
-      "id": "claim_486c9bd2ba254ce282304fd3c7e15050",
+      "id": "claim_0593d554b05147cd8dff5f2ddbd3349d",
       "statement": "A number in limits.toml that gets worse fails the test, and so does one that gets better by more than 2%, or by more than 0.02 if it is a share.",
       "evidence": [
         {
@@ -71,7 +71,7 @@
       ]
     },
     {
-      "id": "claim_cb1835c02c37463ead22fc6a9f23ce66",
+      "id": "claim_a1d4c68575914c9388687d42fc561d1d",
       "statement": "By default the judge uses a reader that draws the right conclusion from what it got, so a wrong answer means that something was missing there.",
       "evidence": [
         {
@@ -85,7 +85,7 @@
       ]
     },
     {
-      "id": "claim_76f32c6d3d674ad0b6f27635f9afb8e5",
+      "id": "claim_e848ab2941d74feab8c7cfbdd5182cc3",
       "statement": "Nothing is sent to a real model without a price and a limit that allows the estimate.",
       "evidence": [
         {
@@ -95,7 +95,7 @@
       ]
     },
     {
-      "id": "claim_38f14e3adf164307929fc42bba3ef233",
+      "id": "claim_849c7ed6ae4d4683bd0f6f059d2358b5",
       "statement": "A difference counts only with three histories, with three runs of a real model, and if it is larger than what separates one of them from another.",
       "evidence": [
         {
@@ -109,18 +109,182 @@
       ]
     },
     {
-      "id": "claim_66a5b8cc4ad94b2ea034d40d82acc9c0",
-      "statement": "The checks run on Linux and Windows with Python 3.11 and 3.13.",
+      "id": "claim_7d50ad4ca3a0437a8861b3c123cacbf7",
+      "statement": "The tests run on Linux and Windows with Python 3.11 and 3.13.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/checks.yml#L24-L34",
           "version": "repo-lines-v1:sha256:0274c6b7d93f6db25f648d95edbef4e6575c90554fdc31f3fcb70b92f7c5139f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4MmIzMWRiY2E5MmY1YzQ1NDFiYWI2YmE2MGE5YzkyMDkxOTFhZGNjODBjYmQ4ZTZlOGY3YjViNWIwNTRlOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4MmMwOGVjOGZlM2Y4NjFkZTY1MjY0MTMxNmY5MjFmZmE4NzZhNGUzYTQ5MjRlZGI2YzA4Nzg4NjZmYjAxYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiMjU3NjUzYWIwZDU5MjA3N2Y5NTM0MWEwNzJkNmQ4MjAwMTM0ZmNjZDJhMTVhZTRiYTRhMGJmYWQyZmI1ZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwM2Y2ZTQzMGY4YTU3ZjI0MjZjMWU5OTI5YzNjMWYyMzYzZTJjYWQ4NzMwNDVkZjJlMmQ1NTY5MWZjODNjMzUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_6587b67dc5fe4051acffe56d74589a8f",
+      "statement": "INTERFACE is the version of the calls and promises, and not that of the package.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/api.py#L24-L24",
+          "version": "repo-lines-v1:sha256:b702c0db2e0cebd5ca32769153557dc778440d67003c59f47e0d7a56a82d831a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjcwMmMwZGIyZTBjZWJkNWNhMzI3NjkxNTM1NTdkYzc3ODQ0MGQ2NzAwM2M1OWY0N2UwZDdhNTZhODJkODMxYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjcwMmMwZGIyZTBjZWJkNWNhMzI3NjkxNTM1NTdkYzc3ODQ0MGQ2NzAwM2M1OWY0N2UwZDdhNTZhODJkODMxYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA5NWQ4Nzc4Y2QyMzViYmFlMWNlMDM1Zjc3NTc2YjMzMWQ5ZjFjYWZjMjIyNDRiZDc3Mjg5MTBiYThlMDI3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGNmZGFlYjgyYTdlZmMwNjkzNGJmYTVlZjE5NWEwOTkxYTQxNWU5YTkyNWZlNzcxNTIzNjVlOTkzZTU5ODZlYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1567595ea3fe44b7ab2729ca217cf479",
+      "statement": "fixed_chars measures the tools, the instructions and what standing adds to its texts.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_limits.py#L85-L92",
+          "version": "repo-lines-v1:sha256:bdbbe2f10dc58c8d0bb28096e69669f2e9c2d8922bd5154c348863e4bcdbb90a:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDIxNGYyMjBiMWFjMjdjYmM1YzVlYmQwNWNkYjA1YzJkMDcwNDBhY2ExMTlmNmU3MjA4ZDYyZGM0OTlkMjgzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWRkYWFhZjU0NjY2OWFmNmMzMmZjOTAzZTBiNWExYmMzMDIwMDVjYjI0ZjM4OTg2NzBiMjQ5YzZiZTNjYmY2ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjAzN2M4ODI5Y2U0ZjdhMjBhZDI3ZTZjNjkyMDdmMDY0ZTNjY2IxMmM5MDMzNDI2ZGJlYjBmNGM2Yjc0ZTg2YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b013669c62ab4f6b81d9bdca178a86ab",
+      "statement": "step_chars measures what an answer has beside what the entries say.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_limits.py#L63-L69",
+          "version": "repo-lines-v1:sha256:11ba4740f556af733aea8ce12575c93ff4979d8df7265e9d9f96ea8da6f40950:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU1YjQwNDc4YzE2NzhlNmJiZGJlNzg5MWZmZjhjYWZhYjAzMjFhNjExNDVmZjM3NWQwMTQzZTk5MDVhMWE1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGViZDdjNWFjN2E0YmJiYmZkOTAyMmNhMTQyOTg5MmY5OThjMjk2OGY2NTY2ZGQ3ODU5ZDBhOWM4OTZjYTNiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjRjZWRmNzkzZDVkNjNmODI5MDI5MTE4Y2E2NzAzMDU1OTE2NWFmY2RjMDk5M2IyZmE2NjMxOThmYWRhOThlZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ4ZTY3MzU1M2E3ZGFhYzI4YzA5NjY0NWRiZDY5MjU2NDQyMTI5ZmRhYzNmNjE0YTgwY2Q3Y2M4ZDQ2OThjYSJ9"
+        },
+        {
+          "resource": "repo://tests/test_limits.py#L95-L105",
+          "version": "repo-lines-v1:sha256:0979e1b59a65164b3cb87144ec93b9dbe8c0c9fb9a7c55400c0a96843a937216:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NWYwODNkOWYzMjE2NWRjYWM5OTI1YTEyNDZlN2RiZDg1NGVlZGE2NjY3NTY3NjIxZjg0N2Y0Njg0MTVkODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhZTQyMDU3MzYzMDI1ZjBjOTUwMjVlODc3NWJkZjg3NDBiOTk0NDNkMmMwOGZmZTFkMWM1MWEyMDQxOWJkNzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_be910d996f0a4d18ad58e15eafdf8bf1",
+      "statement": "stable_share measures how much of standing and of the tools is the same from the start on after a change.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_limits.py#L108-L117",
+          "version": "repo-lines-v1:sha256:254a6b64fddc31460a98fcd55e247d802e7d2cc89c918c05249d3979ffa2d9b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5OTdkMzFhZmE3NGE5MmQ4ODk1ZjYzYmJjZDYyNDI2M2U1M2IxNDgyYmE1MDIxMDhmYjJmNjc5YjYxNzA2MmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhM2Y3ZTczMDdkZWI5NWEyMTgyYmU5MDJmMmRmYzIxOGE4MjQ0NWZmYjVhM2VjMzc5NWQ3NGIzYjczYmY1ZmIifQ"
+        },
+        {
+          "resource": "repo://tests/test_limits.py#L80-L82",
+          "version": "repo-lines-v1:sha256:fdda0882cbb9c32ad177ecb6f6c93a2cc263b85c53eb5040669153b201aa1e2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjExYzViZmUwMDA4MGE3NDgwNTYyNzAxYTAyNDYzMWY0MmE5NzNiMmY2MzYzMDg4OGFiNWY5NWIzNzViY2EwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M4MzQyOGYwYmU5N2Y3NzAxOTcwY2I0M2ExYmY1ZjI5NTUyODExODQ5ZGU0NTI0MDNjZjBlYmYwMDQ5NWU3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzc1OGIwZWQ4NzE3MzU0OTM3MTU2NGZlZjBiMjE5ZTg2NWYyNTkzZmNhNDIyZDk4NTAwYWIxZjFiYjgwMzkyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWY1ZTg4OTliODgxMTM5NTllZmY4NzczZmRmZWFiYTk0NzMwMjlkZDk3NmQ3ODQwYTgxNzdmNWZlYTJmMTY0NyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_04ce65009edc45b4838a940c0194a3d5",
+      "statement": "right_share measures how many of the judge's questions are answered from what a recall gives.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_limits.py#L120-L136",
+          "version": "repo-lines-v1:sha256:9c5a970a1ab3fda2fe306687099034700c10da9fb26de606d78190c9efc0e7f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YjFiMzY4NTMzODkwODc4NzA0ZjBkNmUwYjljNTdlNzhmOGZlMDFjNDRlYjUxNmE3MTFmNDM1ZTY5ODcyZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNWY4NjFmNjAxMDM5NDVhMDgxOTQyN2EwNmI4MDFjMjEzOTdmMDhhMjhiZTZlN2U2MmQ2NDIyOTkxMWExOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMjExMGUyOTE5YTE2MTdlYzQxMGRmZTYyZmJkODBiYmI5NzZkNmMwODhjN2FjYmM0ZTMyMjZkZjU4M2FjNjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8426f54d49f74697a5f56fae94bbbd73",
+      "statement": "The test of the limits prints the numbers with their limits.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_limits.py#L145-L149",
+          "version": "repo-lines-v1:sha256:59b326f10a4c679775415e1788db6d682b00b3454224631fc593a8caabec9326:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWJhZWIzMTIxYmRjMTRjOTU5Y2RiOWQ5NDM4ZTg3YmUyNTZlYjgzNmZlZDA3MDM5N2YyNTAyYTFmZWUzNzczYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGUyODg3OWY1NTE0YjNjMWRlMWE3MjM0Nzc5Mjc4ODE4ODM0ZjUyNzk3OWVkMTRhYTI3Y2MyNDU4YTBiMTdiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2JiYzk3ZmYzYzExZGNhNTA1Yzc2MWFkMDcyMGFhZDM0M2Q5N2M2MjYwOWY0MmIxN2M3NzU4MjE1YTk4YTFjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODhhNDQ0NzFhNzc3YjcyNGI4ZGZkZjBlNjA5NWJkYzk5MGQxYmNkMjllM2MxYzliN2E1OTE2YzRhNDQ5ZWQyNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c167ae84b1194b56a2b5845497fb82ef",
+      "statement": "The judge compares a memory with no memory, the full history and keyword search over the raw text.",
+      "evidence": [
+        {
+          "resource": "repo://bench/ways.py#L101-L101",
+          "version": "repo-lines-v1:sha256:6ee71f365a6b671fdb54a4af2145bef51cefc2b69cca638616d5a1e16c6d9aef:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVlNzFmMzY1YTZiNjcxZmRiNTRhNGFmMjE0NWJlZjUxY2VmYzJiNjljY2E2Mzg2MTZkNWExZTE2YzZkOWFlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVlNzFmMzY1YTZiNjcxZmRiNTRhNGFmMjE0NWJlZjUxY2VmYzJiNjljY2E2Mzg2MTZkNWExZTE2YzZkOWFlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgwYmI4MTliYTQ4ZjAyM2FjODczMzYyNzI5NDU1MmNiYjI1NmM5ZDA2MzllNmQ2Y2I3OGMwZmJlMDY2Y2U2OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNkZTA2NmNmZmI2NTE1MGZjOTBkYWNmMjZjMjMwNzA2NzQ4Zjk5ZTMxYmEyZjM0ZDRjNmQ4MWY3ZTQ5YjkwYiJ9"
+        },
+        {
+          "resource": "repo://bench/ways.py#L24-L25",
+          "version": "repo-lines-v1:sha256:6d34f722fb20a00aa2b9c11f58ea47c133fa34d01a133b27bdd03d4ccca3bebe:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFmNmY5YWZkOGQwOWEwY2JmZTBlZjlhMjM1NzIxNjgyYmY0ZGZmMmVmY2M3N2U1YzFmZGY3NGRmNzZiNmI2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJhYWRhMTU3OTMwYWU4ZTY3MjQ1NDkxMTU0NDAzODI4MjE4M2UxNmE5Mzk3ZmNkYmZmN2YyZGI0ODhlN2NlNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU5ZGMzOTIzYWI5YjUzNTg4M2M0NmU1OWU1NzNkYzk5ZjA4OTJmMGJhM2RmMTU5YmEzNDJhYzllYmVjMGRkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjI1YjkzODRmMWIyNmQ4MzhmNGQ5N2Y4OTJmMjdjOWJhNmEwZGUwN2EzMjNjNjlhMTIxZWNiZTE5YWE1ZWNiMCJ9"
+        },
+        {
+          "resource": "repo://bench/ways.py#L34-L35",
+          "version": "repo-lines-v1:sha256:63252a48b30320e1302cfd59873b3cee90de82da5eaded0d21643801f7c4956f:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTMyYjg2MDQ3NjRmNGI1YzdmMTY1MmM4MjA4YWFjYmMyZjY1MTZmNDUxNDMyNmRhYzNiMWQ4OTU1M2Y5YzQ0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTJjZjI2NDYzNmUxMDE3ODEwYWI4YWQ3MWM1NmMwZjdjZTc5ZDNhODg5MDhlNmU1OTViMTJjYjg1NTI2MmY5YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGRiMTQ5MzU1ZTdmNjY1ZWI1ZjQxMzgxZTFkZmFhYjMyNDk1MTI4YzEwOWU5MjI5ZmZmODIyMGU4ZTNmYjg4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTJhZWU4ZGI3MWU0ZTI2ZmE5YzA3MWMyMzc4NmNjZjg1Zjk2Y2IxODU2MDJhMDhmZTk0ZDczNDA5MzQ2YWMzOCJ9"
+        },
+        {
+          "resource": "repo://bench/ways.py#L44-L45",
+          "version": "repo-lines-v1:sha256:bb1fb216d720abe01bacebe5e3c7e22c67700e4cf1d68cab7597f4d09f18bb69:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTc2MTg2MzA5Mjc2OTJjNjg2NGUxMzZkOWI2MmY2NDA4NjhkMzZlM2IyNmRmZDlhNWFkNDk5Mzc0ODNlOTc3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjFlMGY1NTlmMjU1OWM2OGE5ZDQ5N2VlNzkyZGM2MzViNjA1YTlhYjJiNTNhNTdlOWJiN2NmOWViYjUzZDk4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGMzNjJmNjllNzQxZDQzZDYwZDYyNDVmY2YyM2EzYzY4MzQ0ZTgyNDBlYjQ3ZTBlNGJjZDc2OTE3YThiNTAwNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM0Zjg5YmFjMjNhNmMxOGJkNzllYjZmMGFiZmY3NGQzYzYxZGZmMWUyN2I4YjJlMmY5Nzg4Zjk0MDNkYWI0OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4cb36ca1bc90420ea4259badbeaf5abe",
+      "statement": "The histories are made up, with facts that change, are told late or are put right, and with the right answer for every date.",
+      "evidence": [
+        {
+          "resource": "repo://bench/histories.py#L1-L6",
+          "version": "repo-lines-v1:sha256:f8293190aa1cf882500e9195dd1ab1cd4267c33d4b5863101d9c74f2466b9f29:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDcwMzdiNDllNTM1YzVhN2JhZTE5OWQ3ZjhjYjA2YzhhZmMxNzFkYWUyNjBiNWU1NWE3NGVmMmE5ODgwYmEwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWM0NGY4NDMyNjEyYTFhMGUwMzEwYTAyNzhmMTFmNDUzYzE2ZGE4M2RhNzgwYTMzYTEwYjEwNTNjNGU3NDMyMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_577b0a5c725b4d82b16b2cf7fe3bf127",
+      "statement": "A real model is any program that reads a prompt and prints an answer.",
+      "evidence": [
+        {
+          "resource": "repo://bench/model.py#L99-L108",
+          "version": "repo-lines-v1:sha256:cb9df34045cfadf9116b39236a0f0f10d1cedaf43817a583875edfdca5f28f36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlYTdhZjM5MDU3MDI0NTcwZTE0MzM2NTcyOWJiNGM1NTZlZDE3ZTdhZGVlOGVmYmI1Y2RkY2JiODdmMDhiNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMGQxYTY1MWJmYTc3ZTI4MzY1ZGI0OWFhODA3NWY3ZDBmMjIyZjQ3YThhY2M4NDk1ZmM2YmY4YmJiOTQwZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhMTUxOTZiMjA5OGM3N2VjMThiZmNmZWYxY2EwMmUyYzU3ZmI2ODA4YmI4NjE0NmVjOTYyZjIzMTFmOWNhMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiZjA1ZTIzNWE3Mjc5YmJmMDM0YTJiOTNkNmZiMTJkYjI1MGY3MmM4NTYzMzk1Mzc1NDY1Nzg4ZTBmOTFjNDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ae0c309b72464c90817c285639ed032a",
+      "statement": "The answers of a real model are saved, and only questions without a saved one are sent.",
+      "evidence": [
+        {
+          "resource": "repo://bench/model.py#L52-L57",
+          "version": "repo-lines-v1:sha256:34179217b7462265e761cc50593c4dc3f7bc94d34cbbbe01bbe788826bc622f2:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmJhMDJjYTM4NDc2ZGU5NWRkOTJiNzI5OWIwNDg2ZTA2ZmY5Mjg1ZmZiYjI3NmRjODBjZDczYjQzMGYwNjIwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQzOTVkYzVmMjdiYzRkNTNiMDhkZTBlYmY4NmNjODM4YmU0NWZkY2NkYjg1MjI5MjkyNzVmYzcxYmU1OTMyMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmNiZjQ2ODEwODU5NzAyYmMzNGQ5MDAwOWYwZmFmMThlMGVhMjVhZmJiNDc0N2E2MjYxZWExYWYyOGNjMDgxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmJmZWM2Nzc0NmZiODc4NGM2ZGI4ZTViODQwZGM1NTNlOThmMWM0MzM4Y2Y4NDkyNGZiYWNmMTRmMTY1MWFmMyJ9"
+        },
+        {
+          "resource": "repo://bench/model.py#L88-L97",
+          "version": "repo-lines-v1:sha256:0492795f1506307ac38fede20c189bbdff91b602bf6844d0a1c0947dbab2b789:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1M2ZjMTAxNWQ0MTU1N2U5YjA5NmZlODJiMjk1NmZkZGRlZGUwYmM0ZWYzYjY3YmRkOGZmZWQxZTNiYmFjZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YmFlYjc1ZTU5YmE3MDFkODlhNmVkOWUwZTI1ZTRiZTcyNmNhYjAyMTk1OWIzNWYzZmM3ZjMwODljM2U2OWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MGU0MDk4ODU3ZmY0YWE2MmEwZjgwYzllZDgyNGI2Zjg2Yjc4ZjYzMjRmNjZlYmQ3ODA0ZmY5MTUzZDljZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzMmY0ZWM5ZjM3NjkzMjUzMDIzM2MwMjAwMGYxMTVlMWViMDdmOWM0NTJmNGRhMmFmOWQ2YThiNTJhNGNlNDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a4e6f8d3a0448518d834dc28119ec5e",
+      "statement": "On Windows, a file that another program has open can't be replaced, so that is tried again.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L635-L642",
+          "version": "repo-lines-v1:sha256:0a6887d8f4a52e4e30041baa6d5f0af89e2fd1effb4bcd4de15bc05fd68690b4:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFkODU1YjBmYmIyZDU1YTU2OGEyY2NkNWRiYWIyY2JkNTk0OWE2Yjg5ZmU5N2M0YjVkM2YwZTQxNDQ5ZDkzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDcxNThlMjZjMzVhNDVkMjQ1ZjA4NjJmZjhlZDRhNmZiY2MyMmJhYmM0ZTU0NjFhY2ZjZmMzNGJjMzE0NWQ2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWNmYzc3NTMwNjU5NTM2OTc4Y2YyZjFmZTkwZTAzNTdhMjg0NTdmNzVjNGZmZDYzYzhkOTQ3MGE5MDkyYzRlNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDdmZmRmNDYyNDczMDhlZTQ2MzIwZDJmN2VjZDBlMjdhNjViYTQ0YmM3MDNlMDAwYjk4ZDFjMDAzOGMxMTAzYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f5ac90c00f644867b8e2bc66656f80f2",
+      "statement": "tests/test_layers.py reads the table Layers in docs/ARCHITECTURE.md.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_layers.py#L14-L17",
+          "version": "repo-lines-v1:sha256:86e897429ef5838bb1436c8b5559b493904966d9e809043c4a30c5df0e376d30:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGMwNjcyMGM3YWM4YzZjY2JmNWIxODQyY2JhMWEwYjlmZGFlNDY0ODU1ZDZkMGFlNzU0ZTBkNjJmZjFlZGQ0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDAzMDE1OGY2NmQ4MjU5ODliMzJjZTdkNTg2Mjk0YzRjNGU2MmJkYzUxNzhmMmM4N2M0OWQyZTcyY2EwNDBjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDg1NTE2MGFmYTEzNTZiYTY5MTc5YjA3MTk0YWM1OTkwMzRlNzVmYWU2ZDA4MWNmOWYzMjRmNWVjYjNlYjQ3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY0YzJlMDA3NGM4NjE5ODkzNTA3MTBkOTUwZDU5MzgzMDlkZTBmYjZmYzYzYzg4Mzk2M2ZlZmFhMmM5MGVjMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_39888cfbce1842198f3a9aaecdcfe0ba",
+      "statement": "Python 3.11 is the oldest version that is supported.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L10-L10",
+          "version": "repo-lines-v1:sha256:baae3b1ff1baf861ce10a5212ecf3c6a1eaf5c45d84edb4ff32070e5cae394cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFhZTNiMWZmMWJhZjg2MWNlMTBhNTIxMmVjZjNjNmExZWFmNWM0NWQ4NGVkYjRmZjMyMDcwZTVjYWUzOTRjYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFhZTNiMWZmMWJhZjg2MWNlMTBhNTIxMmVjZjNjNmExZWFmNWM0NWQ4NGVkYjRmZjMyMDcwZTVjYWUzOTRjYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTczYTU4YmRhZTBiNzg1MWM1M2ExZDY2ZDVlM2Q0MmFlZTQwODdjYzFjNTlkZWU4MmE5ZDYxODQ2MzRmYzIyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmZmOGVjNDBmYWZlM2JiNDMwODhhYzJhNTFlZjlhNzg1MDE3ZWY4YmE2NWVlMjg4YTc2MjYyYTI5MzNiYjZiNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1382f4673c7e4cacade5d08d19097515",
+      "statement": "--store names a memory for the judge by its module and its name there.",
+      "evidence": [
+        {
+          "resource": "repo://bench/__main__.py#L118-L123",
+          "version": "repo-lines-v1:sha256:d5fa68ec8c6b1959972269138472cbdc0fd6aa60c419d0a87d1d50c01be634aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ1YmRiMGE4NTgwNDc3MGQwZGJjZTFjYjRjZGRmYzBkNTA0NTZiZmZjYzZhNzY3YjExYjhkNGExZTkzZDAxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTcxNWU3MjY5NGFiMjViMDMwMDg3NWEyMjgxODA3YjA0MDE2YWMwNjBhNDkxODI1ZDY4NzIyM2JmZTQ3YTcwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjM3MjYyODdhY2ZlMjE4NDhhZTRlMDFkMDMxZTBmYTM3NTEzMDI0ZDA5NjhkNDRiM2JkYjg5MjA2YTU0OWFmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWUyNWZkNGYyOGFjNDVkNTdhMjI3MDFiMjlkMWI5ZDY1ZDc4NTQ0NDViNTZlNjA4OTdmNDg1ZGFlMWMzZTUzZCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T03:03:23.949Z"
+    "at": "2026-12-23T03:28:02.437Z"
   }
 }

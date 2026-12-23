@@ -9,7 +9,7 @@ links:
     to: concepts-entries
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T03:03:23.949Z
+    at: 2026-12-23T03:28:02.437Z
 sources:
   - id: openwiki-source-2bae37f186b8d506a5684d08
     resource: repo://src/agent_memory/api.py
@@ -25,7 +25,9 @@ sources:
     resource: repo://src/agent_memory/store.py
   - id: openwiki-source-4574ef66fd46215c747a252f
     resource: repo://src/agent_memory/wire.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:03:23.949Z" }
+  - id: openwiki-source-34f19409acce27bb03b9d119
+    resource: repo://tests/test_limits.py
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-23T03:28:02.437Z" }
 ---
 
 # What a reader gets
@@ -45,10 +47,10 @@ Every question names its `Reader`. `HERE` is a person or a model on this machine
 
 For a hosted model, an entry is hidden if it is local only, if it cites a hidden one, or if nobody can read its file and so nobody knows. The model must not learn which entries these are or what they say, and this takes more than leaving them out:
 
-- `_view` takes the ids of hidden entries out of the ones that it shows.
+- `_view` takes the ids of hidden entries out of what an entry says that it replaces, and that replaced it.
 - A search counts no words of hidden entries. So the order of an answer says nothing about them.
 - Three things it does get to know. `problem` says how many files can't be read. `partial` says that something is hidden, whatever the question was. `preflight` obeys a hidden rule: the answer can be `deny` with no rule to show for it, because a rule that is passed over in silence would be worse.
-- An error says in `why` what anybody may read, and in `about` what only somebody on this machine may, such as the name of a file.
+- An error says in `why` what anybody may read, and in `about` what only somebody on this machine may, such as where the memory is.
 - Through the MCP server, an agent that names a hidden entry in a write hears the same as for one that doesn't exist.
 
 ## How each call chooses
@@ -68,16 +70,16 @@ The entries that `recall` and `standing` give never take more than the budget, a
 
 ## Prompt caching
 
-A vendor keeps the start of a prompt in its cache and reads it for less, as long as not one sign in it changes. So the same question gets the same text, and what changes comes last:
+A vendor keeps the start of a prompt in its cache and reads it for less, as long as not one sign in it changes. So the same question gets the same text as long as nothing has changed, and what is new comes last:
 
-- What is confirmed for the first time goes to the end of `standing`. What was there stays as it was, until the budget is full, the time of an entry begins or ends, or one is disputed, withdrawn or replaced. One that is confirmed again after a dispute stands where it stood before.
-- The tools of the MCP server depend on the settings alone, not on what is in the memory.
+- What is confirmed for the first time goes to the end of `standing`. What was there stays as it was. That ends, for example, once the budget is full, once the time of an entry begins or ends, or once one is disputed, withdrawn or replaced. One that is confirmed again after a dispute stands where it stood before.
+- The tools of the MCP server depend on the settings and on `--write`, not on what is in the memory.
 - How often an entry was used isn't shown by any of these calls but `explain`.
 
 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#prompt-caching) says where in a prompt each answer belongs. The limits for all this are in `tests/limits.toml`, see [Changing the code](../processes/changing-the-code.md).
 
 ## "Could not look" is not "nothing found"
 
-An answer has a `problem` if memory could not look, or not everywhere, for example because a file can't be read. `left_out` counts what didn't fit into the budget. To a hosted model, `partial` says that some memories may be hidden. `preflight` answers `not checked` as soon as something stops it, and `clear` only means that no rule speaks against the action. Nothing here is a permission.
+An answer has a `problem` if memory could not look. `recall`, `standing` and `get` also have one if a file can't be read, because what is in it is missing. `left_out` counts what didn't fit into the budget. To a hosted model, `partial` says that some memories may be hidden. `preflight` answers `not checked` as soon as something stops it, and `clear` only means that no rule speaks against the action. Nothing here is a permission.
 
 As text for a model, `wire.py` writes these three as sentences at the end of the answer. Only a `clear` stays one word, because there is one before each use of a tool. `shown` in `store.py` writes titles, texts and sources so that they can't be taken for another entry: each line of a text starts with `>`, and signs that a person couldn't see are shown as another one. What can happen to an entry between two questions is on the page [Entries](entries.md).
