@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:a10265bd8e92a13d70c0b6344bd4740f00c2f059e4c95291e0dbb6de04ca7bf8",
+  "claims": [
+    {
+      "id": "claim_6c869178fd5b485abf3ff3ee691a81dd",
+      "statement": "If an entry was changed here and elsewhere, one of the two files is taken whole, and nothing is loaded until somebody has said which.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L295-L327",
+          "version": "repo-lines-v1:sha256:c795df90dca3894da6b3927774f89359c5173f08a10486c37e07ca5f9760574d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4M2UxNGU4NDk5MmE5YWI2MTFjM2E4YmVkZDg5ZWFiYWIzOWQyOGVkOGYyYWU5ZjgzZTNjZGZjZWNlZGFiNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxNjllMTE3MGFhNzZmOWVjZWQ1NzU0N2Y4ZTY2OWVmZjY4ZmZlMzgxNmQ3NjBmNTFkNmNiYzljZWVkYzUxMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyOGEyMWM4NDZlN2FiYjBkYmE2Y2E1OGRhNGQyNjQzMzIxZWYyZDFjY2JjZmNjZTk0NjNkZTE4NjJjYjVlMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YzkxOTVmYWZmYWEyZjI4MjY2YTNiMTAzZGFkMzZkMTUyNmU5YzgzZDBjMTM0MjI4YjNiZDEyNzBlM2EzZTMifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L342-L356",
+          "version": "repo-lines-v1:sha256:30ea178718e9cb14adaed60d39acf821ef162312023be4612f35a58aed172f8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNWY2OWIwN2E5YTJjYmY2NTVjMDNiNmI3MDMzNWNlMTc5NzNiMDFjNmMzYzNjMWYzYzg4MWFiMzkzYmQ5ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3MTJkNTQ1ZjVmNGM4YWY5NTdjMTFlMzE0YTcyODBkNzQ0NjJlMDZiZjg2NmMwNTg2YmEwYjE3YzQyOGU5ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljYzM0NTZkMTkxYzgyMjA5MDJkZTQxNzM2ZDY3MGQxODA3OWYzYWYzNWRlYWZiOWIyMTI5ZTFkN2Q1NmZhN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwM2FlZjlhM2YyY2NmNzNjZTE3MWU1ZDRkNDk4ZWUyNzk1ZmMzMzc5YmY1MjA4MjAwMDZjNzlkNDNlMmIwZTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d087ca768501475896703a746e23d5c9",
+      "statement": "To drop a version that a person has settled, or one with more weight than the version that is kept, takes a person, and the folder is free while they are asked.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L286-L293",
+          "version": "repo-lines-v1:sha256:f370fbb5185371b12bf997237b98a1b67c428796d683d46ab0a03820d3cc25bd:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODNlMGRiM2I4NzZjZjk4MDQzYTI0N2U1MWUwYjlhZjdkMmVlMzNlOGZhNGJhYTBjYzc2M2ZlY2ExZmRjMWNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTI2YzRjNjY5NjMwNDk4NzA1ZWU3NzEzNzY4ZDQ5ZjA0YzA2NmQzMDk3NjI1MTAxNTdmNzUwZGVjMTQxNTJmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTFhODc4NTY2MmEyN2E0ZmJhYjZmMDAyNmIwNTMyYjExMzFlNjM4ZTU3YzI2NjUwOWY1MjY2YjRkZDI2NTZhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmMzNTI1OWIyYmMyOWMwNWNjODQwM2NhZjM0MTNjMTAyZmYzZDkxYTA0NDI0ZmJiMjc4ZmFiMTk2Yzc3NjUyOCJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L316-L327",
+          "version": "repo-lines-v1:sha256:ebcc25d62a3eff67d72685d63136361de0f084e58609df6e25e22dac982fbcd0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmYjdmYjNlOGQ3OWI3NTk1OTgzMTcyYzdlYjhmNmEzOGIwNDMwNDIyMjdjNGFkMTlhYTY1MWQ4MTQ0MWNhNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxNjllMTE3MGFhNzZmOWVjZWQ1NzU0N2Y4ZTY2OWVmZjY4ZmZlMzgxNmQ3NjBmNTFkNmNiYzljZWVkYzUxMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3MjkxNzk2ZmRiMDdhMGZmMDhjMDU2ZGYyZDIwMDljYjBlMDY0MDNkYjFjMzc2NGNiODVkMDZjYmZkNGViNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YzkxOTVmYWZmYWEyZjI4MjY2YTNiMTAzZGFkMzZkMTUyNmU5YzgzZDBjMTM0MjI4YjNiZDEyNzBlM2EzZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_46de9b776d5b4a5b84b8f6f27a180695",
+      "statement": "A file whose id has the mark of a purge on either side is left out of what is saved, and so is one in the memory's folders whose name ends like that of no entry and no log, also if it was committed or is on the branch already.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L358-L366",
+          "version": "repo-lines-v1:sha256:eeb7fb21b5366df585b04b466a71642bd143cfd3eab43457e4058d917c6b5f92:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNjMTUwZjAzN2IyN2YwY2ViY2NmODIwODE5NjhkYjQxZThkNzRkNTMxZDk4ODVjMmEyZmU3MjZjYzdiNTI3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTcwNWM5ZmRjYTc2NTg1ODFjZGQ4NWM2ZGFmNzlhNDIwNzNkNzllZDhiOTRjZWQ3OThjOWM5OGNmY2Q3OTc1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzliOTVkZTVhOTVjMDI1MTZjNWIyM2YzZTY1ZjI5MzkwZDQ2NzYyNzA5OGY1Njg4YjdiN2M3OTI0MmY4OTQ1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjA0NzIxM2NhNWI0MmFkMzAzYjc4NzRiN2ZmNjc0MWY3ODkwNzU5ZDhmOWZkNDQxY2Q2M2Q1MjNiNTAxY2RiZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L424-L434",
+          "version": "repo-lines-v1:sha256:cced824a260d8dc1f1ab988197f782d0b2691a9a453fdde4ffce87c5ea34819f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhOTFiN2EzMjZkYjFmM2EwZWZkNzkzMGI2YzBiMjlmYmYwZWIyY2FmNDM3NzE2OGVkMjJmZTZhMjIzOTQ3N2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkNDQ4ZDQxOWFhNDU1ODUxMjI5ZmFiZTRlODJmOTljNmU0OGNhYjFmMDQxZjFlZDRiYjFmOTk3ZTg1YzM1MWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwYjQ0OTAyMTk3MzEzNTBkNGM1NGIzNTRjMWJlZmQ3NDNkOGZlODVjMDAxNDUwZjQyNDUwNjY3YzUyOTkxZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwNDRmYmFiZTk3NzhkNDY4OTdmMTA0MDc5MzhiNGE0ODY0MjFjNDJkZWIyZWM2YzBmN2U4ZmJjZDkxZDQ3ZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_69e3cf9d37de48d3aac210bc5d570d2f",
+      "statement": "What a sync saves goes out as one commit, on top of the one at the remote if there is one, without older local commits.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L215-L225",
+          "version": "repo-lines-v1:sha256:8e05f4cc68ffebefbb0790c96c50064c653e11ccd9ed79d4c7d924553af5f581:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NjYyNWIzYTM3ZDRhN2U4YjFkMTE0NzhiOGJjNDM5NTEzNDhmMmUzMWU4ZGJhYzg4ZWFjZTY2OTU3MGZkZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczMzk0OTY4NTg1ZjQ0ZTRkMzk5YjMwZDk5ZTYxODE4NDk0NzMxMzFjMzNmMTlkNTA3NTY2Nzc5NTkwOTZlMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkZDRlYmVjY2E1M2FkODM2Yzg1NmI3ODU5NDhkNDczYmU1N2JlYWUyNzIxNzhjODdhYTRkZGVmMDIyNmJhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4M2I0NjAxZDk3NjBhYTg4ZDJmODZhYzE4NzNkYjQ4MGUzNzRmMmRmNTk3MWFlMDhiNmU0NjMyMzZmNmUwYTcifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L368-L370",
+          "version": "repo-lines-v1:sha256:9756ddca7020976d2d8384ef8f9f722502601971944de4f439931822d44a0b17:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg0NTk3MGQ4MTQzZGEzZTViZjhlNjRhYmZkODU5Y2NhZDgzODU4ZGQ2NzhiNDY0NzUwY2E3NDJkYzJiYzVhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmIyNmE0NWQ2YzE3NjI0YjgxZTc5YjQ2ODM0ZWNlZTU5YTFhMTExMjIxMDZkNTc4YTdhN2YxYzNlN2RkYTk0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGI0NWQ1OWNjZDFlMmI5YjhhODdkMWU1YTA0MTBlMGFiMjMyZDk5ZDUxMTVjNzYyYTliOTc2MjhkOTY2Mzc1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjc4MTljZTk2N2E5YzA5YzIzNDM0NDMzMTBmMzc4MjZmNjU0ZGJkOWJiMmU2MGMzMjg5N2MxYTBiZjBjYWJlZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_83f369b4c8d947faad2a640569986ca0",
+      "statement": "A link or a file outside of the memory's folders in the branch, and a secret in what would be sent, stop a sync before anything is pushed.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L227-L252",
+          "version": "repo-lines-v1:sha256:692c6fe651594245dbf786fe1caef66eb42b490de78c5c2925fc11c7ae334c1e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmOGRkZDc4Y2VkNDYzZTY1ZTI1NTJjZTYyN2U0OWNhNzhlYTQ2NDk1NmU2MzM2MWZmMTU5MGVjZTgzMjM0NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5OGU4ZTU3Njc2MjhlYmM1MzQ0N2I0MGM3NjJiZWM2MmJkNzhiYzNkYjgwZGY5MTE3YWNiYzY1MGE4MzFmNGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxMzk1ODBhNjkzYzFjMjQ3ZmMyOWVjMjQ0MTk3NjljY2FiMWY3Mjc1M2I3YTFlMmY1N2JkYTFkZDZmNjNlN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxMmU2YTNlZjQ3OTIzMWY3MTVkZmY3NDU3ZTM4ZWNjMzVmZTgxNWI1ZmVjOTlmYmFjM2RlZmRlYTE4MmViODkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e59dfb9be5e24946bc1b613c282e782d",
+      "statement": "Only a person can begin a new history, and it is pushed only if nobody has saved in the meantime.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L174-L185",
+          "version": "repo-lines-v1:sha256:ea23ff9dfebc36b46242d5f89d4230696b102b286a82913e6947728f98943e46:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NzY0YTcwZGE0Nzk5NDMyM2IzMjg4NWU5Yjg4MjU1YmY1NWRlZDQ4NzgyNjk1ZGU5MDk4YmM2YTc5MWM3NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjOWFmZTY3Mjk1NDcxZWVhMThkNmRlZGE5ZTMxNGUxMjQzOTI4MTkzY2E0YjA4MjBhMWJkNDJjMDUxYjAxYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4ZjZlMzE5YTlhZjFkMDNjNDI2NzA3N2QxZmVjZGMyOWFkODg0M2Q2ZjFiYjJjZDc1ZDBkZWJlZWQ5MDZhN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk1N2E1OWVjY2MyYThhZTVjMWVjNWU4NjM5YjdiZmExZDQxYjVjMGQxMDYzY2Q1NjhmNjM5OWJmOWY2MmFmMDYifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L72-L91",
+          "version": "repo-lines-v1:sha256:94e3142b5376f669d793d21637d4df5355263dcd5c739916bd02e2ef23468586:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTVjNjZlMTdiMTQ1Mzk3ODM0YjhjODU0ZGM0MTkzZTIxMjUxODBhODk5NmExNGMzMTg4MzMyNmIyZWZiY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NDQ1NTI4MmM1OTY1MDVkMDNiMmJlYmIzZGI1OTgwMmU2ZWFjMmRlZmIwOTgzNjA4MTE5YTI0ODg1YzYwZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5YWM2MGFmNjRmODZkZjk3ZTRhZWMzYzM5OTJlMTBmMGEyZGFiNGFjYWEyM2Q2OGRmMDMyMGM2ZjZlMjFkNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5ZTVmZTE2ZGFjNzdjZmYxZDhjY2I4NzQzZjQxMzgzZmE5MzlkNjhhNjQ5YTIzY2E5M2EzZThlYjdlNjc1ZjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d000f9b23b1b4d5e8ad50091f3b7e27a",
+      "statement": "After a new history, a machine knows the memory by the first commit that it ever had.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L278-L284",
+          "version": "repo-lines-v1:sha256:cf9f6c4f154da463c5e614db964e10a15559ce7fbb4c44fab8098d5cc01a3e2f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzllYzcyOWQ4ZjQyN2EzZDIyYmQxMTc5ZTk0NWFlMjY2NTAwMmQwZTlhZTZiZjdlNjg0MWJkYThmMTViZmYxYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDA0ZjU4MzVmNWNkYzA4NzdkYzg4M2EwZmM2MWU4YjhhMTQxMDY2ZjI2ZjIyOTAxN2U5MzRhNzFhNDdmYjdmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzZiOWExNmM2NjhmNjA0MzAyNzgzNGFkOGY2ZWFhZDA5NDMwNWRkNDBlNGQwOTFjMmE3MTU4MDI5YjNiN2JmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjc4MmZjNzM4YTA5NDA4YTY5NzQ2NjQ1ZTMxOTcxYjM5OGMyNTdmMDYwMmViZmJhOTIyNTZhOTM1ZGZhZmFiZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L372-L377",
+          "version": "repo-lines-v1:sha256:3fdbaca0f470acc86285c49424ef8948155409632c78e36f193ab5d0dda09289:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTE4NGM1YzJjMDVjODdmYTNlZjQ4MTgwNWYwYTcyNmU3Yzc2OGY0YWEzNTZhMzIyMTY3OWM5NGI1OWIxZGFmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk3MDNkMzM0Mzg4MTU1ZjBmMDAyZTNhNTdhODE3NGMyNzg1MGVhMWY3MDg3ODJmYzkzODE0ODZlODM5ZmMxMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjhkNDU0MjJhMzMwN2JjOGYzOTcyOGU1ZjM5MTljZGI0YzI0YmViNGI0MzdkMmZkNjZjZWYzZWNlMmQzNGU1NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGNlOGVmZWUxMmM4MGNhZWQ5Njk3YWMxODY5MWNiNjEzZTJkNTViYTBiYTA0NTUxMDBlYWE1NjY5MzZkMDJlMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_551318c1d1b04381a00cda36e05ab280",
+      "statement": "If somebody else was faster, saving is tried three times in all.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L154-L172",
+          "version": "repo-lines-v1:sha256:dfc48387d129718e8814ad1600593175b932edac5244cf09c66c4a4b4ffb7e6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YTdlYWY1ZmQ2MDVhYzI4ODQwYWNmOWMyMDQ5NDhjZDFmYjk1N2U2MjE4NmE3MjhmYzdmYjVlYzI3NTgwNjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNGU1YzUxOWI4MzMzZTNhZWZkMWRkOWVjZGM3Y2M2MWViMDRlM2ZlNDk0ZTNlNzM3MzcwNzVlYmEzMzJkNjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3YjA1MmYxNDNkNWRkYTQ4ODI1MDM3MzcwY2NlNGExNDcyNDgzYmYzNGU0MjEwNjc5ZmNiY2Q4NmJlNjdhODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4YTI2ODcyNjJiYjJhMTU2NzA5MWQzYTlmNzM2NWVjMDI1MTk3OWFlZjc0Y2JkNGE0MzM0MjAxMmE3Mjk4ZjYifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L26-L26",
+          "version": "repo-lines-v1:sha256:cd73746a653e880bedcbf1cac5fa24c3e040e2cc4d3e69ec1f9e42da352be02a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Q3Mzc0NmE2NTNlODgwYmVkY2JmMWNhYzVmYTI0YzNlMDQwZTJjYzRkM2U2OWVjMWY5ZTQyZGEzNTJiZTAyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Q3Mzc0NmE2NTNlODgwYmVkY2JmMWNhYzVmYTI0YzNlMDQwZTJjYzRkM2U2OWVjMWY5ZTQyZGEzNTJiZTAyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzUxNWIwOWI3MDJkOWFlOWQ4YTkxNGRiOTMyNGJhM2M4ZTNlZWZjNDYwMzQxMDU3ODhkN2E3YWQ0NWEzNTI4NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmUzNjBiMDUzOWQxY2ZlNThlODJjMGExMWM4Nzg0NmUzNTEwMjU2YjdiOTQ3MGQ2ZDhkYzhhMzdmZTBmMmYwMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e597802a600c439ab3afe67fb9e35f9f",
+      "statement": "An export goes into a new folder, whole or not at all, and is refused for a sealed project and if a file can't be read.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/export.py#L25-L45",
+          "version": "repo-lines-v1:sha256:48240a72f4cfeafdf247ba3d867f837db596d08df2f1e3193e9616c4488c1748:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlM2ViMWJiZTUyY2UzZDMyOTdhM2E3ODc4ZjZiNGU0MjNlYjRkOGQ1NDY2NDU5YWQxYjA2Mjg5MWY2Zjg1ZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjNTc3MTNlMDliZjgzNDUwZjFkZDI4Njc1MjlhZTE0MTM5ZjNiMzcyNWFmNjI4YTg3YTAwY2JmMDBlNmExNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhYzZhZDgwMjI4Zjk3NmFjMjE0NGZkM2RlZTFhN2E2MjVkZjY5M2NjN2E0OGIxYjY5MmRjYmY3ZmQ1ZTE1ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0NGZkMmZhOTMwZWI0YWI1MzI3NGU5N2FlZTFiMWE1M2I4NGY2YTg1YTljOWYzMjFkMmNkNjk4OTM2ZWYzYjYifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/store.py#L467-L484",
+          "version": "repo-lines-v1:sha256:102af461435715bad92becfaa9ef28f60ef2d3a7a43e9e218cecb14a08fa89a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1ZDRhYjg4Y2MwM2U2NTMyNjgwMmI0Y2MxMmMxN2RkYmI5NTQwNGM0YTNmZTM1NmUyNGJmNTlmMzcyNTZmNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MTM1ZGFiODY1MWQ3Nzc3NmQ0YmJhNTg2NjllODBlZWRmNGM3Y2NlYzA4N2YyYTgzYWExYTA0NmMxM2FlYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3Nzk0NzIwY2NmMmMwZDI5OWI5NTI1ZDgxY2RkNmYxMzBiMTkxMjJmMzdiMDQxZTk4MmMyNWE4NWM0OWZhOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxMDNmN2E0OGVkMDI1NDE2OWFhNGY3MzkwMDQ3YjAyYjFmMDA4ZTBkZjZlOTJjMzExMTFhYjlhNWNkYTljNmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fe938a5f20ea497dadb3adab50b718e6",
+      "statement": "In an export, an entry whose replacement is hidden is shown as withdrawn.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/export.py#L48-L53",
+          "version": "repo-lines-v1:sha256:b86649a4234add7523d955ea8f240dc1be0bca594e2c31298f73c215e8136a8b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGE5YmE4MGVjMzUzNGYyN2Y0ZjMxYzM5YThkODFkMmI0M2RkODQxMjZjZDU3YzcxNzlmZDYzNTZkNmIwNWIwMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDc2ZWY0MjI0MWQ4ZjA2MGI0OTZlMGQ5YWMxOTQyNWMwNDJiOTI5YWNiYjhmOTRhNWUwOGJhNDI4OTBmOWFjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzM5ZWMxMGJjOTQ5MWRiZDI5MTNmZGJhYWY0YzYzNDM4Nzg5MTM2M2M0MDk2MTFlNDZhMGVlYWFlMjhiNmUxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQ5MGVlYzJkMDg0N2Q2MjMzNjdhNzlhZThjNTIyYWE2YTdlNmVmZTdmMGM4ZjI3NTQwNGZlZTRiMGNhMTQ5MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_965160df593a404aa982e8b9f0de4158",
+      "statement": "The folder has to be the top of a Git repository or worktree.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L108-L110",
+          "version": "repo-lines-v1:sha256:766674826e3a06ce298fddf8eb1595cb4c67c455b253391921b29ab810d121f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjdjZDk5YmRlMWFmMWVjZWM5OGI1Mjc0NzQ0ZTM4MDlmOGUxYjIyYjc1NzQwYWYwOTMxOTUzNWNkMzJiNzc1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTc2MWUzZGMyMjc5MTY3MzY1NDUxMDM1MDA5ZGYxNWY3OTdiZDBjZDY2YWJlNTFhZTcyYzAwMWY4ODVjMDMxOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTAyZTJiYTM0OTU2MzQ5MDNkYzFiZGYxNDRjYjA3MmZlOWJjZTNiYmNlMzAxNDA2NWMxZDFlOWQzNzE3YTlkOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzAwMGZkNzEzY2FkMGZhZTgyNDkxNTRiNGMyNjQ3NzhmYzFiOTc4NmVmMGZiYmJlZDU2NDQ3ZTRmYTFjZDNiMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_00ebd150278d4c50b1e7db7086202455",
+      "statement": "sync runs the installed git, with the settings and logins that it finds itself.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L408-L419",
+          "version": "repo-lines-v1:sha256:e7245f2b4a1155f91a0e8887c88a260b7d946c0faf51c180336efc7c8e917b42:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2MmQ5NzA4YTU4MDcyY2FiYzMyZWMwZDJjMWU3M2IzZjJmMTU2MTI5OGY1YTM5YjUwNTE4NzNhYzk2ZTk1MzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1OWIzODc0NmZkMGVmYzM5ZDFkN2Q3YzFiMzE4MzNiODFhMTQzMTFiODllOTJiZTZjOWVhZWJhZWE2MDE5MGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5Y2U1NDBkZjA5YzA2NTU3YjQ0YmI0ZDMwOGZjZGZmYmQ0MjVlMTQxZWJhMmU3NDZkYzI4MDgwZmVmOGJhZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3YWM5ZTUzN2Y2NjA4YmQwN2UzOGZiMTYxMzQwMzZmZjVhNTVmMmZkMDZhY2NlZGYwODk1MjczNDdiOGY5MTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_97df5360b2d04becb2a38ed361594e5c",
+      "statement": "refs/agent-memory/ and the branch is the commit that was last the same here and at the remote.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L112-L112",
+          "version": "repo-lines-v1:sha256:db7465dc083e869a3518dd0afa751cce5f18cdf360db72aead58f503cef3611c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI3NDY1ZGMwODNlODY5YTM1MThkZDBhZmE3NTFjY2U1ZjE4Y2RmMzYwZGI3MmFlYWQ1OGY1MDNjZWYzNjExYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI3NDY1ZGMwODNlODY5YTM1MThkZDBhZmE3NTFjY2U1ZjE4Y2RmMzYwZGI3MmFlYWQ1OGY1MDNjZWYzNjExYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDY0YWY0Y2E2NjFkOTJjZTI3MDFjZTkwNDA2NzRkM2M0YTBkMjg0ZGEyYmY5ZGZlYmNhMmQ0M2M3NjE5Mjc1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGY4Y2MwYzZiMjRhODFjMzhlNDVlODg5NTQwMGI5MThjZDE0MzE0NWI3Njk4OGU3ZDlkZTFmM2MzZTZjNjI1MCJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L160-L160",
+          "version": "repo-lines-v1:sha256:f2a865ae1a6e133ea87f3ac9b0c2fe6176f0186206b1a8bb3d97bdebac1e602c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJhODY1YWUxYTZlMTMzZWE4N2YzYWM5YjBjMmZlNjE3NmYwMTg2MjA2YjFhOGJiM2Q5N2JkZWJhYzFlNjAyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJhODY1YWUxYTZlMTMzZWE4N2YzYWM5YjBjMmZlNjE3NmYwMTg2MjA2YjFhOGJiM2Q5N2JkZWJhYzFlNjAyYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzdmYzAwYjg4MGU1NzNlNmIyMjA4NDc0OTM4NzUzNTZjOTA4OThjZjU3MzRlOGY5MmNkNjMwODU1ZjI2ZmE0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTEzZTkyNzY3ZmY4Y2M4NTZlMTU0OTg4ZTJmNzk2ODM0M2MxODllOTEzNTIxZTRmOGQ1NmIwNDM4OTc4ODQzZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L166-L169",
+          "version": "repo-lines-v1:sha256:ad32defd745a053ce587fe007e68d1427a5217918f297471bf73f26db949da47:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY2YThmNTgzZTdjZDdlYzVjOWNjODJjODY4Nzk5NTAyMzI1ODAxZDQ5M2RkYTYzNTIyYTZiNTQwMTc5Yzc3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTJiMGU1OGE3YjFjYTFjNmFhODU1OTQ5NjY5NTI1M2MxY2RkYjY2MDQwNDNkZTA3MDI2MmY0MDhiMjEzMGY0MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2YwNDIxODU0ZDg2ODc5MzBiMWI2MmJkMDM0NGI1NTE5ZjExYzU4NzY1NzFlMzdiMTgyNzBiYjg4OWZiM2EzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTcwMGYxMTI1ODI0NGZmZWRkNGExNDM1MzZiNzMwYjdjYjM2NTQ1YzY0NDdmNTI4OWFmMjQyY2Y3MjBkMGJiZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0305696486e24366abb5fb84dc33321b",
+      "statement": "Before a person drops a version, they see the first line of both, with title, status and dates, or that one was deleted or can't be read.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L316-L319",
+          "version": "repo-lines-v1:sha256:9b47975d9acb87b0e97a33bb06034474e73ae1dc60de5a86f431faa1108579f3:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZiN2ZiM2U4ZDc5Yjc1OTU5ODMxNzJjN2ViOGY2YTM4YjA0MzA0MjIyN2M0YWQxOWFhNjUxZDgxNDQxY2E2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWUwM2FlYzdhODI2YmI2NmZjYjFhYWRhYjZjMDM4YzE1MGQ2Yzg4NmI1ZDc0MzQ0ZDBlNDg0YjM4YjliMjg1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTcyOTE3OTZmZGIwN2EwZmYwOGMwNTZkZjJkMjAwOWNiMGUwNjQwM2RiMWMzNzY0Y2I4NWQwNmNiZmQ0ZWI2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTcwZWM1ZWEyOWNjYzVlNzBlMTc2ODVlMTk3NGJkNDQ2YWUwZjQ4NDY1MmZlMGMxOGI0MGJlZTkwMGYwYzkwNyJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L329-L340",
+          "version": "repo-lines-v1:sha256:50499d79d063efbe6f1773091b2f907c1e467ce226b859ca51cd7db1e11b0d7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMmZmNTJlYmQyN2EyNGI0NDE1MWJlZDQ3YjgwMmIwODNkMGY1M2Y1OGJiYmYxZGQ3MWNkMWQ4YjZmYWI4MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYTYwYTRmNDMzOTgxZDhkZDM2NTdjYzg5ZDQ3NzU4ZDYzNDhkNGIzMTY4NWEyMDU4OTY1OWY3OTcyZDJlOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyMjVkNzlmYmI5ZmU0ZDEzMjMwNmFmZWNkYTZkZGMxN2M3MzNhOThiYTRhZmQ1ZmVlMDY4YWJjNGQyMGVmNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlNDExMDNlZjllYjMzZGVhMjA1N2NjYWNhNGQ1Nzg1NGZjMzZlNTM0MDk2ZjljZGY1YzViNjEwOWQ0MTNmMjUifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/wire.py#L113-L115",
+          "version": "repo-lines-v1:sha256:89dacde12fe8709652febdbb5d3e76c074b1381221af51387aedf2398e17bce6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M2Njk3Nzc1MDMwNTg2MmQ1ZmJkYjdmZGJhYTE5N2NkN2JhYTNmMjA0NDE5OGM5MGMyYThmMjQ1NjZlNDVmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDkzNWUyNzRhMDc5ODIzZGY2YTcwMTU3NzU5NjNkMzc0ZGIyOGNjYzk0YTVlYTZlNjNjYjljNjc2YzRlZGJjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjgzZDM0OWRmOWMzODFhNmI4NWY5OGViYzcxODJlYzMzZmExMDMxMTYyOWMxNDhiYjgxZDA0YjkyMjU5ODc2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjhiYjdiZWRjOTI0ZWRjYWViZGNkM2QzYjc3MDAxOWM4ZTRkYTAwY2Q2MGE0MWM2Yzc1YmI5YjM4NTY0NzA2YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed15b90fc8084aba883a00138b835fe9",
+      "statement": "Beside the memory, only README.md and .gitignore may stand on the branch.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L229-L232",
+          "version": "repo-lines-v1:sha256:c8c3b2b0d2f9e061f001d0e0e8224faa68a914008f0788dbf7d218e348343c03:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRjODllYmVmNWVmYTc5MTg2MDM5MmU1Y2UyNzEzYWIwMzUxMzQwNDEyZDEzN2M4NzczZWQ5YzA0NDI2MTczYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjg3YjMyNzA2YjBmZmI2MjA5ZmUxYTNjMzFjODNmYTBiOWEyYTBhODkyZGFmYWEwYmJhMWRjMWI4ZTQ1N2RmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDgzYjQ2MDFkOTc2MGFhODhkMmY4NmFjMTg3M2RiNDgwZTM3NGYyZGY1OTcxYWUwOGI2ZTQ2MzIzNmY2ZTBhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWFmZGMyMTUwZDMzMTMxOTNjNDM1M2ZmNGE3ZTIzMmNkYWQxZDUyN2M1ODc1Zjg4ODlkMGFhYzVhZDZmOGE5ZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L29-L29",
+          "version": "repo-lines-v1:sha256:ec30ff5c936945b4d248bc1924d97567a3ea1b6ec6ceb0a77adea8a23b1c1022:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWMzMGZmNWM5MzY5NDViNGQyNDhiYzE5MjRkOTc1NjdhM2VhMWI2ZWM2Y2ViMGE3N2FkZWE4YTIzYjFjMTAyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWMzMGZmNWM5MzY5NDViNGQyNDhiYzE5MjRkOTc1NjdhM2VhMWI2ZWM2Y2ViMGE3N2FkZWE4YTIzYjFjMTAyMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTI5MzRjMmQzMjc4N2IyNGVmMTZlZWY4NzFiY2M3M2M4N2FkMGU5OWUzZTNmMjk3N2FhNGY0NGE5Y2U3ZmIyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjAzNmZkZDE1NjUyZWVjZTY3ZmY1ZThmYTJhZmIwM2JlZGRiYTBjMzQ5NTY5NjQ0OWQxMmRmZTU0Y2VjMjI1NiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a008b327223142e0a5c812b738c2781b",
+      "statement": "A commit names agent-memory as its author and committer, and nobody else.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L437-L440",
+          "version": "repo-lines-v1:sha256:bb0a5f1c4fa240aa37026c4398d4d181ccbf9226e94bfc5730aac71f627e0350:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIxMzQ0ZTNjZDliNmE5ZGIyMWU5MzI1ZTBjMWI5OWJlNThiMjE2MjMxZmU1ODcyM2E4Y2YyNDAyOWUzNWJhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2E3OThhZmMyMGQ2MzI2Yjc5MzE1M2NhMzJiN2JhNGY5ZmQwMGQ0ZWViNjJjZTUxNGFjMWQyMzVhYTM3ZjU3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmNiOTYyZDMwNGU0OTUzYWNiYzJmYmQ3MGU1ODY0MTI4M2JiMWZiOTRiZTI5NzVlYmIxMmEyMDUyYzg1OGQwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjNmMTEzYjdlYTVmOWM2MjM1N2Q1MDVhN2E2YmMzMWE1NzBlNGRjNDRkOGUwYWVjNmZlNmZmNjhkNzZlMjYxMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a3fcee2dfe1430a91a47ab26407c921",
+      "statement": "What was staged or committed by hand is looked at in the same way.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L205-L208",
+          "version": "repo-lines-v1:sha256:b5ebdd64e2c1774f87cb45b8bd804da74acd0457b4e94623f1f73ff01554a823:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRlZDQ4YTU2ZTNkNTg2M2NmN2Y5YjZlOTRiN2JhZGI0MzcxMzE0M2NmNTY0NGFmYmU5OTk5ZjA2YTU5YmY1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY3NzM5ZTA2YTYwZTc2MDg2N2U2NTZhODM3NTBkYTBkZjU0YWM1MTMwNTU5NTk1MDY0MjQwMzdhMmJjYWFjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWVmZGI3ZjQwOTk1MmI4ZDc2Nzg2ZTYyMTk0ZWI4YzVmMTU4OTYyMzVmYTRkYTg4NmRkYTY4YzA1NmMwZDA5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY1ZDhkOTE4ODc0NTNjMmNmNDYxZDQzZWJhOTgyMzE1ZjQ2MGY3YWU0MTJhODQ4NTNlODE4MjcxZDI0MTg2MiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L238-L243",
+          "version": "repo-lines-v1:sha256:e1831c750534c5c6b1b97e981cdb324a2933ed244871f7dcc2400f2d1f9a49af:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRkNDE2OWI2NWQ3YzZhOGI3ZTFiYmJjYWIyMjA1YmRhMzkwZGUzZGM4YWJiMjQ4MjgzMzMzNjFjZTg5MDAyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTk1NGYzMGIwNjAyMDdiODk3YTZhYTZiZGIzZDk2MWUzN2MyODVjODVjZjU5NmM2YzJiYTU2MDg3YzkwZmIxZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTAxODgyNzc2ZDIyMzc5YmY4NmMyMDkzNzEzZjg2YjdiMGI0ZjViMjE0ZjczYjZjNGZhMTA1MjA0ZmNhMTQxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDc1ZDg5NzIzOTYyMmVlN2Y3MTdhMjkyMmE2YWMyODIzNDAyM2E0NWQ0MDdhZGM5Mzg5OWM1YThmYjgxMGYxMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9075a6462db84c4395f3675a47a8f633",
+      "statement": "Loading comes before saving, and --keep theirs takes the version from the branch.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L157-L166",
+          "version": "repo-lines-v1:sha256:d344cffdbf6ff2e808cf272facc59beb6d774b807e593518b24b3aeb7e25cc4e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYmYxMDg0MGE4OTAwZWE5NTIzY2FkOGFhMWJhOWYzYjcxYWFjZTVmNDg1YjNkYjU4ZThjZDAwZTk3OTQ5YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2NmE4ZjU4M2U3Y2Q3ZWM1YzljYzgyYzg2ODc5OTUwMjMyNTgwMWQ0OTNkZGE2MzUyMmE2YjU0MDE3OWM3NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1NTc5ZTM4YjA0ZWFlYjM3Yzk4NDI2ZmVlMDA1NTQ0MTM0Zjk3NDE0MTBkODg2MTJmZmQ3YjE0ZTNhYzQ3NjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmNTUzMDZlOTBkNzcyNzY5ZjBiODkxOGFmZTc1YWEyYTQ3N2NmMDZiNTU0MmFkMjM2ODA1OGNhMjk2YjUxNTkifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L308-L310",
+          "version": "repo-lines-v1:sha256:814ebe4f4f5763b8951e164be444a1a53b4416fa338b361c168eebf30ecae628:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2FlYmY1OTdiZTQ3YjI2NTY0NDEzZTU1MGVlNjg4ZDcxYTM3MGQwYjA0NTI4MDVmZjNiYTZkNmMyYjc3NGRjYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdkMWMwM2M3ZmM3Y2UwMzliOTlmOGMzMmI5NjNkNDQyZTIxYzU2NGU0M2E2MmEwMTAyNDMxYzYwMjgzOTVhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODFlNTBkNzE4MGYwZWJmMjViZGIwMGYxNzBhNmVjNTBhMTBhZDkyMWVkMmE0NjM1Y2VhNTg3NjQ1NGU3NmViNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjY5MmEwY2QwNTJjMWNjNDQ5YjA5ODViY2MyZGEzM2M5MzhiYmRhMjIwZGYzNzZmMGQxMWI1ZDRiYWFhZTZjYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bc7061c4cceb4659ac26f5e6d44a6e1f",
+      "statement": "Every push is without force but the one that begins a new history.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/sync.py#L166-L166",
+          "version": "repo-lines-v1:sha256:666a8f583e7cd7ec5c9cc82c868799502325801d493dda63522a6b540179c777:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY2YThmNTgzZTdjZDdlYzVjOWNjODJjODY4Nzk5NTAyMzI1ODAxZDQ5M2RkYTYzNTIyYTZiNTQwMTc5Yzc3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY2YThmNTgzZTdjZDdlYzVjOWNjODJjODY4Nzk5NTAyMzI1ODAxZDQ5M2RkYTYzNTIyYTZiNTQwMTc5Yzc3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2YwNDIxODU0ZDg2ODc5MzBiMWI2MmJkMDM0NGI1NTE5ZjExYzU4NzY1NzFlMzdiMTgyNzBiYjg4OWZiM2EzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGY1NTMwNmU5MGQ3NzI3NjlmMGI4OTE4YWZlNzVhYTJhNDc3Y2YwNmI1NTQyYWQyMzY4MDU4Y2EyOTZiNTE1OSJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L179-L181",
+          "version": "repo-lines-v1:sha256:68e8b3997d722d584ba596c0b9ee1ce653c1633a9dab6f94df16631d7471eb72:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTRjYWRjNzcwYTUzMjBjOTE0OWUzNWQ5NjJkYjg1OWI4YzM1YWIxNjM4ZjA0MmZiNWY4ODZhY2ZhYjUzMjM5NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODkyZjVjMGEwM2EwMzYzZDJlODE3YWEzNTNhOWU4OWJjMzk3NGFiYjlmOTI3YzAzOGNjMGQ0M2I3ZTk3YmFmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGJlMTdiZjg1NjA0OTRiZjFkN2EyNjY2ODY0NGNiN2EzYTFmMTEzYzQzZTA4MGEyZjY0NmJmOWVhNTRhOWI4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdjMmM1NmE4N2I5ZmZkYTIzNjZjMDFhMmE3YThmZGU5MmNhYTM3ZmQ3ZjYzNWY2OTc0NzE3NmRjZWU2MGE2NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_115f063386d84c2f96d9eb9d7f4be1c9",
+      "statement": "After a sync, the answer counts the files that can't be read and the entries that contradict each other.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L456-L465",
+          "version": "repo-lines-v1:sha256:54b761fb373cef1f7c2c9815d574b13ed111509a06cd0e1e1d35eb1d0460ac44:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5NWY3YzE3ZWM2ZWNjNjA3M2YwNTYxOTEzYjk3OTAxZGU0MmUwZWI4NTc0Y2NiMzI5NzcxOTcxOTE5NWNlYjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MTM1ZGFiODY1MWQ3Nzc3NmQ0YmJhNTg2NjllODBlZWRmNGM3Y2NlYzA4N2YyYTgzYWExYTA0NmMxM2FlYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyNTRlNWRjYzg1OGMxYTBkOGZjOGZjYzFmNTUxOTI0ZjczNjdjYWUxMzZjZTg4MjIxNWJlYmNmZGUzMWViYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyMGE3OTgxNzg5NDk1MWViZmM2OWY2NWYxY2UwMDg1NjA1ZjUyM2I0OGUyMGI3ODdiNWYyNjhmNWY0MWE0NzYifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/sync.py#L83-L88",
+          "version": "repo-lines-v1:sha256:4ae6080a68b84529da5f0e764c042be03eab05f4892cc596b73fb3be80c3fda0:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTY2MjA4MzZkMmVmNjRjZTg1MjVhOWIxMjA2Mzk1ZTVlOTNlMTNiYzU5MzE3MDEzYjA0NTgxZmQwODUyOTYzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU2MzVhMzgzZjc2ZGUzNTlhMjk2ZGU0ZjA3ZDg5ZjZiNzM2YmJjYTQ2YjgwYzc0ODg1MWMxMjA2NmExYzA4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWU0ZDNkZWY4ZmRhZWIxNWU5OTQxYmJkYmVjMDI4MDkxYTE3N2M5YTk3ZDA0OTA5NGVlZGEwYTMwMjQ0NWU3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjhlNmQ0OWZjN2UwZWVhODMzYzYwMmM3YjhiOTE3YmZmZTYyMTA3NTZjYzlkNjE2NWZhMDNmYTJlOGFjYWY1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f7644190633c432aaaa529f35402b052",
+      "statement": "An export holds what everything gives for one reader, with an index.md in each folder.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/export.py#L32-L36",
+          "version": "repo-lines-v1:sha256:ac631163a80bed778500e261f2bb2b3169c60f65385cc481846c6186b3a56c79:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjYxMGZiNzE1ZTJiNDAyYjM5MDQ2YjEwY2YyOTY1ZjQ2NDI3YzFmYTJiNjQyM2UyM2VhMTkxMWNhNzNlYTQzMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdiNTM3ZjQwODZiNWJmOTAzNzU3ZDg2NDE2ZDQ0ZjNjYjhhMjJhNmU1NDNkNjgzYTk4YTRhNmUxY2RlYzk3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQ2YzcxMmY2ZTIxNTA3NTI1MmNjMDY4NTEwMmMzM2E3MDlkZmE4OGE0NjdiZmMyNTFhMTExNWM3ZjQ4N2VjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjNlZDA3NjQ5ZWVhMWIxYTIyNTQzZTdkNDU5Y2M3NGIwODZiMmY0OGFhMzM5NGY0YzdkN2RkNGVjYzQ4MDIxMSJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/export.py#L60-L61",
+          "version": "repo-lines-v1:sha256:4579478bd84439d09ecda1ca6855abee820aafe6a5b5172657fa330ed7ef393a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I1OThiNzAxZjgyMmY4ZDczN2Q0MjZlNWRjM2Y0NTQ3Y2UxMzZkYjUwMTA2NDM2YmM2ODExODU1YmQxOTg1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFlZmY1NGYwOWQ5ZGY4MmMxMTE0NTFlM2QwYWViMDUzNGUyNGY2Mjk3MTE2ZGI0NGVmYWNjZmNiZWNiZTU2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTE3OTQ2ZDg3ZThhYTJlMmUyOTgwNjM3OThkN2UwODlmNTM2MzM0MTcyNmI2ZjU2Mzk1NTY5MjA0ZjY0NjhkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDkwNDBjMDJkZWMxNTI0ZGY3NDFjZjVjYTc4NmQ4ZTE0NzQ3ZTVkZWI2ZGUxNTllOTkyNmUxZmRkYjQ0ODZiMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_388821e733504521a353da7d657428f3",
+      "statement": "The record itself has an index.md only at its top.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L138-L144",
+          "version": "repo-lines-v1:sha256:973d92927f360f71dabf21be97a4a7681f9aeff9e6781d4735684e9a49f59451:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmZhYThiMThlZGFmMjZkZmM1N2RlMjhiMTczN2I5YWJmM2VjZWY4MDY1YTRmYzE5N2NiNTFhZWM0ZTE1YjZjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWM1MGMwOTU1YzQ1Zjc2ZmIwODBlMTRlZmE4NDFhZDM4ZDM2ZTg1MzEwMDJmMjk0NTdhMmE5NDIyM2RkZGY3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDQzN2RkYjBkZTIwM2E0YjdhNmM3Y2VkMTU5MWY0NDdiNGEyMWVjMzAzMTIwZDE5MTMwMjk5NGNhZjlmOGYzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjkyYjJiMzdiMjNhYTA0MmJhMDY2MTcwMmY5MTFjZTNlYWZiYWJiNjIwY2Y0ODI1ZmRkZTE3NDgzY2RkYzM3ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8d2ee21b212e4119a49aeb5496be42a1",
+      "statement": "The index.md at the top of an export says for whom it is, and has a mark of its own in place of that of a memory.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/export.py#L21-L21",
+          "version": "repo-lines-v1:sha256:756d84de2833f2fddcac20bace84ffb579de79a5fc51b6985b28a845d18e95b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzU2ZDg0ZGUyODMzZjJmZGRjYWMyMGJhY2U4NGZmYjU3OWRlNzlhNWZjNTFiNjk4NWIyOGE4NDVkMThlOTViMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzU2ZDg0ZGUyODMzZjJmZGRjYWMyMGJhY2U4NGZmYjU3OWRlNzlhNWZjNTFiNjk4NWIyOGE4NDVkMThlOTViMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjRkZDdkZDkwYjlmYjBkYzYyODQ3ODY4YzMxY2JmYzgwMzcyOGNmZGUxZmRlNzcxMDNlYTdiNDMxOGVkNjFjYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWFjNmFkODAyMjhmOTc2YWMyMTQ0ZmQzZGVlMWE3YTYyNWRmNjkzY2M3YTQ4YjFiNjkyZGNiZjdmZDVlMTVlMyJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/export.py#L62-L66",
+          "version": "repo-lines-v1:sha256:9013bdff6997e93915ec6359bc6535d0ca6aa25e54f1c44f49e08be2a2eaa262:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA2YTk3M2UxMzk0YTJhNmEwZDhiOWIyNjk3ZDFlMTM0YTM1NDkwZTIxMGNiYjc5M2M4ZTZmMGEwNzVlYmZjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjNmY2Y4Y2Q2OTk3NzMzY2IzODY2ODJhN2NmNmI3ZTk4OTBjY2NjYjcxYTcyMGVkNjI5OTBlMWQwOTRkZmRlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODRkZjM5MWNlZWYzNTU4NzU1MTIxZTFjMjY3ZTQxN2U5OWZhOTZkNTExYTNhOTk1NjU2OTBiMjU2NWUxNjJhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWE5MjA2M2IzZTVhNzg3ZDkzZDgyYTY5YjExYzJjYjEyZThmZGM5ZDE5OTA4N2M0M2VhOTNmMDRhZGFhMGFhOSJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/folder.py#L557-L558",
+          "version": "repo-lines-v1:sha256:0b03f25aa63e05b5660fccbdf7b29e43a754ccddfbd817e3b495ef3ba182dcc8:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzcxMTk3OTczMjU2MDU1YWJiNDJjMDljYTJmMzkzYjA2MTkzNTEyNzE3NmEwOGE3NjM5MTQxMDA1N2VhOWViMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5YWE2MWVhNTM4YjQyNWY0ZDM3MGQ1YzdiYmQ4ZTkzZGUzOWY4ODBkOTE3NDBmNjU1NzA1ZjkxNjcwZTk4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDI3NjMwOTk4YzJjODA2OTkxNTc2NDUwMGEwOTI4M2ExODIzNDEzZGZjZWZjMGMzMzA0ODc4MzRlOGVhNzU2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFkYzFkNzNiNmQyYTczZDUwMTliN2ZhMjM3ZDBiNThmOGRiM2RkYmI2NTFkMTg2N2RkYjc3MWEwZDg0NzQ5ZCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T03:28:02.437Z"
+  }
+}

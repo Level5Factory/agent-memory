@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:71541f40c200b243888ba9af663a8903e79fe2e9900a3113cddebbd542579679",
+  "claims": [
+    {
+      "id": "claim_bf00acac40da40aea2ad9b51bb3cd82a",
+      "statement": "Every call answers with a problem in place of raising an error, because `call` turns a refusal and any other exception into an answer.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/store.py#L177-L201",
+          "version": "repo-lines-v1:sha256:2144131a7a557c7ff1f2ab56091a692963571e89cd5f704a6f42fd88a5d37e27:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2OWI4NWUxZDEwY2U0NzNiNWE3MWZmZjQ5NGI5MzA5ZTQ3NzhmMmYxODVkOWZhNzRiMzlmNTlhZjRmMTU4MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzNTZmMDhhM2QwMjcyZDY1ZDVjMWVkYmQxNzI2NWZlNTYzMzAwOTJiMDVkN2RiNTdiOWRjM2YxNGJlMGMzZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxOGJjNDg3MDhiZmY0NzA5NzViYWFkNGE0M2Y3NDY2ZDIxMjM5OWJjZDY3Njk4ZjZlZDI1MzBjNzdlZDUwZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1Y2JlNDUxODIyZDZhNDMzY2M5YWZmZDAwMmFhNzE3ZTljNmM1NWZiMGZkYjNiYTI5YzkxYjFlOTZiNWU4YmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_af4e9731dec549e5b070bdc85dc205c5",
+      "statement": "Store carries out the calls for any shelf, and Folder is the Store whose shelf is a folder of files.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L126-L131",
+          "version": "repo-lines-v1:sha256:737439219ebf599b8a3f85f40d82ae7671ed9d6964d0b50e4fbf1c3cdcaced69:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODgzNTc5NjkxNmNkOTdiNGVmMDU3NWZhZDM3N2NkZjc3NTZlOWVjZmZhNWQ1ZWZiZWExYmZjNTdlZmExMjUxOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJlYzhkNWRkMDA5NjdiYTcyNmZiYjAyZjQwMzdlMzZhZjgwYTY1MzYzYmI1ODFkNTYwNWU5NGYwOWY3MjYxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDlmOTMwODNjMTk3MTIxYjk4MjcwMGJhOGFmYWJkMTcyMmNmMWQzZTc0MDQ1MDllODBlZmEyNzI0N2Y2MmYwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzU5NjJjNGJjNWZiMzZiMWYwMWE5Y2I0YTU3ZjMyY2U3OWIxYzk5YjI1OGNiZjhlMTJlNzE3NzYxMDAxZDMyZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/standin.py#L13-L21",
+          "version": "repo-lines-v1:sha256:41ef95394e6fa9afb5db5bb8e4d10c7da9b888a874f5c2fe7e615475bcb75077:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVlMDIyYTE5MzNmYjFlNjM1NTI1OTJiODQxYzBlMzY5MGY1ZTZhZjk3NmZhMzdiMzlhZTZmNDk3ZjZmNmVkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY3ODE2OTdmZTg1MmM5NjdkODgzNTliNmY2YWM2OWE3ZTI4NDZhYjhkODg4OGMxM2U5ODBlZmYwNGRmNmQ1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDZhYTMyY2ZiNjI2N2Q4ZTQ2ZGM5MWYwY2VmMDZmZjMzNDE4MDNmMGM2M2M3YTdkOTk4OGMyMTg2MGRkNDc5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzMwZjgyYzA2MDcwNWVlNjQ5OTYwM2YyMDYwMWM1ZDYyM2EzZDJkN2U2YmU3ZDJjN2ExOGQ4MTJiOThkOWNlOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0dbdca9ce87f4ce9974883f4e8cd62af",
+      "statement": "On the command line, an answer with a problem has another exit code than one that worked, and so has a rule that doesn't answer clear.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L308-L317",
+          "version": "repo-lines-v1:sha256:cf1f7c7ba15bfbc6591b4fa714cdec89a667f40575e0272a7ffcf353f7d0fa05:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3NzdhNjY2ODZmNTFkMWFjODY2OTFkNTAyOWNlNWQyMTZkM2FhNTQ5YjE4YzI4ZmU0Zjc4YWQxMDA1OTNiMDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhNjFmZTY0ZWZhOTVlZWYzOGY5MmM3YTZkMTZmMGY4NDU3ZWY5NjhlYjRmNzYzY2MzMDAxMmEzMmYxYjgyZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkYTdjNjEzYWU3N2FjYTE5NzdlMmYzOGZlNjgyNGE5MDU0YTJjYjhjMjIyMDExZWNhMTlkNTYzYjFkYzFjOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwNGY5MTc4YTBiOWNkZGIyYzhmMDJjNTFiNWFmMDhlMmExOGQ4OGNmZGVmMWY5YzU3NWFkMTg4OTg1Y2IwMWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a0e716a35844628802a14cfb594a5ff",
+      "statement": "The index can be built again from the files, but not the counts of use in it.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L380-L389",
+          "version": "repo-lines-v1:sha256:75b38de8a89ece7a8d1cfb3d3c362de3e65509da84090a2295d3b049f4125e0d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyM2IxOWFjY2Q1NDEwOGQ4NGViNjk5N2E4YjFjMDdkN2VhN2EwOGE3MTEwMmJjN2M3MzNiYjNjN2I4MzRiZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExNGU1Njg4ZmM5ZGEwNTQ0MDJiMTA0NWFiZDg5ZTFkMGI3NjgyZmM0ZTc4N2FjODBjMzYyNzZhMjA5N2QwMWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2MTBmZjdlNjExMjMwMjIyN2E4ZjVlNjNmMjMxZWQ0NjI0NmFlNDE0ZTg2MTg5N2U2NzY1ZTNkOWM5YWVkYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0OTc5ZjhkMTI3NzdmZTE5YmUzNDhiNDE1MTUyNzdjYjQzNzJiN2MyNjQ5OTU4MGNjYmE1OGE5ZGI0MzFhNjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_be5575f4afd54733ae912ae3e49b665c",
+      "statement": "The package needs nothing but Python's standard library.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_layers.py#L118-L120",
+          "version": "repo-lines-v1:sha256:ae23311f3b5a7459cc0e741a2b2ef9ef0a409266b88ce6db0c016cdc50f19f88:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGM1N2NmOTI3Mzc3ZTIzM2M5ODFjODA1YTQzMmEyY2Y5ZmVjMjAxZTQxMDM5N2UzYTlhN2RjMzJhODdjNWUyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIyNDllODZmMzEwMTgzZWU4NDM3YTE5OGUwZDY4OTBkMjJjZWRjZWYxYThhZjkwYjNhNTk5ODkzMTQ0ZDJjNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGU0MDUwYWZkOTJkNGIwYmY5OTYxZWVmOWVjMzYwODA0YWIwNGE2NDIzOWJjNWJjMThmMjY1N2Y4ZWZmMDM0NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b7f26367043c4e17ac016120ddf7eb80",
+      "statement": "Memory in api.py is the protocol of all calls.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/api.py#L167-L179",
+          "version": "repo-lines-v1:sha256:0202978b81eac24690a05153c0531f090f51b38d35fe9ffeefcb3ddbfeab321f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5ZDk1ODU5YjdhMmFhNTBkOGQ5NTQzZjRkNDQ2ZGIwMWIzMGJiYWJkMTU1NDlkYWQ4YjFiMWZmZjFjMTUzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyNjgzYTMzODRkNjJjY2NlZWRiOTUyY2VjYjdlYTVmNDE3MzIxNTUzYzIyYjUwZjU0MWI1M2Y4NDVkMTBhMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxODkyYjVhZjk2MTllYzhjNmI3MTc0MDE5ODc2ZWYwOWQ0ZDI3NjlkYTFkMmE2ZWY0N2Q3Y2JhZjk3NmYyNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjZDk0N2JkYzg4MzBiZDg5YzVhZjMzYTk4MWM2MTc3YzFiOTc5ZjBiOTY2N2I4MjBiMDE4YmRjNzgyNjQ1OTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7cb782c828e74f29a34b4a481ce9e4f3",
+      "statement": "Dicts is a shelf that forgets everything when the program ends.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/standin.py#L20-L29",
+          "version": "repo-lines-v1:sha256:9449d8362ad0ce8bf891d2b6c79346559d63edf62f79e6249d7845dba6247c07:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NjgzNTRmNWNjNDg0ZmQyNDRiZWZjNDRhYjVlOTliNzNlMjliOTgwNWJiYTVlYmY3NDZkMjczOTQ1ZTBkNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNzEyZGM4ZjBkODVkMzZmZjliZWNkMjlmNmMwOWY4NTRhZTliYTU2NzVhZjJlY2ZiM2FkNDRhNGIwNWVjNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjNGE1MDZlYzM0YTA0N2YyNTY2ODJiOGViY2UyODNkZmE0MjIyOWMyZGY3NDRlMWQ3ZjdjZmRlMjkwNzU4ODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyNzVkY2Q2MTY2OWI5ODYxZjBjYTYwMjhjN2YxYWFkM2ZiY2I4ZThmOTY2OTlkNDZkYjlkOGJhMGY5YjUxNWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_df686c3037f04c0f9c6828c9b75a2e6e",
+      "statement": "The command line prints an answer as JSON or, for a question with --text, as a model would see it.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L308-L312",
+          "version": "repo-lines-v1:sha256:f5be8f03041487076b4e74251fcb8884c4fa8f0959fa7d83f5bdb528315386ee:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzc3N2E2NjY4NmY1MWQxYWM4NjY5MWQ1MDI5Y2U1ZDIxNmQzYWE1NDliMThjMjhmZTRmNzhhZDEwMDU5M2IwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNmZDY3Njg2NmI5OTRhNWYzOTM1ZDNhZDI0Y2UxYWZhNzk4MDk0Zjg3NWJkODU4YjZkZTI3NGI2ZjFlNjAyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGRhN2M2MTNhZTc3YWNhMTk3N2UyZjM4ZmU2ODI0YTkwNTRhMmNiOGMyMjIwMTFlY2ExOWQ1NjNiMWRjMWM5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzQ0ZGViMjMwZTIzYmFiNTA4YTNkYTllNDRhY2E2NWM0NGQyM2VhZmJhMzJkZDdkYTJiNGJjODFlZDU0YWI0MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cfce554cad9b4ff6b563431c4dd3ff9a",
+      "statement": "The commands sync, export and problems do what is no call of the protocol.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L226-L227",
+          "version": "repo-lines-v1:sha256:e0fc3d569037a7f8c60f625699f3943e0dbcac35462dd357a03d53a0d4541465:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjQ2MjU2YjU0NTVkZmI0YmRiZTI3ODAyZGM1NzljMGM1ZDUyYjI1MDg5YTI5NDFmODc2ZmJhZTI2NTk5ZjQwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Q5Njg3NmFjYzNmZGMyZGJiOTYyNTE5N2Q2MWQwMDg1ZWFkNzUyYjAwMjc0NDZlZmM1ZTQ4NzhhMDE3OTljNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGNmNzQ1Y2QxYTlkOTZmMWI0YjQ2MTFhOTkxMTEwYTU1MThlNzc2NjdmYTViMzljZjY5MThkZDRlZjZmODY2ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWVmZWVhYzEyZmMyNjk4MTM1NGQ0MTMyZThhYTU3NmRmNjJhZjg3MGVhMTFhOWYyMTE1MjUyZDUyYTFkNDE1ZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/cli.py#L258-L265",
+          "version": "repo-lines-v1:sha256:ac49d6fa486002745290d35d85cdc3f3b811d6b5ec3121a68a577de14dd57eb5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjBhNDUyZTI5YTc2MzY1OTFmYWYzMjhjZGJhOThhYzQ4Mzg2YmEyMTY3YjA1ZTYyMmJlZmI4Mjc5ZTYyNmNjYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmQyYzhjYTQzZjIyYmE2ZjA3OGY5MDA2NWFjNmY3YjczMjY4MTA5NTg4OTQyZGQzZjU3NDhiMjVjNDFmY2U5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjcwMGJiZDBiZGU1NDljM2YwMmVhMzEwNzU2YzM1MjQ4NDJjYTAwMzFlYjllNWYzZDgxMzFkY2E2NzdkNDJmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg1YzI3ZmZmNjBhZTk4YTEzNGFhMzdiOTVmZjJmNTY5N2MwNjVjOGI1ZmE3ZmZkOGI1ZDFiYmY4NzM4NTRjNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_985541876d5a4befa825311cde354d34",
+      "statement": "With all parts switched on, the MCP server offers recall, standing, get, explain and check.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_server.py#L205-L209",
+          "version": "repo-lines-v1:sha256:d84e9653bd292d3799cd52dfe9859a35af11ed59e42e44daf2c126315acb6529:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjBiMDQzZTg3NzkwNDk5N2JhZjk3ZWJmMDI2MDg1ZThiMTMxODU2OGJkMWFmMTZhMmE2YmNmYzE0YTE2NTEyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjI4ODJkZDY0ODA3M2E5Yjk4NTk4YWM0ODAyYWI3NzQ3ZTFhOTQyOGVjZDA4ODg5NWUwMDZmYjI1MThkY2FiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzc1N2Y5ZDU5Y2E3NTc5NjZhNjk2MjM0MTBhNTE1MDk1MGYxZjk2YTVhZmJhYjFjZmE4YTRlMjJmNzU3NjU3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2U0NGRjM2I2ODdlMzYxNGMxZjIxZmMwYWE3NzBjNTIwM2I5YjExZjU5OTViMTA2NmU5MTk2YzBiMWM2Y2YxNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_005f25e3782842169d1598d3de1aaf14",
+      "statement": "Only with --write does the MCP server also offer dispute, feedback and, if decisions or rules are switched on, propose.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L245-L247",
+          "version": "repo-lines-v1:sha256:069cc10a756cbb36efc5400a3f7b90a700981b1f9e7529a265abea619fdc78ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Y4ZWNmZTYzZTQwNjZkZjEzOTE3ZjhhM2UzYjc5NTJiNTEyZDg3MDhjOGRhZGJmNjg3ZTNlOGJiNmFjYzI0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE2MWZlNjRlZmE5NWVlZjM4ZjkyYzdhNmQxNmYwZjg0NTdlZjk2OGViNGY3NjNjYzMwMDEyYTMyZjFiODJlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGU1OGJiZDgwODFmODM5N2RlZDk5Zjc2OTFlYTFmYjlkZmFiOGI4ODNmMDVjNTg0MzlmZjk2NTVlMTg4OGY3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmU5OTQ4YTk4YTRhOWIyOTliNGJkZTY0MmI5OGM1YjgzYTIzMDI0NzBmNjJjNjIzMDZlNTc1NzkwMzdhNmFlNiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/server.py#L271-L284",
+          "version": "repo-lines-v1:sha256:09bfb6dbf49eeba4e3b6ca4e28fbba9158647fb51ee959de540e7b7ee104b2bd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhZjM1OWQ3NGM3Yjk3NWU5NjczZmU0ODQ1NTEwNjdmYTA5ZTJmYmNhZjM4YzkxMmQ2OGZjNDFjYWNiNjRmNjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzOGQzYTEyY2Q3YTE3ZDcxNWM3MTM1YmIyNWMzZDViYmU3YmQyM2MwMTk3OGI3MTIxOTA1NjI1ODNmOTc2MzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0ZGQzN2QwMWJlYWI1YjNiYTg1NTdjMzMxYjZmODhmOGJkYTZkZjVmZmI1MjE4MmVlZDQ0YjQzY2VmYWRkNmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4Yzg4MWY2MTE0YTUyYmU0Y2ZhNmZmMGNmM2ZkZTQ5NGVjNzI1NzJjYWExYjM3NDFmNDJjZmNmN2M2M2JhMWMifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/server.py#L286-L300",
+          "version": "repo-lines-v1:sha256:01b3a312ad1571416f5ebf9e3459f79b1036b997750782eb3e4a330973336d36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhNjdiNzk3NTJhODBkOTUxOWY1YWY4YjllYTNmMWViMTJjNTZiZDdmYzU3NjdjYTkwMjE5ZDRjYjY5NDNmNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5OTEzYzgwNjBjMmZjZTJhNjMyNzFmMjk1M2Q0MzBkODMxYzY4MDY2MWI4YWY5NjFiYWVhMDM4YjY5OTdlMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwYWNhOWM2MDI1NjhkYzcxNWNlYjU5ODdhYWQ2M2QyOTBkYWI5ZGQ1NjY0NjM2YWE0MGQ0YzBkNDFhMDBlZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwOGEwZWY1NGY4MWFmMjliYjgxMGQzZWYwM2Y4ZDk1YzRlYzkzMmU1MTg2NGRlNzA0MTc3NWU4OGVkOGI3MDAifQ"
+        },
+        {
+          "resource": "repo://src/agent_memory/server.py#L86-L88",
+          "version": "repo-lines-v1:sha256:c43d90f467a5ad5e8962b7d83028376aa932e3510fe55fb9bb08bf46e878ed21:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmFmMzU5ZDc0YzdiOTc1ZTk2NzNmZTQ4NDU1MTA2N2ZhMDllMmZiY2FmMzhjOTEyZDY4ZmM0MWNhY2I2NGY2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWMwYTk4MjNhMmMxOGUzY2ZiMTE3NWE3YTU2N2JjMjZhMTdjNGNhNWZkOWU2YzZiZWEyYTg3Y2EyMmY2ZmQ5NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTg2YzMzNzgwZTlmMTc4NGI5MmU0MGU3ZmY5NGI3Y2I5YzBmZjIwNWJlNzNmMDBhNGFkMjI2OGU4NDg3NDNkYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2ZlNWViMDEwYjQyMzVkMTg4MTIyNTI1NDEzNDhkODEwMzdiZTUxNDk5ODc0ZGNjZjA1M2IwYzRhNGVjNGMzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_13a39bbc629c4943bd63fc7e85ffd8da",
+      "statement": "Whoever starts the MCP server says which vendor's model reads the answers.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/cli.py#L245-L247",
+          "version": "repo-lines-v1:sha256:069cc10a756cbb36efc5400a3f7b90a700981b1f9e7529a265abea619fdc78ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Y4ZWNmZTYzZTQwNjZkZjEzOTE3ZjhhM2UzYjc5NTJiNTEyZDg3MDhjOGRhZGJmNjg3ZTNlOGJiNmFjYzI0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE2MWZlNjRlZmE5NWVlZjM4ZjkyYzdhNmQxNmYwZjg0NTdlZjk2OGViNGY3NjNjYzMwMDEyYTMyZjFiODJlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGU1OGJiZDgwODFmODM5N2RlZDk5Zjc2OTFlYTFmYjlkZmFiOGI4ODNmMDVjNTg0MzlmZjk2NTVlMTg4OGY3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmU5OTQ4YTk4YTRhOWIyOTliNGJkZTY0MmI5OGM1YjgzYTIzMDI0NzBmNjJjNjIzMDZlNTc1NzkwMzdhNmFlNiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/cli.py#L276-L277",
+          "version": "repo-lines-v1:sha256:8da85ec3825ef4763d712ec61b86b728d647080659b8889910668ec2131af164:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWYyMTA2MjFkMDY3ZTYyZmM5ODc2NWNmNDRiOTY0ZWI1Zjc5Njk4M2E2YTQ1NTY5OGY2ZWRmMWQ2NzMzMGQ5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MxNWIwODI2OGMzYjMyMTFjNjNkZTE5YzQ2YWE1ZTdlNDU1MzFmMDBiYWE0MzRhNzM4MDZkNjAwNjZkNzk1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmMzMzQ2MmFlMDk1NThkMzM3MmZmNjZmN2Q3ZDZmZDhkOGVlYTY5Y2MxNDFkZDU3YTdmYjNiYzMwMzExZDg1MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmEwZDQ3NmYxNjM5YmY5YzEzNWE0NjhiZWQyNmMzMDkyZDUzZDFmM2NkODZhYjUxNjlhMDJjZjBjNjRkMDI4YiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/cli.py#L60-L63",
+          "version": "repo-lines-v1:sha256:c913a031d530da24e216512dc5f46855aa9cf4c303543f42e30d1bad556e63af:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJjZDNjNjI3MDMzY2E3MDFmNGU3MTNmMGU3ZjY4MmQ4MDYwNmQzYjFmMDJiMzY4NzhkZjQxM2M1YWE5MTAwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzkxMjFiMzU3YTE1ZDQ0ZDZmOTFlZjYwNjAzYmI4ZDk0ODAwM2I3YTYzMmFhYzBkMWU4NzJkOGEyMTJlZjAxNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRkYmM2M2U1MzE2YjlhOWY0NzBhYzlhNmJmMTkyNjg5MGIxYTNlNmE1N2ZkNjcwZWRhN2UyOWRmYTUyZmYyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWVjMjJmNjQxODExOTEzZmU1Nzg0ZDJmZjZhMzJiYmZmYmMzZTBkYTY4NzJkZDk4NzkxOGIzMzU5YjkyOTUyNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4171f50c829140c5894b7ef6904232a9",
+      "statement": "decisions, runs and rules are the parts, and a project's settings switch on those that they name.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/policy.py#L8-L12",
+          "version": "repo-lines-v1:sha256:bd2692c55f726f37635002caa921eadda5c0bc2d6a0aceb6489771aac552f915:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWU5ZGZlZTYyM2E2M2Q2ZGIxYTQxMTU3ZWZhNjU4MWM2MzIyMTAyNDEyN2VhYTRiMmI5ZjkzMzlmM2Q4MDEzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUyOTVjNjI5NDJhNzBhMTIzZWYzMTRiOTM5OTQyNTc4NGRmMzM4OTY1MWRlZGJlOTI0MTY1NDFkNjU4NzNmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzBjZTNmMjRhYjQ3YzJmNWE5ZDMzN2YzNzdlZDg1NzNmYTU2NTg0MDc2NDAyZjFhZjA1NGEzZGVkNjE5NDYyZiJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/project.py#L111-L115",
+          "version": "repo-lines-v1:sha256:b467d378d5f2cace57e4953f682b321e685aae5e162ca879b137714ddbd0102a:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFmM2E2NDA0Zjc3MDM4NWIyZWMxZDY5MjNmZjY3YmM0OWMxYmRhM2JkNDA3NzYwYTIxZTJmZDJkNzY3YmVhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY0ZjM0MzRiNTgzMmU1YzQ2ZWFkOTk3ZDIwZGM0NTIxZTgwOTk5YTJiZjMzMGJmYzI4ODI1NzYwYTQ4YjQwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYThmMjRmZDFhN2RhYmI0MjBmNTE0ZmI3NmNmNmE4NWRkMGNjYzRhMjNlODJiOTdmZTNmNGU4NDNiZWI4ZTg4ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmVjZTdmNTM1ZTJiNWFlNDMxNTdiYjMzYmM5MGExYjgzNDgyNjczMzA0ZWE1ZTE3Yjc2YzIxOTc0ZTA4OGM5MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_986024a62b334a88bb53208349c80200",
+      "statement": "Hidden from a hosted model is what is local only, what cites such an entry, and what nobody can read.",
+      "evidence": [
+        {
+          "resource": "repo://src/agent_memory/folder.py#L71-L76",
+          "version": "repo-lines-v1:sha256:81af5c1e3ff968c48becd1b97e0e41036804e460457d3ef7ebda72dabb25006e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBjOTZlZWEyZmIzZmQwZjM0MGY1OTgwMzk2ZWM0YjIzMzY3MGJlMzFlNDE3NmFiNmViMjgyZWRjOTcwMGQ5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE4OTVhYzRkMzkxODgxYjAwNWExZDliNThkZTU5ZDBiZTYyZjI0ZDRlZTRmYzNmYjMxZjU3NzQzZmJlMmZjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGYwNGI3MGRmOGU0MWNiZjAwY2Y1ZmFlMjFhMWY5OGNiZGFkNTkyYWVlM2NlNDk0MDkwZTAzOGZlZTUyMmU3OCJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/store.py#L508-L510",
+          "version": "repo-lines-v1:sha256:1d697867c11c607ff60175774fbf77c5963afb35f62f67d7f981f20745c5753a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2ZlMzk5ZDYwZDEwODA4M2E3Njc3YWExYjQxYWJhNzJiNTJhMTdjMjczYzRhNjk2ZjBlYzAzODEwM2FmM2I5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGJkMzkzNDFlZTA4MWNlMTdiYzk5NzQ2MjhhZmVhNDM3ODc2YjAxMjlhOGJhMzYzZjNkNzM1MTc2YWY2NWQ4MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzNmYzVmOGJkNDY4NmRjNTIzNmQyZTQ3MjhhMDdhNWU2MzdiYzQxNzc1ZDQ5ODcxYWY4NzA5YjVkYWI1ZDU3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjNiNmU4NzliODJhNzJjMDhhZGZmMzM0YzY2MWFjZmEyNzFhN2QwZjUxZGRiZjZhZTk4NjUwZTBiOWYwZDQzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_04dfe7b3f94842838a32120ca70e53de",
+      "statement": "The package installs the command agent-memory, and agent-memory mcp starts the MCP server.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L15-L16",
+          "version": "repo-lines-v1:sha256:25b8d3f41f11d50f72cda522272c591c565d0fa9169e81a7e0811d366f1bf8fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGVhYjRlYzYzZGU1MTdkYTRjZDhlNWM4MzA3ZmIyYzc3MzdkMzkxOTBhYjY5ZjMyYTVlOWVmODFlYTQ0MTZkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTJjODU3OTMwYmFkMDM5ODcwMjNmNjVmNmEwMGM4YTlmOTUyNThiNzE5MTViYWEzNDBlMTVmYzk4ZDU0YWM3OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmU1OWIwZWEwMjEzYzlmNmRiNGNlYzQxNzNmNjRhY2RhZmE5MTk3ODllZmJhNTlmZmY4M2I1OWIwMWIwODhhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTFkNmM0NzQ5ZWEwYTE4ZDkyMmFhZmQxMzVmOGNhNWY4MTM4ZmU4NmQ3MmIzNzcxMjQ1N2ZiMmVlZjRhYWJlNCJ9"
+        },
+        {
+          "resource": "repo://src/agent_memory/cli.py#L128-L131",
+          "version": "repo-lines-v1:sha256:a3f07ab06e794d46d1ec4e803d76c24e95191ebea051907fb4f8fbf101da72f6:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTdlYjA0MjFhMzFlYjdhYmZhMjBmYmYxMTMxNzg0MmNjZjQ3YWU2NGMxMmYyNGIzOWVmNTQzZWMwMTViYTlkMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJlZDRkNmEwMWNhZDFjOWYyNjFkODE5MjBjZTVlM2UwNjdlYzVkODg5YWRiZTJlZTczZGFiYjYxZmUxN2IwNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTc3ZjgxMmYyOGNlYzA2ZDJiMWU1Njk0ZDE3ODdjNTA2MWFmNmEyYjRiYjIyNDVkNzc3MGNjYzlmMGViNDZlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2NhZDljMGU1YzVjNmRkYzVlNzllZGQwM2U4NDE1YzI2YTU1M2NiODQzZTA2YjVmMDhmNGM1Y2IzMjM0ODgyZSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T03:28:02.437Z"
+  }
+}
