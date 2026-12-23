@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -265,3 +266,10 @@ def test_it_runs_as_a_program_with_any_letters(run: Command) -> None:
     done = program("recall", "Molch", "--here")
     assert json.loads(done.stdout.decode())["items"][0]["entry"]["title"] == title
     assert program("nothing").returncode == 2
+
+
+def test_the_text_for_agents_leaves_the_vendor_open() -> None:
+    """Agents of every vendor read it, and one that names another vendor would get what its own may not see."""
+    guide = (Path(__file__).parent.parent / "docs" / "START.md").read_text("utf-8")
+    [text] = re.findall(r"^```markdown\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
+    assert set(re.findall(r"--vendor (\S+)", text)) == {"<vendor>"}
