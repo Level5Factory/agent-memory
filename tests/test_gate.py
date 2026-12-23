@@ -2,6 +2,7 @@
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -9,9 +10,10 @@ import pytest
 from agent_memory import contract, folder, gate, project
 from agent_memory.api import HERE, Kept
 from agent_memory.contract import entry, event
-from agent_memory.store import Store
+from agent_memory.store import Refused, Store
 
 SLEEP = [sys.executable, "-c", "import time; time.sleep(20)"]  # by a program that the check starts, which stays
+LONG = {"a1": [event("a1", 1, text="x" * 3_000_000)]}  # more than any system keeps for a program that doesn't read
 CHECK = """
 import json, sys
 given = json.load(sys.stdin)
@@ -97,6 +99,21 @@ def test_nothing_is_written_unless_it_says_yes(
     for answer in writes(project.memory(home), "newt").values():
         assert answer.problem == problem.replace("it ", "the project's own check ", 1)
     assert not kept(home)
+
+
+def test_the_time_counts_also_if_it_reads_nothing_of_a_long_input(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Or a check that hangs would block the memory for every process, which a pipe did on Windows."""
+    monkeypatch.setattr(gate, "SECONDS", 1.0)
+    start = time.monotonic()
+    with pytest.raises(Refused, match="took longer"):
+        gate.Command([sys.executable, "-c", "import time; time.sleep(60)"], home)([], LONG)
+    assert time.monotonic() - start < 30
+
+
+def test_a_long_input_arrives_as_it_is(home: Path) -> None:
+    code = "import json, sys, time; time.sleep(0.5); given = json.load(sys.stdin)['events']['a1'][0]['data']['text']"
+    command = [sys.executable, "-c", f"{code}; print(len(given)); sys.exit(1)"]
+    assert gate.Command(command, home)([], LONG) == "3000000"
 
 
 @pytest.mark.parametrize(

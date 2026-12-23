@@ -1,6 +1,6 @@
 """A check of the project's own, which sees what is about to be written and can refuse it.
 
-It is a command that gets JSON on its input:
+It is a command that gets JSON on its input, in which an entry has only the fields that say something:
 
     {"entries": [{"id": "graft-low", "type": "Decision", ...}], "events": {"run-7": [{"seq": 1, ...}]}}
 
@@ -31,14 +31,17 @@ class Command:
 
     def __call__(self, entries: Sequence[Entry], events: Mapping[str, Sequence[Event]]) -> str:
         """Why this may not be written, or nothing."""
-        given = json.dumps({"entries": wire.data(entries), "events": wire.data(events)})
-        with tempfile.TemporaryFile() as said:  # no pipe, because whatever the command has started could keep it open
+        # No pipes: Windows would wait without end for a command that doesn't read, and whatever the command has started
+        # could keep the other one open.
+        with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as said:
+            given.write(json.dumps({"entries": wire.data(entries), "events": wire.data(events)}).encode("ascii"))
+            given.seek(0)
             try:
                 done = subprocess.run(
                     self._command,
                     cwd=self._folder,
                     env=os.environ | {"PYTHONIOENCODING": "utf-8"},
-                    input=given.encode("ascii"),
+                    stdin=given,
                     stdout=said,
                     stderr=subprocess.DEVNULL,
                     timeout=SECONDS,

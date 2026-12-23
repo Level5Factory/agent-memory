@@ -38,7 +38,7 @@ GIVEN = {
     "true_until": "the day or moment until which it holds",
     "check_again": "the day on which it should be looked at again",
     "tags": "words to sort it by",
-    "labels": 'a project\'s own fields; what only a builder needs has {"role": "builder"}, see `recall --context`',
+    "labels": 'what it is for, with a text in each field and commas between several values: {"role": "builder,tester"}',
     "local_only": "true if no hosted model may ever see it",
     "rule": "for a Rule: the answer, and the tool and the texts that it looks for",
 }

@@ -14,6 +14,7 @@ import pytest
 
 import agent_memory
 from agent_memory import cli, project
+from agent_memory.server import META, MODERN
 
 HERE = ["--here"]
 AUTHOR = ["--author", "example-agent/1.0"]
@@ -144,6 +145,17 @@ def test_a_context_leaves_out_what_is_for_another_place(run: Command) -> None:
         with pytest.raises(SystemExit) as stop:
             run(*command, *HERE, "-c", "reviewer")
         assert stop.value.code == 2
+
+
+def test_a_server_gets_its_context_from_the_command(run: Command) -> None:
+    for id, role in (("d-1", "builder"), ("d-2", "reviewer")):
+        assert run("propose", *AUTHOR, given=DECISION | {"id": id, "key": id, "labels": {"role": role}})[0] == 0
+    meta = {f"{META}protocolVersion": MODERN[0], f"{META}clientCapabilities": {}}
+    params = {"name": "recall", "arguments": {"query": "newt"}, "_meta": meta}
+    asked = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+    code, found, _ = run("mcp", *HERE, "-c", "role=reviewer", given=asked)
+    text = found["result"]["content"][0]["text"]
+    assert code == 0 and "[d-2]" in text and "[d-1]" not in text and "1 more are for another place" in text
 
 
 def test_a_run_is_recorded_and_worked_through(run: Command) -> None:

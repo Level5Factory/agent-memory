@@ -39,7 +39,7 @@ folder = "../orchard-memory"    # a path from this file, or one that starts with
 parts = ["decisions", "runs"]   # and "rules", for checks before an action
 checks = ["process:tests"]      # programs that may confirm an entry; without this line, only a person may
 sharing = "private"             # or "sealed"; the shared shelf follows later
-gate = true                     # nothing is written that a check of your own hasn't seen, see below
+# gate = true                   # nothing is written that a check of your own hasn't seen, see below; from 0.1.1 on
 ```
 
 `agent-policy.toml` lists the AI vendors that may receive the project's private data, with the day on which a person checked the terms of the account:
@@ -115,7 +115,7 @@ From version 0.1.1 on, a project can let a program of its own look at everything
 export AGENT_MEMORY_GATE='["python", "tools/check_memory.py"]'
 ```
 
-It runs in the folder of `memory.toml`, without a shell, and gets on its input what `propose`, `record` or `settle` is about to write:
+It runs in the folder of `memory.toml`, without a shell, and gets on its input what `propose`, `record` or `settle` is about to write, without the fields of an entry that are empty:
 
 ```json
 {"entries": [{"id": "graft-low", "type": "Decision", "title": "Graft low", "status": "assumed"}], "events": {}}
