@@ -239,8 +239,8 @@ def takes_a_name_for_a_small_word(memory: InMemory) -> None:
 
 @breaks("recall_puts_first_what_is_rare_and_new")
 def ranks_by_how_often_it_is_said(memory: InMemory) -> None:
-    def order(hits: list[Hit], words: Any, hidden: Any) -> list[Hit]:
-        return sorted(hits, key=lambda hit: -sum(hit.text.casefold().count(word) for word in words))
+    def order(hits: list[Hit], asked: Any, needed: Any, hidden: Any) -> list[Hit]:
+        return sorted(hits, key=lambda hit: -sum(hit.text.casefold().count(word) for word in needed))
 
     after(memory.shelf, "search", order)
 

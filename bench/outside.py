@@ -5,8 +5,8 @@ format of SQuAD, which QuAC has too.  Nothing in them changes with time, so this
 and nothing about facts that no longer hold.
 
 With --conversations, FILE is one of LongMemEval.  There each question has many conversations of its own, in which facts
-change, and it counts only if every turn with a part of the evidence is there to read.  No such file is in this
-repository.
+change, and it counts only if something of every turn with a part of the evidence is there to read: twelve words in a
+row, because a memory may cut a long turn.  No such file is in this repository.
 """
 
 import argparse
@@ -20,13 +20,14 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, TypeVar
 
 from agent_memory import folder
 from agent_memory.standin import InMemory
 from bench.histories import START, History, Remark
 from bench.ways import Store, Way, Words
 
+T = TypeVar("T")
 LONG = 400  # characters of a piece, about as much as somebody says at once
 RUN = 12  # words in a row, from which one can tell which turn they are from
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
@@ -115,6 +116,13 @@ def _at(parts: Sequence[tuple[int, str]], place: int) -> str:
     return next(text for start, text in reversed(parts) if start < place)
 
 
+def _some(asked: Sequence[T], most: int) -> list[T]:
+    """So many of the questions, drawn by chance, and always the same ones."""
+    if not asked or most < 1:
+        raise SystemExit("there is no question with an answer to find")
+    return random.Random(1).sample(asked, min(most, len(asked)))
+
+
 def main(arguments: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m bench.outside", description=__doc__.split("\n")[0])
     parser.add_argument("file", type=Path)
@@ -125,7 +133,7 @@ def main(arguments: Sequence[str]) -> int:
     given = parser.parse_args(arguments)
     if given.conversations:
         talks = conversations(given.file)
-        talks = random.Random(1).sample(talks, min(given.questions, len(talks)))
+        talks = _some(talks, given.questions)
         print(f"{len(talks)} questions, each with conversations of its own", flush=True)
         with ProcessPoolExecutor() as pool:
             read_all = list(pool.map(functools.partial(all_read, budgets=given.budget), talks, chunksize=4))
@@ -134,7 +142,7 @@ def main(arguments: Sequence[str]) -> int:
         print(f"memory, some of every turn with the evidence: {', '.join(found)}")
         return 0
     history, asked = read(given.file, title=given.title)
-    asked = random.Random(1).sample(asked, min(given.questions, len(asked)))
+    asked = _some(asked, given.questions)
     print(f"{len(list(history.said))} texts, {len(asked)} questions")
     with TemporaryDirectory(ignore_cleanup_errors=True) as place:
         folder.create(Path(place) / "memory")

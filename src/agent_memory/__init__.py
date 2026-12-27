@@ -1,3 +1,3 @@
 """Memory for AI agents that outlives a session, for any vendor's model."""
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"

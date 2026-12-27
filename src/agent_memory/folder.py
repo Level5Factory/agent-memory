@@ -53,7 +53,7 @@ PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
 KEPT = ("index.md", ".gitattributes", *PLACES, REMOVED)  # all that Git has to keep
 WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
-_INDEX = 4  # changes with the tables below, and then the index is built again
+_INDEX = 5  # changes with the tables below, and then the index is built again
 _TABLES = """
     CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
     CREATE INDEX file_id ON file (id);
@@ -72,6 +72,7 @@ _TABLES = """
     );
     CREATE INDEX piece_id ON piece (id, length);
     CREATE VIRTUAL TABLE found USING fts5 (terms, content='piece', content_rowid='number', tokenize='ascii');
+    CREATE TABLE fine (name TEXT PRIMARY KEY) WITHOUT ROWID;
 """
 _ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 _UNREAD = "one of the files that this needs can't be read, and `problems` says which"
@@ -269,6 +270,12 @@ class Files:
         rows = [(id, use.recalled, use.helped, use.hurt) for id, use in uses.items()]
         self._db.executemany("INSERT OR REPLACE INTO use VALUES (?, ?, ?, ?)", rows)
 
+    def fine(self, name: str) -> None:
+        self._db.execute("INSERT OR IGNORE INTO fine VALUES (?)", (name,))
+
+    def is_fine(self, name: str) -> bool:
+        return self._db.execute("SELECT 1 FROM fine WHERE name = ?", (name,)).fetchone() is not None
+
     def unread(self) -> dict[str, str]:
         return dict(self._db.execute("SELECT path, problem FROM entry WHERE problem IS NOT NULL ORDER BY path"))
 
@@ -414,7 +421,7 @@ class Files:
             db.execute("PRAGMA secure_delete = ON")
             db.execute("BEGIN IMMEDIATE")
             if db.execute("PRAGMA user_version").fetchone()[0] != _INDEX:
-                for name in ("found", "piece", "cites", "tied", "entry", "file"):
+                for name in ("found", "piece", "cites", "tied", "entry", "file", "fine"):
                     db.execute(f"DROP TABLE IF EXISTS {name}")
                 _build(db)
             if _schema(db) != _sound():  # with a trigger, for example, it could hide a rule or show what is local only
@@ -470,6 +477,7 @@ class Files:
         if gone := marked | {ids[path] for path, stamp in changed.items() if not stamp}:
             # Something may have been purged, here or on another machine, and only this leaves no trace of its words.
             self._db.execute("INSERT INTO found (found) VALUES ('rebuild')")
+            self._db.execute("DELETE FROM fine")
             self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone if self.is_gone(id)])
 
     def _forget(self, id: str) -> None:

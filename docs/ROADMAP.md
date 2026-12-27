@@ -1,70 +1,53 @@
 # Roadmap
 
-**Status:** v0.1.0 has phase 0 and the parts of phase 1 that one project needs. From phase 4 it has the checks before an action, with rules that somebody writes. The shared shelf, the trial with agents from two vendors, and rules that come from failures are still to come. The project's owner approved the start on 22 December 2026. The later phases are proposed. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status:** version 0.1.2 keeps decisions and the log of past runs, finds them again, and checks an action against rules that somebody writes. The project's owner approved this order on 27 December 2026. The design is in [ARCHITECTURE.md](ARCHITECTURE.md), and [PRODUCT.md](PRODUCT.md) says what others offer and what memory costs.
 
-Other projects can use memory from phase 1. A phase that misses its gate is fixed, simplified or dropped, and is not merged into the default path.
+Each part is switched on by itself. One that misses its gate is changed once, or left out. Its number is written down before the first result, there is one round for each idea, and nothing is tuned on questions that serve to check.
 
-| Phase | What it brings | Gate |
+| Version | What it brings | Gate |
 | --- | --- | --- |
-| 0 Contract and measuring | Typed calls, contract tests, a stand-in store, and the test harness with its baselines | The stand-in passes the contract tests, and the baseline scores repeat |
-| 1 Decisions, episodes and scratchpad (v0.1.0) | Plain files in the Open Knowledge Format (OKF) with a SQLite index, exact and keyword lookup, sharing settings, command line, MCP | Two projects in different organizations and agents from two vendors use it, and it beats no memory |
-| 2 Beliefs (v0.2.0) | Fact extraction, merging duplicates, two time ranges, conflicts, sources and confidence | Every dated question is right, and questions on updated facts beat phase 1 |
-| 3 Hybrid recall (v0.3.0) | Vector search, graph hops, ranking, packing to a budget, a cap on untrusted text | Beats phase 2 at the same token budget, and holds up in a poisoned store |
-| 4 Rules and skills (v0.4.0) | Repeated failures become rules, verified runs become skills, checks before an action | Fewer repeated failures, checks under 10 ms also with more than 1,000 entries, and no rise in tasks that memory breaks |
-| 5 Sleep and forgetting (v1.0.0, calls frozen) | Compaction, decay, archive, full rebuild from the record | After many cycles, scores are no worse than with raw episodes alone |
+| 0.1 Decisions and runs (out) | Plain files in the Open Knowledge Format (OKF) with a SQLite index, lookup by key and by words, sharing settings, command line, MCP server | The contract tests pass, and it beats no memory in the judge |
+| 0.2 Any agent, with one command | `agent-memory connect` finds the agents on the machine, shows what it would write into their settings, and writes it after a yes. `disconnect` takes it out. A cloud session fetches the memory at its start and saves it at its end. An install by name, and an estimate of tokens for each vendor | An empty machine gets to a first answer with at most three commands and in 30 seconds, and agents from three vendors each find a decision that another one of them kept |
+| 0.3 Remembers by itself | Where an agent has hooks, memory keeps what the person said, what the agent answered at the end, and what failed, without a model. The agent at work writes the few notes worth having, each with a quote that the program looks up in the text. Notes from the agents' own memories can be taken in | None of 200 planted secrets of the known forms is kept, notes and raw text together find at least as much as raw text alone, and a hook takes at most 0.3 seconds |
+| 0.4 Facts that change | Two time ranges, merging, sources and confidence. A newer fact closes the older one by its dates, also if the older one is told later. Two that may contradict each other are shown side by side, and memory doesn't guess | On questions that others wrote about facts that change, the newest comes first in 14 of 15. Others lose at most 1 point, and wrong answers in the judge don't rise. A program tries every order in which up to four facts can arrive, and each ends in the same state |
+| 0.5 Search by meaning, as an extra install | For short entries first, and for raw text only if it wins there too | 5 points ahead on new questions, with an interval above 0, and at most 2 points more wrong answers in the judge. The [first attempt](EVIDENCE.md#questions-from-outside) missed both |
+| 0.6 Learns from failures | Repeated failures become rules, verified runs become skills | Fewer repeated failures, no more tasks broken than saved, and checks under 10 ms also with more than 1,000 entries |
+| 1.0 Only what wins (calls frozen) | Links between facts, a page to look through memories, summaries, and an archive for what is old and of no use | Links answer more questions that need several facts. After many cycles, scores are no worse than with raw episodes alone |
 
-Phase 4 needs recorded runs with known outcomes, which agent-cognition produces from its milestone 2.
+**Why facts come before search by meaning:** without them, a better search finds more of what is out of date, as the first attempt did.
+
+**Memory calls no model.** The agent at work draws the facts out, because it has read the text already.
+
+Version 0.6 needs recorded runs with known outcomes, which agent-cognition produces, and runs with real models, whose price the owner sees first.
 
 ## The specification, item by item
 
-| Item of the [specification](SPEC.md) | First version | Works when | Phase |
+| Item of the [specification](SPEC.md) | First version | Works when | Version |
 | --- | --- | --- | --- |
-| 1 Working scratchpad | Session values with an expiry | Values never outlive their session or show up in another | 1 |
-| 1 Episodic memory | Append-only log of steps, tool results and failures, with decisions as entries of their own | Any past run can be replayed in order | 1 |
-| 1 Semantic knowledge graph | Entities and relations as SQLite tables | Every fact leads back to an episode | 2 |
-| 1 Procedural skill store | Versioned skills in the Agent Skills format, and rules, each with its tests and its results per model | An older version can always be restored | 4 |
-| 2 Event-driven extraction | Runs when a task closes, and stores candidates only | Precision and recall are measured on a hand-labelled set | 2 |
-| 2 Entity resolution and deduplication | Exact match, then similar names, then a model for the close calls | Merges can be undone, and wrong merges are counted | 2 |
-| 2 Sleep and compaction cycles | A command that writes summaries beside the episodes | Scores after many passes are no worse than raw episodes alone | 5 |
-| 3 Bi-temporal versioning | True from and until, learned and dropped | Every dated question on generated histories is right | 2 |
-| 3 Contradiction and supersession | Close the old fact and link the new one. If neither clearly wins, mark both disputed. | Facts that depended on the old one are flagged for review | 2 |
-| 3 Provenance and confidence | Confidence starts from the kind of source and moves with outcomes | A confident-sounding outside text can't outrank a passing test | 2 |
-| 4 Multi-signal search | Keyword in phase 1, then vector and graph hops, merged by rank | Each added signal beats the version without it, or it is left out | 1, 3 |
-| 4 Temporal and salience ranking | Recency, use, task fit and confidence | Beats rank merging alone on the same questions | 3 |
-| 4 Budget-aware packing | Priority order with sizes, cut to the budget, untrusted share capped | Never exceeds the budget, and holds up in a poisoned store | 3 |
-| 5 Failure-to-rule compilation | After three separate tasks fail the same way, a rule is proposed | The rule catches the recorded failures and passes the recorded successes | 4 |
-| 5 Trajectory promotion | After three verified successes, the steps become a skill with parameters | It passes on a task it was not built from | 4 |
-| 5 Controlled forgetting and decay | Archive by age, use and outcome. Decisions, rejected approaches and audit records are exempt. | Recall improves or holds, and `explain` still finds archived items | 5 |
+| 1 Working scratchpad | Session values with an expiry | Values never outlive their session or show up in another | 0.1 |
+| 1 Episodic memory | Append-only log of steps, tool results and failures, with decisions as entries of their own | Any past run can be replayed in order | 0.1 |
+| 1 Semantic knowledge graph | Facts with their sources in 0.4, and links between them as SQLite tables only if they win | Every fact leads back to an episode | 0.4, 1.0 |
+| 1 Procedural skill store | Versioned skills in the Agent Skills format, and rules, each with its tests and its results per model | An older version can always be restored | 0.6 |
+| 2 Event-driven extraction | The agent at work writes candidates when a task closes, each with a quote | Precision and recall are measured on a hand-labelled set | 0.3 |
+| 2 Entity resolution and deduplication | Exact match, then similar names. The agent at work or a person decides the close calls | Merges can be undone, and wrong merges are counted | 0.4 |
+| 2 Sleep and compaction cycles | A command that writes summaries beside the episodes | Scores after many passes are no worse than raw episodes alone | 1.0 |
+| 3 Bi-temporal versioning | True from and until, learned and dropped | Every dated question on generated histories is right | 0.4 |
+| 3 Contradiction and supersession | Close the old fact and link the new one. If neither clearly wins, mark both disputed. | Facts that depended on the old one are flagged for review | 0.4 |
+| 3 Provenance and confidence | Confidence starts from the kind of source and moves with outcomes | A confident-sounding outside text can't outrank a passing test | 0.4 |
+| 4 Multi-signal search | Words first, then meaning, then links, merged by rank | Each added signal beats the version without it, or it is left out | 0.1, 0.5, 1.0 |
+| 4 Temporal and salience ranking | Recency, use, task fit and confidence | Beats rank merging alone on the same questions | 0.4 |
+| 4 Budget-aware packing | Priority order with sizes, cut to the budget, untrusted share capped | Never exceeds the budget, and holds up in a poisoned store | 0.1, 0.3 |
+| 5 Failure-to-rule compilation | After three separate tasks fail the same way, a rule is proposed | The rule catches the recorded failures and passes the recorded successes | 0.6 |
+| 5 Trajectory promotion | After three verified successes, the steps become a skill with parameters | It passes on a task it was not built from | 0.6 |
+| 5 Controlled forgetting and decay | Archive by age, use and outcome. Decisions, rejected approaches and audit records are exempt. | Recall improves or holds, and `explain` still finds archived items | 1.0 |
 
 Three is a starting value, to be tuned on recorded runs.
 
-## First issues
+## Asked for by other projects
 
-These cover phases 0 and 1. Each becomes a pull request that can be reviewed in one go.
+These are small additions, apart from the first. None of them may hold a version up.
 
-1. Package skeleton for Python 3.11 to 3.13 on Linux and Windows, with checks that every dependency has a permissive licence and that the core imports no vendor's package.
-2. Types for the calls and the memory record, with an interface version.
-3. Contract tests, and an in-memory stand-in store that passes them.
-4. Test harness with three baselines: no memory, full history in context, and keyword search over raw episodes.
-5. The record in OKF 0.3: a JSON Schema for each type, a reader and a writer in the standard library, sample files that agent-cognition can test with, and a secret scan before anything is written. The specification's own validator runs in the tests.
-6. SQLite index that can be rebuilt from the files.
-7. Decision entries: who decided, their exact words, status, what they replace, and exact lookup.
-8. `record` in batches with task boundaries, and `feedback`.
-9. Settings: a switch for each part, the three sharing settings and the vendor list, with tests that nothing leaks between projects, organizations or vendors.
-10. `recall` with keyword search and a token budget.
-11. Scratchpad with expiry, `explain` and `purge`.
-12. Command line with JSON in and out and clear exit codes.
-13. MCP server over the same calls, tools only and read-only by default, tried with agents from two vendors.
-14. OKF export for one vendor or for the shared shelf, with tests that nothing hidden gets out.
-15. Saving to and loading from the Git branch, then release v0.1.0.
-
-## Right after v0.1.0
-
-These are small additions that other projects asked for, the first one first. None of them may hold v0.1.0 up.
-
-**Recall for one place in the work.** Done: `recall` and `standing` take a context, such as `{"stage": "2.3", "role": "reviewer"}`, and give what is for it. [ADOPTION.md](ADOPTION.md#one-memory-for-several-roles) says how. It stays as long as recall is better with it than without, at the same token budget, which [every pull request measures](../tests/limits.toml).
-
-**A check of the project's own before a write.** Done: a program of the project sees what is about to be written and may refuse it. [ADOPTION.md](ADOPTION.md#a-check-of-your-own-before-a-write) says how. The environment names the program, and no file in the repository can, so nothing runs on the machine of somebody who only looks at a project.
+**The shared shelf**, on which an approved rule reaches every project that opted in. It has no version yet, because it needs an owner's word on who may put something there.
 
 **A list of all that holds**, for a type, a scope or a label, always in the same order. `recall` leaves out what doesn't fit the budget, and `get` needs the exact key.
 
@@ -78,10 +61,10 @@ These are small additions that other projects asked for, the first one first. No
 
 Memory counts as better only when it solves more tasks than the simpler version at the same token budget, without breaking tasks that worked before.
 
-- **The judge.** `python -m bench` runs any store against the three baselines in issue 4: `python -m bench --store agent_memory.standin:InMemory`. It is in this repository and not in the package. The first scores are in [EVIDENCE.md](EVIDENCE.md#what-memory-has-to-beat).
+- **The judge.** `python -m bench` runs any store against three baselines, which are no memory, the full history and plain keyword search: `python -m bench --store agent_memory.standin:InMemory`. It is in this repository and not in the package. The first scores are in [EVIDENCE.md](EVIDENCE.md#what-memory-has-to-beat).
 - **Baselines.** The full history is a hard one, because many test histories now fit in one context window.
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
-- **Questions from outside.** `python -m bench.outside` reads any file in the format of SQuAD. The [results](EVIDENCE.md#questions-from-outside) decided what `recall` puts first.
+- **Questions from outside.** `python -m bench.outside` reads any file in the format of SQuAD, and with `--conversations` those of LongMemEval. The [results with LongMemEval](EVIDENCE.md#questions-from-outside) decided what `recall` puts first. SQuAD and QuAC played no part in that.
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.
 - **What it costs to use.** `tests/limits.toml` says how many characters the tools and each answer may take, how much of a prompt's start has to stay the same, how many of the judge's questions must be answered from 250 and 500 tokens, and how many may get a wrong answer. A pull request that is worse fails, and one that is more than 2% better writes down the new number.
@@ -110,9 +93,9 @@ What is only assumed is in [EVIDENCE.md](EVIDENCE.md#what-is-not-proven). These 
 | False or planted memories steer the agent | Source kinds set by the caller's identity, a cap on untrusted text, and a gate with a poisoned store |
 | Consolidation slowly makes memory worse | Episodes are never edited, and summaries have to match raw episodes on the tests |
 | A learned rule blocks good work | New rules start as warnings, are tested against recorded successes, and retire if they keep misfiring |
-| Cloud sessions are wiped and take their memory with them | Each session saves its files to Git as it goes. Phase 1 also has to show that such sessions may push to the memory branch. |
+| Cloud sessions are wiped and take their memory with them | Each session saves its files to Git as it goes. Version 0.2 has to show that such sessions may push to the memory branch. |
 | A purged secret lives on in a derived memory or a copy | Every derived memory lists its sources, so a purge follows them. A person also gives the memory branch, which holds no code, a new history with `sync --new-history`. A leaked credential is replaced as well. |
-| Extraction runs up model costs | It runs only when a task closes, under a spending cap set per project |
+| Drawing out facts costs tokens | The agent at work writes only a few notes, and the raw text costs none |
 | OKF changes, or is given up | It is below version 1.0 and one company started it. Everything about it is in one module, each record names its version, and the files stay readable Markdown without it. |
 | Private memory reaches a vendor that may train on it | A vendor list for each project, terms checked by account, and entries marked local only |
-| Memory turns out not to help, here or in one project | The gates show it early, trials run one part at a time, and phase 1 is still useful as a searchable history |
+| Memory turns out not to help, here or in one project | The gates show it early, trials run one part at a time, and version 0.1 is still useful as a searchable history |

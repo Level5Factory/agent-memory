@@ -57,6 +57,18 @@ def test_a_hosted_model_gets_no_trace_of_what_is_hidden(memory: Folder, tmp_path
         assert not [word for word in HIDDEN if word in text.casefold()], path
 
 
+@pytest.mark.parametrize("reader", [HERE, HOSTED], ids=["here", "hosted"])
+@pytest.mark.parametrize("where", ["decisions/d-1.md", "episodes/a1.jsonl"])
+def test_no_copy_has_a_password_in_it(memory: Folder, tmp_path: Path, reader: Reader, where: str) -> None:
+    key = "ghp_" + "b2" * 20  # in two parts, so that no scan takes this file for a leak
+    line = f"The newt opens it with {key}"
+    with (tmp_path / "kept" / where).open("a", encoding="utf-8") as file:
+        file.write(json.dumps(event("a1", 3, text=line)) + "\n" if where.endswith("l") else line)
+    kept = export(memory, reader, tmp_path / "copy", AT)
+    assert "a password or a key" in kept.problem and key not in kept.problem and not kept.ids
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["kept"]
+
+
 def test_a_file_of_another_tool_is_copied_too(memory: Folder, tmp_path: Path) -> None:
     text = '---\ntype: "Q&A"\nsources: [{"resource": "/decisions/s%2D1.md"}]\n---\n'
     (tmp_path / "kept" / "other" / "Read me.md").write_text(text.replace("s%2D1", "d-1"), "utf-8")
