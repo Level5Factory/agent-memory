@@ -21,7 +21,7 @@ from agent_memory.entry import (
     Status,
 )
 
-INTERFACE = "0.3"  # changes when a call or a promise does, and not with every version of the package
+INTERFACE = "0.4"  # changes when a call or a promise does, and not with every version of the package
 
 Outcome = Literal["helped", "no difference", "hurt"]
 Settled = Literal["confirmed", "disputed", "withdrawn"]
@@ -189,7 +189,8 @@ class Memory(Protocol):
 
         Nothing that was superseded, withdrawn or archived.  What was true only for a time is there, with its dates.
         As long as nothing changes, the same question gets the same texts in the same order.  Each text shows the
-        entry's status, dates and sources, and which entries it replaces, or would replace if somebody confirmed it.
+        entry's status, dates and sources, whether a person or a check confirmed it, and which entries it replaces, or
+        would replace if somebody confirmed it.
         Nothing that it says can look like another entry.
 
         This holds for every call with a reader: a hosted one gets nothing at all if its vendor is not on the project's

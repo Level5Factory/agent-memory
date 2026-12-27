@@ -173,6 +173,16 @@ def test_who_has_the_most_weight() -> None:
     assert [each.weight for each in (RULE, replace(RULE, settled_by="process:tests"), confirmed)] == [0, 1, 2]
 
 
+def test_a_person_has_to_confirm_what_it_says_now() -> None:
+    before, by_a_check = Confirmation(by="human:jo", at="2026-01-02"), Confirmation(by="process:tests", at="2026-01-05")
+    changed = replace(RULE, written_at="2026-01-04", status="confirmed", confirmed=(before, by_a_check))
+    assert problems(changed) == [] and not changed.is_confirmed_by_a_person
+    assert problems(replace(changed, confirmed=(before,))) == [
+        "it is confirmed, but by no person and no check since it was last changed"  # so it is never shown as such
+    ]
+    assert replace(changed, written_at="2026-01-01").is_confirmed_by_a_person
+
+
 def test_two_that_are_true_at_the_same_time() -> None:
     january = replace(RULE, true_from="2026-01-01", true_until="2026-02-01")
     later = replace(RULE, true_from="2026-02-01T00:00:00Z")

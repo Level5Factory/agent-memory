@@ -1,0 +1,13 @@
+name: code scanning
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 5 * * 2"
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  scan:
+    uses: Level5Factory/agent-infrastructure-operations/.github/workflows/code-scanning.yml@e663ce55f966de6616d9551ce162985324dbe0c2

@@ -86,8 +86,20 @@ agent-memory check shell "git push --force" --vendor anthropic
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
 - **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
 - The question of `recall` is compared word by word. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels aren't searched. They say what an entry is for, see [One memory for several roles](#one-memory-for-several-roles).
-- A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`. A check that isn't named there can't settle anything, not even dispute an entry, because what a check says has more weight than what an agent says.
+- A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`. A check that isn't named there can't settle anything, not even dispute an entry, because what a check says has more weight than what an agent says. The text of an answer says "confirmed by a check" or "confirmed by a person". Who that was is only in the JSON and in `explain`.
 - What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where they see first what it is about. An author (`--author`) is always a program, so `human:` is refused there. This prevents mistakes. It can't stop a program that means to lie.
+
+## When a person decides in a chat
+
+There is no terminal in a chat, and memory can't know who wrote there. So a decision from a chat isn't confirmed in the person's name. Another agent compares it with what the person wrote, and that counts as a check:
+
+1. The agent that got the decision suggests an entry, with the exact words in `words`, who said them in `decided_by`, and a link to the message as a source.
+2. Another agent, which didn't write the entry, opens the link. It looks at who wrote the message, whether the words are the same, and whether the entry says no more than they do.
+3. If all of that is so, it runs `agent-memory settle graft-on-dwarf-stock-1f3a9c confirmed --by process:words-compared`. `memory.toml` has to name that under `checks`.
+
+From then on the entry holds, and `standing` gives it as "confirmed by a check". What a person has confirmed in a terminal can't be replaced or dropped like this.
+
+**This finds mistakes, and doesn't stop a lie.** Words that nobody said, or a decision that was made larger than it is, are found by whoever really compares them. But memory doesn't know which agent runs a command, so the one that wrote an entry could also confirm it. It does help to give only one agent the task to compare, and to leave `settle` out of what the others may run. `agent-memory mcp` has no tool that confirms anything.
 
 ## One memory for several roles
 
@@ -121,7 +133,7 @@ It runs in the folder of `memory.toml`, without a shell, and gets on its input w
 {"entries": [{"id": "graft-low", "type": "Decision", "title": "Graft low", "status": "assumed"}], "events": {}}
 ```
 
-- **The input is UTF-8**, with letters such as ü as they are. But it is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`:
+- **The input is UTF-8**, with letters such as ü as they are. If the program is in Python, it also reads each file as UTF-8 unless it names another encoding, because memory sets `PYTHONUTF8`. But it is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`. That one has to end with 0 if it finds nothing, and with another code if it does. `grep` does it the other way round, so it can't stand there by itself:
 
   ```python
   import json
@@ -148,6 +160,7 @@ It runs in the folder of `memory.toml`, without a shell, and gets on its input w
       sys.exit(1)
   ```
 
+- **An id spells names in another way.** It has only small letters, digits, dots and dashes, so "Example Labs Zürich" may be `example-labs-zurich` or `example-labs-zuerich` there. A list of names needs these spellings too, because an id also becomes the name of a file.
 - **With exit code 0** all of it is written. **With 1** nothing is, and the first 300 characters that the program prints say why. The agent gets to read them, so they shouldn't quote what is local only. A Python program that breaks ends with 1 as well, and then there is no reason.
 - **Anything else refuses too**: a program that isn't there, ends with another code, or takes longer than 10 seconds. So a broken check never lets something through.
 - **`gate = true` in `memory.toml`** makes sure that nobody writes without it. Where the environment names no program, every write is refused and says so, and reading goes on.
@@ -183,7 +196,7 @@ The first line makes the memory's folder a repository with the branch `agent-mem
 
 - **All of the memory is saved**, also what is local only, because that is kept from hosted models and not from the service that has the repository. A sealed project can be saved like this too, because the repository is the place of its memory and no copy for others.
 - **Whoever may push to the repository can change any entry**, also one that a person has confirmed. So only those get this right who may decide for the project.
-- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody says which one holds: the one in this folder with `sync --keep mine`, or the other with `sync --keep theirs`. The two are never mixed. This holds for all entries that were changed on both sides, so look at them first: `sync --here` shows both versions of each. It is for somebody on this machine, because a hosted model may have no right to know them. If both sides confirm an entry for the same key, `sync` says so.
+- **Parallel sessions don't get in each other's way**, because each run and each entry has files of its own. If two of them change the same entry, nothing is loaded or saved until somebody says which one holds: the one in this folder with `sync --keep mine`, or the other with `sync --keep theirs`. The two are never mixed, and a run's entry and its log go together. This holds for all entries that were changed on both sides, so look at them first: `sync --here` shows both versions of each. It is for somebody on this machine, because a hosted model may have no right to know them. If both sides confirm an entry for the same key, `sync` says so.
 - **An agent can't drop what a person has settled.** That takes `--by human:ada` as well, and that person has to type yes in a terminal.
 - **Nothing is sent that looks like a password or a key**, also if a person wrote it into a file by hand.
 - **Each `sync` sends one commit at most, and it names nobody.** Its author is always `agent-memory`, its time zone is UTC, and it isn't signed. Commits that were made in the folder in the meantime, by hand or while there was no network, are not sent themselves. So a version that is gone again when the folder is saved, for example because it was purged, never leaves the machine.

@@ -96,6 +96,11 @@ def test_a_name_is_found_in_what_it_gets(home: Path, monkeypatch: pytest.MonkeyP
     assert json.loads(got)["events"]["a1"][0]["data"] == data
 
 
+def test_a_check_in_python_reads_utf_8_whatever_it_opens(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    named(monkeypatch, sys.executable, "-c", "print(open(0).encoding.lower()); raise SystemExit(1)")
+    assert project.memory(home).propose(entry("d-1")).problem == "utf-8"
+
+
 @pytest.mark.parametrize(
     ("name", "is_kept"), [("Ada", True), ("Red\nNewt", False), ("J\u00fcrgen", False), ('"', False)]
 )

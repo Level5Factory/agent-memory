@@ -169,6 +169,26 @@ def test_the_file_from_elsewhere_can_hold_too(first: Folder, remote: Path) -> No
     assert git(remote, "ls-tree", "-r", BRANCH) == git(second.shelf.root, "ls-tree", "-r", "HEAD")
 
 
+@pytest.mark.parametrize(("keep", "events", "status"), [("mine", 1, "disputed"), ("theirs", 2, "assumed")])
+def test_a_run_and_its_log_come_from_the_same_side(
+    first: Folder, remote: Path, keep: sync.Keep, events: int, status: str
+) -> None:
+    """The log was changed only there, but it says what the entry there is about."""
+    first.record([event("a1", 1)], AGENT)
+    synced(first)
+    second = clone(remote, "second")
+    first.record([event("a1", 2, text="Saw a newt")], AGENT)
+    synced(first)
+    second.settle("a1", "disputed", "agent-b", at=LATER)
+    assert "a file was changed here and elsewhere" in trouble(second, "episodes/a1.md", "episodes/a1.jsonl")
+    assert not sync.sync(second, keep=keep).problem
+    sync.sync(first)
+    for memory in (first, second):
+        found = memory.explain("a1", HERE).entry
+        assert found and (found.status, len(memory.shelf.log("a1"))) == (status, events)
+        assert found.body.startswith(f"Events: {events}.")
+
+
 def test_an_agent_settles_only_what_no_person_has_settled(first: Folder, remote: Path) -> None:
     propose(first, entry("d-2"))
     synced(first)
@@ -584,6 +604,14 @@ def test_only_the_memory_is_sent(first: Folder, remote: Path) -> None:
     assert "holds more than a memory" in trouble(first, "notes.txt")
 
 
+def test_a_stray_file_with_the_name_of_an_entry_takes_no_choice() -> None:
+    """It is no part of the memory, so nobody is asked which one holds, and the change of the entry stays."""
+    was = {"decisions/d-1.md": "a", "decisions/d-1": "x"}
+    mine, theirs = was | {"decisions/d-1.md": "b"}, was | {"decisions/d-1": "y"}
+    for one, other in ((mine, theirs), (theirs, mine)):
+        assert sync.merged(was, one, other, "") == ({"decisions/d-1.md": "b"}, [])
+
+
 @pytest.mark.parametrize("where", ["here", "on the branch"])
 def test_a_backup_copy_that_somebody_committed_is_taken_out(first: Folder, remote: Path, where: str) -> None:
     """A purge of the entry wouldn't find it, so its text would stay there."""
@@ -790,6 +818,47 @@ def test_a_failure_of_the_machine_is_an_answer(first: Folder, monkeypatch: pytes
     monkeypatch.setattr(subprocess, "run", fail)
     assert sync.sync(first).problem == "nobody may start this"
     assert repr(str(first.shelf.root)) in sync.sync(first, here=True).problem
+
+
+@pytest.mark.parametrize(
+    ("wrong", "damage"),
+    [
+        *((wrong, "zeros") for wrong in ("ls-tree", "ls-files", "diff", "update-index")),
+        *((wrong, damage) for wrong in ("ls-tree", "ls-files") for damage in ("a zero in between", "a start missing")),
+    ],
+)
+def test_nothing_is_lost_if_git_answers_wrongly(
+    first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch, wrong: str, damage: str
+) -> None:
+    """As on a damaged disk, where a file can come back as zeros and nothing says so."""
+    second = clone(remote, "second")
+    propose(first, entry("d-2"))
+    synced(first)
+    propose(second, entry("d-3"))
+    git_itself = sync._Branch._run
+
+    def run(self: Any, *command: str, given: bytes = b"", **more: Any) -> subprocess.CompletedProcess[bytes]:
+        if command[0] == wrong == "update-index":
+            given = b"\0".join(given.split(b"\0")[1:])  # it leaves out a file
+        done = git_itself(self, *command, given=given, **more)
+        if command[0] == wrong != "update-index":
+            half = len(done.stdout) // 2
+            done.stdout = {
+                "zeros": bytes(len(done.stdout)),
+                "a zero in between": done.stdout[:half] + b"\0" + done.stdout[half:],
+                "a start missing": done.stdout[60:],
+            }[damage]
+        return done
+
+    with monkeypatch.context() as patched:
+        patched.setattr(sync._Branch, "_run", run)
+        said = "so some would be lost" if wrong == "update-index" else f"git {wrong} has given an answer that makes no"
+        assert said in sync.sync(second).problem
+    assert synced(second) == (1, 1)
+    assert synced(first) == (0, 1)
+    assert {"d-1", "d-2", "d-3"} <= {path.stem for path in the_memory(first)} & {
+        path.stem for path in the_memory(second)
+    }
 
 
 def test_a_remote_that_is_away(first: Folder, remote: Path) -> None:
