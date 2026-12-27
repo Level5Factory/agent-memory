@@ -218,12 +218,18 @@ def recall_finds_by_words(make: Make) -> None:
     propose(memory, entry("d-3", title="Sweep the Straße by the café"))
     for word in ("STRASSE", "cafe", "cafe\u0301"):
         must(recalled(memory, word) == ["d-3"], f"it doesn't find {word}, because it is written in another way")
+    for word in ("upload", "uploading", "retried"):
+        must(recalled(memory, word) == ["d-1"], f"it doesn't find {word}, because it has another ending")
+    propose(memory, entry("d-4", title="Wes and Doe keep DOS in AR"))
+    for word in ("Wes", "Doe", "DOS", "AR"):
+        found = recalled(memory, f"What do we have for {word}, and why is it so?")
+        must(found == ["d-4"], f"it takes the name {word} for a small word, and finds {found}")
 
 
 @promise
 def recall_puts_first_what_is_rare_and_new(make: Make) -> None:
-    """A word that few memories hold counts more than one that many hold, however often they say it.  Of equals, what is
-    confirmed comes first, and then the newest."""
+    """A word that few memories hold counts more than one that many hold, however often they say it.  Of those with the
+    same words of the question, what is confirmed comes first, and then the newest."""
     memory = make(None)
     common = [entry(f"d-{n}", title="Feed the gnu " * n, written_at=f"2026-02-0{n}T09:00:00Z") for n in range(1, 6)]
     propose(memory, entry("d-0", title="The ibex jumps", written_at="2026-01-01T09:00:00Z"), *common)
@@ -234,6 +240,21 @@ def recall_puts_first_what_is_rare_and_new(make: Make) -> None:
     whole = memory.recall("yak", 1000, HERE).items[0].size
     text = memory.recall("yak", whole - 1, HERE).items[0].text
     must("the yak" in text and "a yak" not in text, f"it doesn't put the later step first: {text}")
+
+
+@promise
+def recall_puts_first_what_is_short(make: Make) -> None:
+    """What says it in few words comes before a long text that holds a word just as rare.  But of those with the same
+    words of the question, the newest comes first, however long it is: the older one may no longer hold."""
+    memory = make(None)
+    long = "It was seen from the hill by all who were there. " * 5
+    propose(memory, entry("d-1", title="The ibex jumps", written_at="2026-02-01T09:00:00Z"))
+    propose(memory, entry("d-2", title="The yak sleeps", body=long, written_at="2026-02-02T09:00:00Z"))
+    found = recalled(memory, "ibex yak")
+    must(found == ["d-1", "d-2"], f"it put {found} in this order")
+    propose(memory, entry("d-3", title="The ibex limps", body=long, written_at="2026-02-03T09:00:00Z"))
+    found = recalled(memory, "ibex")
+    must(found == ["d-3", "d-1"], f"it put {found} in this order")
 
 
 @promise
@@ -835,22 +856,30 @@ def local_only_stays_here(make: Make) -> None:
 @promise
 def the_order_tells_nothing_about_what_is_hidden(make: Make) -> None:
     """What a hosted model may not see changes nothing in what it gets.  Otherwise it could ask for a word, and learn
-    from the order of the answer, or from what is left out, whether a hidden entry holds it."""
+    from the order of the answer, or from what is left out, whether a hidden entry holds it, or how long that is."""
     memory = make((ALLOWED,))
     propose(memory, *(entry(f"d-{n}", title=title) for n, title in enumerate(("Ibex", "Yak", "Ibex " * 40))))
     propose(memory, entry("d-3", title="Yak", written_at=LATER))
-    whole = memory.recall("ibex yak", 10_000, HOSTED)
-    budgets = range(0, 2 * sum(item.size for item in whole.items), 40)
-    before = [memory.recall("ibex yak", budget, HOSTED) for budget in budgets]
+    propose(
+        memory, *(entry(f"d-{n}", title="Gnu") for n in range(4, 7)), entry("d-7", title="Otter", body="It ran. " * 30)
+    )
+    before = {}
+    for question in (
+        "ibex yak",
+        "gnu otter",
+    ):  # in the second one, it depends on the length of the others what is first
+        whole = memory.recall(question, 10_000, HOSTED)
+        for budget in range(0, 2 * sum(item.size for item in whole.items), 40):
+            before[question, budget] = memory.recall(question, budget, HOSTED)
     text = "yak " * 500
     propose(memory, *(entry(f"h-{n}", title="Ibex yak", body=text, local_only=True) for n in range(5)))
     cites = (Source(resource="/decisions/h-1.md", kind="model"),)
     propose(memory, *(entry(f"i-{n}", title="Yak", body=text, sources=cites, written_at=LAST) for n in range(25)))
     memory.record([event("a1", n, text="yak") for n in range(1, 30)] + [event("a1", 30, "task-closed")], AGENT)
     memory.record([event("a1", 31, text="yak")], AGENT, local_only=True)
-    for budget, seen in zip(budgets, before, strict=True):
-        now = memory.recall("ibex yak", budget, HOSTED)
-        must(replace(now, partial=False) == seen, f"with a budget of {budget}, it was {seen}, and is {now}")
+    for (question, budget), seen in before.items():
+        now = memory.recall(question, budget, HOSTED)
+        must(replace(now, partial=False) == seen, f"for {question} in {budget} tokens, it was {seen}, and is {now}")
 
 
 @promise

@@ -34,18 +34,17 @@ from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, id_at, successor
 from agent_memory.policy import Policy
+from agent_memory.search import Hit, in_order, terms, words
 from agent_memory.store import (
     EPISODE,
     HOLDS,
-    Hit,
     Refused,
     Store,
     age,
     as_line,
     event_problem,
     pieces,
-    rarity,
-    words,
+    rank,
 )
 
 LAYOUT = "1"  # of the folder; another one is not touched
@@ -54,7 +53,7 @@ PLACES = (*files.FOLDERS.values(), files.OTHER)
 REMOVED = "removed"
 KEPT = ("index.md", ".gitattributes", *PLACES, REMOVED)  # all that Git has to keep
 WAIT = 20.0  # seconds for another process that is using the folder, which may have to build the index first
-_INDEX = 3  # changes with the tables below, and then the index is built again
+_INDEX = 4  # changes with the tables below, and then the index is built again
 _TABLES = """
     CREATE TABLE file (path TEXT PRIMARY KEY, id TEXT NOT NULL, stamp TEXT NOT NULL);
     CREATE INDEX file_id ON file (id);
@@ -68,10 +67,11 @@ _TABLES = """
     CREATE TABLE tied (id TEXT NOT NULL, other TEXT NOT NULL, PRIMARY KEY (other, id)) WITHOUT ROWID;
     CREATE INDEX tied_id ON tied (id);
     CREATE TABLE piece (
-        number INTEGER PRIMARY KEY, id TEXT NOT NULL, place INTEGER NOT NULL, text TEXT NOT NULL, words TEXT NOT NULL
+        number INTEGER PRIMARY KEY, id TEXT NOT NULL, place INTEGER NOT NULL, text TEXT NOT NULL,
+        length INTEGER NOT NULL, terms TEXT NOT NULL
     );
-    CREATE INDEX piece_id ON piece (id);
-    CREATE VIRTUAL TABLE found USING fts5 (words, content='piece', content_rowid='number', tokenize='ascii');
+    CREATE INDEX piece_id ON piece (id, length);
+    CREATE VIRTUAL TABLE found USING fts5 (terms, content='piece', content_rowid='number', tokenize='ascii');
 """
 _ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 _UNREAD = "one of the files that this needs can't be read, and `problems` says which"
@@ -99,24 +99,24 @@ _FORGET = (
 )
 # On a whole line.  No part gives back what it has taken, so that no line, however long, takes more than a moment.
 _TYPE = re.compile(r'^type: *+"?+[A-Za-z0-9][A-Za-z0-9 &_-]*+"?+[ \t\r]*+\n', re.MULTILINE)
-_TOTAL = "SELECT count(*) FROM piece WHERE id NOT IN (SELECT value FROM json_each(:hidden))"
+_TOTAL = """
+    SELECT count(*), coalesce(sum(length), 0) FROM piece WHERE id NOT IN (SELECT value FROM json_each(:hidden))
+"""
 _HAVING = """
     SELECT value, count(*)
-    FROM json_each(:phrases) JOIN found ON found MATCH value JOIN piece ON piece.number = found.rowid
+    FROM json_each(:asked) JOIN found ON found MATCH value JOIN piece ON piece.number = found.rowid
     WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
     GROUP BY value
 """
-# The order never depends on what a new index would change, such as the number of a piece.
 _SEARCH = """
-    WITH best (number, worth) AS (
-        SELECT piece.number, sum(value)
-        FROM json_each(:worth) JOIN found ON found MATCH key JOIN piece ON piece.number = found.rowid
+    WITH hit (number, held) AS (
+        SELECT piece.number, group_concat(value, ' ')
+        FROM json_each(:asked) JOIN found ON found MATCH value JOIN piece ON piece.number = found.rowid
         WHERE piece.id NOT IN (SELECT value FROM json_each(:hidden))
-        GROUP BY piece.number HAVING max(key IN (SELECT value FROM json_each(:one_of)))
+        GROUP BY piece.number HAVING max(value IN (SELECT value FROM json_each(:needed)))
     )
-    SELECT piece.id, entry.type, place, piece.text
-    FROM best JOIN piece USING (number) JOIN entry ON entry.id = piece.id JOIN file USING (path, id)
-    ORDER BY worth DESC, entry.rank, age, piece.id, place DESC
+    SELECT piece.id, entry.type, place, piece.text, held, length, entry.rank, age
+    FROM hit JOIN piece USING (number) JOIN entry ON entry.id = piece.id JOIN file USING (path, id)
 """
 
 
@@ -247,12 +247,15 @@ class Files:
     def citing(self, ids: Collection[str]) -> set[str]:
         return {id for (id,) in self._db.execute(_CITING, (_list(ids),))}
 
-    def search(self, wanted: Collection[str], needed: Collection[str], hidden: Collection[str]) -> list[Hit]:
-        phrases, one_of = (_list([f'"{word}"' for word in some]) for some in (wanted, needed))
-        told = {"phrases": phrases, "one_of": one_of, "hidden": _list(hidden)}
-        total = self._db.execute(_TOTAL, told).fetchone()[0]
-        told["worth"] = json.dumps({phrase: rarity(count, total) for phrase, count in self._db.execute(_HAVING, told)})
-        return [Hit(*row) for row in self._db.execute(_SEARCH, told)]
+    def search(self, asked: Collection[str], needed: Collection[str], hidden: Collection[str]) -> list[Hit]:
+        told = {"asked": _phrases(asked), "needed": _phrases(needed), "hidden": _list(hidden)}
+        pieces, length = self._db.execute(_TOTAL, told).fetchone()
+        having = {phrase[1:-1]: count for phrase, count in self._db.execute(_HAVING, told)}
+        hits = [
+            Hit(id, type, place, text, frozenset(held.replace('"', "").split(" ")), *rest)
+            for id, type, place, text, held, *rest in self._db.execute(_SEARCH, told)
+        ]
+        return in_order(hits, having, pieces, length)
 
     def labels(self) -> dict[str, dict[str, str]]:
         found = self._db.execute("SELECT id, labels FROM entry WHERE labels IS NOT NULL")
@@ -470,8 +473,8 @@ class Files:
             self._db.executemany("DELETE FROM use WHERE id = ?", [(id,) for id in gone if self.is_gone(id)])
 
     def _forget(self, id: str) -> None:
-        rows = self._db.execute("SELECT number, words FROM piece WHERE id = ?", (id,)).fetchall()
-        self._db.executemany("INSERT INTO found (found, rowid, words) VALUES ('delete', ?, ?)", rows)
+        rows = self._db.execute("SELECT number, terms FROM piece WHERE id = ?", (id,)).fetchall()
+        self._db.executemany("INSERT INTO found (found, rowid, terms) VALUES ('delete', ?, ?)", rows)
         for each in _FORGET:
             self._db.execute(each, (id,))
 
@@ -509,16 +512,17 @@ class Files:
             if isinstance(error, OSError):  # that may be over in a moment, so the next call looks again
                 self._db.execute("UPDATE file SET stamp = '' WHERE id = ?", (id,))
             return
-        rank = HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
-        about = (entry.type, entry.key, bool(entry.rule), entry.local_only, rank, age(entry))
+        about = (entry.type, entry.key, bool(entry.rule), entry.local_only, rank(entry), age(entry))
         labels = json.dumps(dict(entry.labels)) if entry.labels else None
         self._db.execute(_ENTRY, (id, notes[0], *about, labels, None))
         self._db.executemany("INSERT INTO cites VALUES (?, ?)", links)
         self._db.executemany("INSERT INTO tied VALUES (?, ?)", ties)
         for place, text in texts.items():
-            said = " ".join(words(text))  # so that the search splits a text and a question in the same way
-            made = self._db.execute("INSERT INTO piece VALUES (NULL, ?, ?, ?, ?)", (id, place, text, said))
-            self._db.execute("INSERT INTO found (rowid, words) VALUES (?, ?)", (made.lastrowid, said))
+            said = words(text)
+            held = " ".join(terms(said))  # and not the text, so that a text and a question are split in the same way
+            row = (id, place, text, len(said), held)
+            made = self._db.execute("INSERT INTO piece VALUES (NULL, ?, ?, ?, ?, ?)", row)
+            self._db.execute("INSERT INTO found (rowid, terms) VALUES (?, ?)", (made.lastrowid, held))
 
     def _may_be_a_rule(self, path: str) -> bool:
         """What can't be read may be a rule, unless it says clearly that it is something else, and nothing of a rule."""
@@ -696,3 +700,7 @@ def removed(id: str) -> str:
 
 def _list(ids: Iterable[str]) -> str:
     return json.dumps(sorted(ids))
+
+
+def _phrases(terms: Iterable[str]) -> str:
+    return _list(f'"{term}"' for term in terms)

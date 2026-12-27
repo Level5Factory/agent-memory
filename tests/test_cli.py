@@ -62,6 +62,17 @@ def test_a_new_memory_can_be_used_at_once(tmp_path: Path, run: Command) -> None:
     assert run("get", "newt", "--project", str(tmp_path / "home"), *HERE)[1]["entries"][0]["id"] == "d-1"
 
 
+def test_recall_makes_no_patterns_for_secrets(run: Command) -> None:
+    """Making them takes longer than all else at the start of a call, so only what is written waits for them."""
+    assert run("propose", *AUTHOR, given=DECISION)[0] == 0
+    code = (
+        "import sys; from agent_memory import cli, scan; cli.main(sys.argv[1:]); print(scan._any.cache_info().currsize)"
+    )
+    command = [sys.executable, "-c", code, "recall", "newt", "--here", "--text"]
+    found = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+    assert "The newt sleeps" in found and found.endswith("\n0\n")
+
+
 def test_init_writes_nothing_through_a_link(tmp_path: Path, run: Command) -> None:
     """A folder that somebody else made could have one that leads anywhere."""
     settings = Path(project.SETTINGS)

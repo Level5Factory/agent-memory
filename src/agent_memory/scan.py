@@ -12,6 +12,7 @@ No text takes long, however it is made: a repeat has an upper end, unless nothin
 ends where the next one could start.  So a secret of any length is left out to its end.
 """
 
+import functools
 import json
 import re
 from collections.abc import Mapping
@@ -171,7 +172,6 @@ _OPTION = re.compile(r"--?[A-Za-z]+(?:[-_.][A-Za-z]+)*+(?:=.*)?", re.DOTALL)
 _JSON = re.compile(r"\s*+(?=[{\[])")
 _TOO_LARGE = "JSON that is too large to look into"
 _KINDS = list(_FORMS)
-_ANY = re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 _NAMED = re.compile(_NAME)
 _LOGIN_NAME = re.compile(r"(?i:authorization)\Z")
 _LOGIN_VALUE = re.compile(r"(?i:basic|bearer|token) (?!\$|\{|<)\S{6,}\s*|(?i:digest) .{6,}", re.DOTALL)
@@ -203,6 +203,14 @@ class _Fields(list[tuple[str, Any]]):
 
 
 _READS = json.JSONDecoder(object_pairs_hook=_Fields)
+
+
+@functools.cache
+def _any() -> re.Pattern[str]:
+    """All forms at once.  Python needs longer for this than for all else at the start of a call, and most calls only
+    read, so it is made when the first text is looked into.
+    """
+    return re.compile("|".join(f"({form})" for form in _FORMS.values()), re.DOTALL)
 
 
 def found(text: str) -> list[str]:
@@ -238,7 +246,7 @@ def _cleaned(value: Any, told: frozenset[int], kinds: list[str]) -> Any:
             if valued.fullmatch(value):
                 return left_out(kind)
         looked_into = _json_cleaned(value, told, kinds)
-        return _ANY.sub(lambda each: left_out(_KINDS[(each.lastindex or 1) - 1]), looked_into)
+        return _any().sub(lambda each: left_out(_KINDS[(each.lastindex or 1) - 1]), looked_into)
     if isinstance(value, Mapping | _Fields):
         result: dict[str, Any] = {}
         number = 1

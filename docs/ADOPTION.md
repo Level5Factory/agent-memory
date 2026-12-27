@@ -85,7 +85,7 @@ agent-memory check shell "git push --force" --vendor anthropic
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
 - **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
-- The question of `recall` is compared word by word. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels aren't searched. They say what an entry is for, see [One memory for several roles](#one-memory-for-several-roles).
+- The question of `recall` is compared word by word, without the endings of English words, so "grafting" finds "graft". It doesn't know that two words mean the same. Use the names that are likely to be in the text. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels aren't searched. They say what an entry is for, see [One memory for several roles](#one-memory-for-several-roles).
 - A program confirms an entry with `--by process:tests`, if `memory.toml` names it under `checks`. A check that isn't named there can't settle anything, not even dispute an entry, because what a check says has more weight than what an agent says. The text of an answer says "confirmed by a check" or "confirmed by a person". Who that was is only in the JSON and in `explain`.
 - What is done in a person's name (`--by human:ada`) that person confirms in a terminal, where they see first what it is about. An author (`--author`) is always a program, so `human:` is refused there. This prevents mistakes. It can't stop a program that means to lie.
 
@@ -133,7 +133,7 @@ It runs in the folder of `memory.toml`, without a shell, and gets on its input w
 {"entries": [{"id": "graft-low", "type": "Decision", "title": "Graft low", "status": "assumed"}], "events": {}}
 ```
 
-- **The input is UTF-8**, with letters such as ü as they are. If the program is in Python, it also reads each file as UTF-8 unless it names another encoding, because memory sets `PYTHONUTF8`. But it is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`. That one has to end with 0 if it finds nothing, and with another code if it does. `grep` does it the other way round, so it can't stand there by itself:
+- **The input is UTF-8**, with letters such as ü as they are. But the input is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`. That one has to end with 0 if it finds nothing, and with another code if it does. `grep` does it the other way round, so it can't stand there by itself:
 
   ```python
   import json
@@ -159,6 +159,8 @@ It runs in the folder of `memory.toml`, without a shell, and gets on its input w
       print("the search found something, or could not be done")
       sys.exit(1)
   ```
+
+  If a program in Python reads files of its own, it reads them as UTF-8 too unless it names another encoding, because memory sets `PYTHONUTF8`.
 
 - **An id spells names in another way.** It has only small letters, digits, dots and dashes, so "Example Labs Zürich" may be `example-labs-zurich` or `example-labs-zuerich` there. A list of names needs these spellings too, because an id also becomes the name of a file.
 - **With exit code 0** all of it is written. **With 1** nothing is, and the first 300 characters that the program prints say why. The agent gets to read them, so they shouldn't quote what is local only. A Python program that breaks ends with 1 as well, and then there is no reason.

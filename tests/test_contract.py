@@ -13,8 +13,9 @@ from agent_memory import contract
 from agent_memory.api import HERE, Action, Answer, Source
 from agent_memory.entry import Author, Entry
 from agent_memory.policy import Policy
+from agent_memory.search import Hit, in_order, terms, words
 from agent_memory.standin import InMemory, cites
-from agent_memory.store import EPISODE, Hit, Scratch, newest_first
+from agent_memory.store import EPISODE, Scratch, newest_first, pieces
 
 
 @pytest.mark.parametrize("case", contract.CASES, ids=lambda case: case.name)
@@ -219,6 +220,23 @@ def shows_no_dates(memory: InMemory) -> None:
     after(memory, "recall", undated)
 
 
+@breaks("recall_finds_by_words")
+def knows_no_stems(memory: InMemory) -> None:
+    def exact(answer: Any, query: str, *args: Any) -> Any:
+        said = set(words(query))
+        return replace(answer, items=tuple(item for item in answer.items if said & set(words(item.text))))
+
+    after(memory, "recall", exact)
+
+
+@breaks("recall_finds_by_words")
+def takes_a_name_for_a_small_word(memory: InMemory) -> None:
+    def few(answer: Any, query: str, *args: Any) -> Any:
+        return replace(answer, items=()) if "dos" in words(query) else answer
+
+    after(memory, "recall", few)
+
+
 @breaks("recall_puts_first_what_is_rare_and_new")
 def ranks_by_how_often_it_is_said(memory: InMemory) -> None:
     def order(hits: list[Hit], words: Any, hidden: Any) -> list[Hit]:
@@ -235,6 +253,16 @@ def ranks_by_name(memory: InMemory) -> None:
 @breaks("recall_puts_first_what_is_rare_and_new")
 def shows_the_first_step_that_matches(memory: InMemory) -> None:
     after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.place))
+
+
+@breaks("recall_puts_first_what_is_short")
+def takes_no_notice_of_the_length(memory: InMemory) -> None:
+    after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.age))
+
+
+@breaks("recall_puts_first_what_is_short")
+def puts_the_shortest_first(memory: InMemory) -> None:
+    after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.length))
 
 
 @breaks("an_entry_looks_like_no_other")
@@ -655,6 +683,26 @@ def says_how_many_hidden_entries_match(memory: InMemory) -> None:
 def counts_hidden_words(memory: InMemory) -> None:
     search = memory.shelf.search
     memory.shelf.search = lambda words, needed, _: search(words, needed, ())  # type: ignore[assignment, method-assign]
+
+
+@breaks("the_order_tells_nothing_about_what_is_hidden")
+def counts_the_length_of_what_is_hidden(memory: InMemory) -> None:
+    shelf = memory.shelf
+
+    def order(hits: list[Hit], asked: Any, needed: Any, hidden: Any) -> list[Hit]:
+        seen, every = (
+            [
+                words(text)
+                for entry in shelf.entries.values()
+                if entry.id not in out
+                for text in pieces(entry, shelf.log(entry.id)).values()
+            ]
+            for out in (hidden, ())
+        )
+        having = {term: sum(term in terms(said) for said in seen) for term in asked}
+        return in_order(hits, having, len(seen), sum(map(len, every)) * len(seen) // max(1, len(every)))
+
+    after(shelf, "search", order)
 
 
 @breaks("the_order_tells_nothing_about_what_is_hidden")

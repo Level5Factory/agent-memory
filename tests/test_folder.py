@@ -506,8 +506,8 @@ def test_what_belongs_to_no_file_is_not_shown(root: Path) -> None:
     memory = filled(root)
     before = memory.recall("otter ghost", 1000, HERE)
     with contextlib.closing(sqlite3.connect(root / ".agent-memory" / "index.sqlite")) as db, db:
-        db.execute("INSERT INTO piece VALUES (99, 'ghost', 0, 'An otter ghost', 'an ghost otter')")
-        db.execute("INSERT INTO found (rowid, words) VALUES (99, 'an ghost otter')")
+        db.execute("INSERT INTO piece VALUES (99, 'ghost', 0, 'An otter ghost', 3, 'an ghost otter')")
+        db.execute("INSERT INTO found (rowid, terms) VALUES (99, 'an ghost otter')")
         db.execute("CREATE TEMP TABLE new AS SELECT * FROM entry WHERE id = 'd-2'")
         db.execute("UPDATE new SET id = 'ghost', key = 'ghost'")
         db.execute("INSERT INTO entry SELECT * FROM new")
