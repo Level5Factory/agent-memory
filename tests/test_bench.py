@@ -12,7 +12,7 @@ import pytest
 
 from agent_memory.api import Kept, size
 from agent_memory.standin import InMemory
-from bench import run
+from bench import outside, run
 from bench.__main__ import _some, main
 from bench.histories import KINDS, UNKNOWN, History, Question, Statement, holder, make
 from bench.model import Model
@@ -357,3 +357,66 @@ def test_nothing_and_everything() -> None:
     full.learn(SMALL)
     assert none.context("", 10) == ""
     assert all(each.text in full.context("", 10) for each in SMALL.said)
+
+
+def test_questions_from_outside(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A question counts if the piece with its answer is there to read, and not another piece of the same text."""
+    long = "Pears ripen on the shelf.  " + "The wall keeps the wind away from them. " * 10
+    asked: list[dict[str, Any]] = [
+        {"question": "Where do pears ripen?", "answers": [{"text": "shelf", "answer_start": long.index("shelf")}]},
+        {"question": "Who has the ladder?", "orig_answer": {"text": "Ada", "answer_start": len(long) + 1}},
+        {"question": "Who has the saw?", "answers": [{"text": "CANNOTANSWER", "answer_start": 0}]},
+        {"question": "Who has the rake?", "answers": []},
+    ]
+    text = long + " Ada has the ladder."
+    file = tmp_path / "asked.json"
+    file.write_text(
+        json.dumps({"data": [{"title": "Orchard", "paragraphs": [{"context": text, "qas": asked}]}]}), "utf-8"
+    )
+    history, found = outside.read(file, title=True)
+    assert [question for question, _ in found] == ["Orchard: Where do pears ripen?", "Orchard: Who has the ladder?"]
+    assert "shelf" in found[0][1] and "Ada" not in found[0][1] and "Ada has the ladder." in found[1][1]
+    assert [each.text for each in history.said] == [piece for _, piece in outside.pieces(text)]
+    assert all(len(each.text) <= outside.LONG for each in history.said)
+
+    assert outside.main([str(file), "--budget", "1", "400"]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said == [
+        "2 texts, 2 questions",
+        "keyword search: 0.0% in 1 tokens, 100.0% in 400 tokens",
+        "memory: 0.0% in 1 tokens, 100.0% in 400 tokens",
+    ]
+
+
+def test_conversations_from_outside(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A question counts only if some of every turn with its evidence is there to read."""
+    ladder = "The ladder stands behind the shed, " + "and the shed is locked for as long as it rains, " * 40
+    talks = [
+        [{"content": ladder, "has_answer": True}, {"content": "Good to know."}, {"content": " "}],
+        [{"content": "Ada has lent the ladder to Jo.", "has_answer": True}],
+        [{"content": ""}],
+    ]
+    asked = [
+        {
+            "question_id": id,
+            "question": "Where is the ladder?",
+            "haystack_dates": ["2026/03/02 (Mon) 09:15", "2026/03/04 (Wed) 18:40", "2026/03/05 (Thu) 08:00"],
+            "haystack_sessions": given,
+        }
+        for id, given in (("a1", talks), ("a2_abs", talks), ("a3", talks[2:]))
+    ]
+    file = tmp_path / "talks.json"
+    file.write_text(json.dumps(asked), "utf-8")
+    [(history, question, evidence)] = outside.conversations(file)
+    assert question == "Where is the ladder?" and evidence == [ladder, "Ada has lent the ladder to Jo."]
+    assert [[each.told.day for each in session] for session in history.sessions] == [[2, 2], [4]]
+
+    assert outside.is_read(ladder, f"> 09:00Z message: {ladder[500:900]}")
+    assert not outside.is_read(ladder, "The shed is locked.") and not outside.is_read("Good to know.", "Good to")
+    assert outside.all_read((history, question, evidence), [1, 60, 2000]) == [False, False, True]
+
+    assert outside.main([str(file), "--conversations", "--budget", "1", "2000"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "1 questions, each with conversations of its own",
+        "memory, all the evidence: 0.0% in 1 tokens, 100.0% in 2000 tokens",
+    ]

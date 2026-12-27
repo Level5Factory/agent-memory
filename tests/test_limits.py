@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -19,7 +19,7 @@ from agent_memory.server import INSTRUCTIONS, Server
 from agent_memory.standin import InMemory
 from agent_memory.store import Store
 from bench import run, ways
-from bench.histories import History, Statement, make
+from bench.histories import UNKNOWN, Statement, make
 
 LIMITS = tomllib.loads((Path(__file__).parent / "limits.toml").read_text("utf-8"))
 SLACK = 0.02  # what a number may be better than its limit before the limit has to follow
@@ -117,15 +117,37 @@ def stable_share() -> dict[str, float]:
     }
 
 
-def right_share() -> dict[str, float]:
-    """With the store in a folder, because that is the one that people use."""
-    found: dict[str, list[bool]] = {"250 tokens": [], "500 tokens": []}
+Told = Literal["right", "nothing", "wrong"]
+
+
+@functools.cache
+def answers() -> dict[str, list[Told]]:
+    """What a careful reader makes of a recall, for each of the judge's questions.  With the store in a folder, because
+    that is the one that people use.
+    """
+    found: dict[str, list[Told]] = {name: [] for name in ("250 tokens", "500 tokens", "500 tokens, in keywords")}
     with TemporaryDirectory(ignore_cleanup_errors=True) as place:
         for seed in (1, 2, 3):
-            root = Path(place) / str(seed)
+            root, history = Path(place) / str(seed), make(seed)
             folder.create(root)
-            _ask(make(seed), ways.Store(functools.partial(folder.Folder, root)), found)
-    return {name: sum(answers) / len(answers) for name, answers in found.items()}
+            memory = ways.Store(functools.partial(folder.Folder, root))
+            memory.learn(history)
+            for name, question in itertools.product(found, history.questions):
+                keywords = " ".join([*question.path, *sorted({str(question.at), str(question.known)})])
+                asked = keywords if "keywords" in name else question.text
+                answer = run.careful(history, question, memory.context(asked, int(name.split()[0])))
+                is_right = run.right(answer, question)
+                found[name].append("right" if is_right else "nothing" if answer == UNKNOWN else "wrong")
+    return found
+
+
+def right_share() -> dict[str, float]:
+    return {name: told.count("right") / len(told) for name, told in answers().items()}
+
+
+def wrong_share() -> dict[str, float]:
+    """Worse than nothing: the recall holds what no longer held, and not what would have shown that."""
+    return {name: told.count("wrong") / len(told) for name, told in answers().items()}
 
 
 def for_one_place() -> dict[str, float]:
@@ -153,28 +175,24 @@ def test_a_context_finds_more_with_the_same_tokens() -> None:
     assert found["250 tokens"] > found["250 tokens, without a context"] + 0.2
 
 
-def _ask(history: History, memory: ways.Store, found: dict[str, list[bool]]) -> None:
-    memory.learn(history)
-    for name, answers in found.items():
-        for question in history.questions:
-            read = memory.context(question.text, int(name.split()[0]))
-            answers.append(run.right(run.careful(history, question, read), question))
+MEASURES = [fixed_chars, step_chars, stable_share, right_share, wrong_share, for_one_place]
 
 
-@pytest.mark.parametrize("measure", [fixed_chars, step_chars, stable_share, right_share, for_one_place])
+@pytest.mark.parametrize("measure", MEASURES)
 def test_no_number_gets_worse(measure: Callable[[], dict[str, float]]) -> None:
     limits: dict[str, Any] = LIMITS[measure.__name__]
     found = measure()
     assert found.keys() == limits.keys()
-    less_is_better = measure.__name__.endswith("_chars")
+    is_a_share = measure.__name__.endswith("_share") or measure is for_one_place
+    less_is_better = measure in (fixed_chars, step_chars, wrong_share)
     for name, limit in limits.items():
         number = found[name]
         better = limit - number if less_is_better else number - limit
         print(f"{measure.__name__}: {name}: {round(number, 4)}, with a limit of {limit}")
         assert better >= 0, f"{name} is {number:.4g}, and the limit is {limit}: see the top of limits.toml"
-        slack = SLACK * limit if less_is_better else SLACK
+        slack = SLACK if is_a_share else SLACK * limit
         assert better <= slack, f"{name} is now {number:.4g}, so write that into limits.toml instead of {limit}"
 
 
 def test_every_limit_is_measured() -> None:
-    assert LIMITS.keys() == {"fixed_chars", "step_chars", "stable_share", "right_share", "for_one_place"}
+    assert LIMITS.keys() == {measure.__name__ for measure in MEASURES}

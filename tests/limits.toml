@@ -28,9 +28,23 @@
 
 # How many of the judge's questions have all that their answer needs in a recall of so many tokens from a folder.
 # Keyword search over the raw text comes to 0.53 and 0.70.
+# The first two were 0.588 and 0.84 until the order of the search was chosen with LongMemEval, a test that others wrote.
+# There, 1,000 tokens hold all the evidence for 67% of the questions, and with the old order for 57%.  It doesn't save
+# any tokens.  See "Questions from outside" in docs/EVIDENCE.md.
 [right_share]
-"250 tokens" = 0.588
-"500 tokens" = 0.84
+"250 tokens" = 0.511
+"500 tokens" = 0.763
+# Only the place, the role and the dates, as an agent may well ask.  The other questions also share small words with the
+# statements, such as "is the", because both were made here.  So this one says more about real work.
+"500 tokens, in keywords" = 0.612
+
+# How many of these questions get a wrong answer from a careful reader, who would say "unknown" without a memory.  The
+# recall then holds what no longer held, and not what would have shown that.  This is the harm that a memory can do.
+# The first two were 0.062 and 0.04, and rose for the same reason as above.
+[wrong_share]
+"250 tokens" = 0.091
+"500 tokens" = 0.054
+"500 tokens, in keywords" = 0.011
 
 # How many of the judge's questions on how things are now have their answer in a recall of so many tokens, if the
 # question doesn't say which place it is about.  With a context, the memories of other places take none of the tokens.

@@ -7,16 +7,14 @@ import contextlib
 import functools
 import hashlib
 import json
-import math
 import re
 import threading
 import time
 import traceback
-import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Concatenate, ParamSpec, Protocol, TypeVar, get_args
@@ -48,6 +46,7 @@ from agent_memory.entry import CHECK, fits, is_id, is_true, missing, overlap, pr
 from agent_memory.files import cited, successor
 from agent_memory.okf import moment
 from agent_memory.policy import PARTS, Policy, part_of
+from agent_memory.search import Hit, asked
 
 HOLDS = ("confirmed", "assumed", "disputed")
 STRICTEST = ("deny", "ask", "warn")
@@ -60,21 +59,8 @@ DEEP = 100  # how far the data of an event may nest; what is deeper could break 
 MOST = 2**53  # the number of an event; many programs read no larger one exactly
 DAY = len("2026-12-22")
 WHOLE = 0  # the place of an entry that is one piece; the events of an episode start at 1
-# Nearly every question has some of these, so a text that shares no other word with it is no answer.  They still count
-# for the order, because a sentence that is built like the question is more often the answer: without them, a third
-# fewer of the judge's questions are answered from 250 tokens.
-_SMALL = {
-    *("a", "about", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by", "can", "could", "did", "do"),
-    *("does", "for", "from", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my"),
-    *("no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the", "their", "them", "then"),
-    *("there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when", "where", "which", "who"),
-    *("why", "with", "would", "you", "your"),
-}
-# The same for "haven't" and the end of "we'll".  Their parts are not in the list, because Haven can be a name.
-_SHORT = re.compile("\\b[a-z]+n['\u2019]t\\b|['\u2019](d|ll|m|re|ve)\\b", re.IGNORECASE)
 _RUN = re.compile(r"[A-Za-z0-9._-]{1,64}", re.ASCII)
 _HASHED = re.compile(r"run-[0-9a-f]{20}")  # the id of an episode whose run can't be the name of a file
-_LEFT_OUT = re.compile("[\u0300-\u036f\ufe00-\ufe0f\U000e0100-\U000e01ef]")  # accents, and which form a sign has
 _KIND = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*", re.ASCII)
 # What nobody sees, but a model reads: what controls a terminal, what can end a line, and what Unicode calls "default
 # ignorable", such as signs without a width, and those that turn the direction of a text.  A single one stays if
@@ -104,16 +90,6 @@ class Refused(Exception):
     def __init__(self, why: str, about: str = "") -> None:
         super().__init__(f"{why}: {about}" if about else why)
         self.why, self.about = why, about
-
-
-@dataclass(frozen=True)
-class Hit:
-    """A piece that a search found: an event of an episode, or any other entry as a whole."""
-
-    id: str
-    type: str  # of its entry
-    place: int  # among the pieces of its entry: WHOLE, or 1 and more for an event
-    text: str
 
 
 class Shelf(Protocol):
@@ -150,13 +126,11 @@ class Shelf(Protocol):
     def citing(self, ids: Collection[str]) -> set[str]:
         """These ids, and those of all that cites one of them, directly or through others."""
 
-    def search(self, words: Collection[str], needed: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
-        """The pieces that hold one of the words in `needed`, as `words` splits a text.  First comes the one that holds
-        those of all these `words` with the most `rarity` together, then what is confirmed, then the newest.
+    def search(self, terms: Collection[str], needed: Collection[str], hidden: Collection[str]) -> Iterable[Hit]:
+        """The pieces that hold one of the terms in `needed`, by the order that `search.in_order` gives them.
 
-        How long a piece is and how often it says a word doesn't count, because most are short, and what is said twice
-        is no better an answer.  The entries with the ids in `hidden` count for nothing, also not for how rare a word
-        is, or the order would tell what they say.
+        The entries with the ids in `hidden` count for nothing, also not for how rare a term or how long a text is, or
+        the order would tell what they say.
         """
 
     def labels(self) -> Mapping[str, Mapping[str, str]]:
@@ -250,9 +224,7 @@ class Store:
         self._admit(reader)
         self._need(*PARTS)
         hidden = self._hidden(reader)
-        asked = words(query)
-        needed = [word for word in words(_SHORT.sub(" ", query)) if word not in _SMALL]
-        found = self.shelf.search(asked, needed or asked, hidden)
+        found = self.shelf.search(*asked(query), hidden)
         away = {id for id, labels in self.shelf.labels().items() if not fits(labels, context)} if context else set()
         every = [hit for hit in found if hit.id not in hidden and self._is_on(hit.type)]
         hits = [hit for hit in every if hit.id not in away]
@@ -645,33 +617,13 @@ def age(entry: Entry) -> int:
     return -int(moment(entry.written_at or "0001-01-02").timestamp() * 1000)
 
 
+def rank(entry: Entry) -> int:
+    """The smaller, the better is its status."""
+    return HOLDS.index(entry.status) if entry.status in HOLDS else len(HOLDS)
+
+
 def newest_first(entries: Iterable[Entry]) -> list[Entry]:
     return sorted(entries, key=lambda entry: (age(entry), entry.id))
-
-
-def words(text: str) -> list[str]:
-    """The words of a question, or of a text that is searched.  Big letters don't count, and neither do the accents of
-    Latin, Greek and Cyrillic letters.  The marks of other scripts do, because without them it is another word.  But a
-    mark is no word by itself, such as the one that many emoji end with.
-    """
-    if text.isascii():
-        return sorted(set(re.findall("[a-z0-9]+", text.lower())))
-    signs = _LEFT_OUT.sub("", unicodedata.normalize("NFKD", text))
-    parts = [sign if sign.isalnum() or unicodedata.category(sign) in ("Mn", "Mc") else " " for sign in signs]
-    found = "".join(parts).casefold().split()
-    return sorted({part[start:] for part in found if (start := _first_letter(part)) is not None})
-
-
-def _first_letter(part: str) -> int | None:
-    return next((place for place, sign in enumerate(part) if sign.isalnum()), None)
-
-
-def rarity(having: int, total: int) -> int:
-    """What a word of a question is worth if so many of all pieces have it: the fewer, the more.
-
-    It is a whole number, so that a sum of them is the same in any order.
-    """
-    return round(1000 * math.log(1 + (total - having + 0.5) / (having + 0.5)))
 
 
 def pieces(entry: Entry, log: Mapping[int, Event]) -> dict[int, str]:
