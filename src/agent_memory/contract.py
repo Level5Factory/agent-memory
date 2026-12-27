@@ -370,6 +370,29 @@ def a_suggestion_does_not_look_like_a_change(make: Make) -> None:
 
 
 @promise
+def an_answer_says_whether_a_person_or_a_check_confirmed(make: Make) -> None:
+    """A check that passed is not a person's decision, so what it confirmed doesn't look like one."""
+    memory = make(None)
+    propose(memory, entry("d-1", title="Feed the ocelot"))
+    memory.record([event("a1", 1, text="ocelot"), event("a1", 2, "task-closed")], AGENT)
+
+    def texts() -> list[str]:
+        answers = memory.recall("ocelot", 1000, HERE), memory.standing(1000, HERE)
+        return [item.text for answer in answers for item in answer.items]
+
+    must(not any("by a" in text for text in texts()), f"nobody has confirmed it: {texts()}")
+    for by, who, other in ((CHECK, "a check", "a person"), (PERSON, "a person", "a check")):
+        for id in ("d-1", "a1"):
+            must(not memory.settle(id, "confirmed", by, at=LAST).problem, f"{by} could not confirm {id}")
+        said = texts()
+        must(
+            len(said) >= 3 and all(f"confirmed by {who}" in text and f"by {other}" not in text for text in said),
+            f"it was confirmed by {who}: {said}",
+        )
+    must(all("jo.example" not in text for text in texts()), "it names the person, which only `explain` does")
+
+
+@promise
 def the_same_question_gets_the_same_text(make: Make) -> None:
     """As long as nothing changes, so that what a vendor keeps of a prompt can be used again."""
     memory = make(None)

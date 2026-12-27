@@ -219,7 +219,7 @@ class _Branch:
         made by hand isn't sent either, because it can say who made it.
         """
         with self._shelf.use():
-            is_new = not there or bool(self._different(there, "HEAD"))
+            is_new = not there or bool(self._changed(there, "HEAD"))
             new = self._commit("HEAD^{tree}", SAVED, there) if is_new else there
             self._ask("reset", "--quiet", "--soft", new)
             return new
@@ -297,21 +297,15 @@ class _Branch:
         with self._shelf.use():
             before = self._head()
             base = self._ask("merge-base", before, known).strip()
-            pairs = ((base, before), (base, there), (before, there))
-            here, elsewhere, still = (set(self._different(one, other)) for one, other in pairs)
-            taken = elsewhere - here
-            marks = {*(self._marks(before) - taken), *(self._marks(there) & taken)}
-            # Git would put two changes of one entry together, and then a person may have confirmed what they never saw.
-            both = sorted(path for path in here & elsewhere & still if _belongs(path, marks))
+            was, mine, theirs = (self._files(commit) for commit in (base, before, there))
+            joined, both = merged(was, mine, theirs, self._prefer)
             if both:
                 self._look_at(both, before, there)
-            if self._prefer == "theirs":
-                taken |= set(both)
-            tree = self._joined(before, there, taken)
-            new = self._commit(tree, SAVED, there) if self._different(there, tree) else there
+            tree = self._tree(joined)
+            new = self._commit(tree, SAVED, there) if joined != theirs else there
             why = "nothing was loaded, because Git can't put the files into the folder"
             self._ask("reset", "--quiet", "--keep", new, otherwise=why)
-            return self._changed(before, new)
+            return _different(mine, joined)
 
     def _look_at(self, both: Sequence[str], before: str, there: str) -> None:
         """Refused if nobody said which of these files hold, or if it takes a person to say it."""
@@ -332,38 +326,39 @@ class _Branch:
         if found.returncode:
             return 0, "it was deleted"
         if "/" not in path or not path.endswith(".md"):
-            return 0, "it is no entry"
+            return 0, "it is the log of a run" if path.endswith(".jsonl") else "it is no entry"
         try:
             entry = files.read(found.stdout, f"/{path}")
         except ValueError:
             return 2, "it can't be read"  # so a person may have settled it
         return entry.weight, wire.line(entry)
 
-    def _joined(self, before: str, there: str, taken: Collection[str]) -> str:
-        """The files that follow from both.  Each is the one from there if it is taken, and else ours.
+    def _files(self, commit: str) -> dict[str, str]:
+        """Each file that a commit or a tree has, with its mode and the name of what is in it."""
+        found = (each.split("\t", 1) for each in self._paths("ls-tree", "-r", commit))
+        return {path: file for file, path in found}
+
+    def _tree(self, wanted: Mapping[str, str]) -> str:
+        """A tree of these files, and refused if Git has made another one, because then something would be lost.
 
         This doesn't leave it to `git merge`, which puts changes together line by line, takes a new file that is like
         one that is gone for the same file, and leaves its work half done if it is stopped.
         """
-        theirs = {each.split("\t", 1)[1]: each for each in self._paths("ls-tree", "-r", there)}
-        gone = f"0 {'0' * len(there)}\t"
-        wanted = (theirs.get(path, gone + path) for path in sorted(taken))
         with tempfile.TemporaryDirectory() as folder:
             index = {"GIT_INDEX_FILE": str(Path(folder) / "index")}
-            self._ask("read-tree", before, more=index)
-            self._ask("update-index", "-z", "--index-info", given=wanted, more=index)
-            self._leave_out(index)
-            return self._ask("write-tree", more=index).strip()
+            lines = (f"{file}\t{path}" for path, file in wanted.items())
+            self._ask("update-index", "-z", "--index-info", given=lines, more=index)
+            tree = self._ask("write-tree", more=index).strip()
+        if self._files(tree) != wanted:
+            raise Refused("nothing was loaded or saved, because Git did not take all files, so some would be lost")
+        return tree
 
-    def _leave_out(self, index: Mapping[str, str] | None = None) -> None:
+    def _leave_out(self) -> None:
         """Take out of the index what doesn't belong on the branch, also if it is there already."""
-        paths = [path for path in self._ask("ls-files", "-z", more=index).split("\0") if path]
-        marks = {path for path in paths if path.startswith(f"{REMOVED}/")}
+        paths = self._paths("ls-files")
+        marks = _marks(paths)
         if out := [path for path in paths if not _belongs(path, marks)]:
-            self._ask("update-index", "-z", "--force-remove", "--stdin", given=out, more=index)
-
-    def _marks(self, commit: str) -> set[str]:
-        return set(self._paths("ls-tree", "-r", "--name-only", commit, "--", f"{REMOVED}/"))
+            self._ask("update-index", "-z", "--force-remove", "--stdin", given=out)
 
     def _commit(self, tree: str, message: str, parent: str = "") -> str:
         """Made without Git's hooks and signatures, so it says nothing else, and names nobody."""
@@ -381,15 +376,15 @@ class _Branch:
 
     def _changed(self, one: str, other: str) -> int:
         """How many files are different.  Without a first commit, that is all of them."""
-        return len(self._different(one, other) if one else self._paths("ls-tree", "-r", other))
-
-    def _different(self, one: str, other: str) -> list[str]:
-        return self._paths("diff", "--name-only", "--no-renames", one, other)
+        return _different(self._files(one) if one else {}, self._files(other))
 
     def _paths(self, *command: str) -> list[str]:
+        """What Git lists.  An empty name would be left out without a word, and then a change of a file with it."""
         place = command.index("--") if "--" in command else len(command)
-        found = self._ask(*command[:place], "-z", *command[place:])
-        return [path for path in found.split("\0") if path]
+        *found, rest = self._ask(*command[:place], "-z", *command[place:]).split("\0")
+        if rest or not all(found):
+            raise Refused(f"git {command[0]} has given an answer that makes no sense")
+        return found
 
     def _ask(
         self, *command: str, otherwise: str = "", given: Iterable[str] = (), more: Mapping[str, str] | None = None
@@ -421,6 +416,27 @@ class _Branch:
             raise Refused(f"git {command[0]} took longer than {SECONDS:.0f} seconds") from None
 
 
+def merged(
+    was: Mapping[str, str], mine: Mapping[str, str], theirs: Mapping[str, str], keep: Keep
+) -> tuple[dict[str, str], list[str]]:
+    """The files that follow from what is here and what is at the remote, once both had the first ones.  And the paths
+    where that took a choice, because an entry was changed on both sides.
+
+    Git would put two changes of one entry together, and then a person may have confirmed what they never saw.  A run's
+    entry from here with its log from there would do the same, so all files of an entry follow one choice.
+    """
+    differ = {path for path in {*mine, *theirs} if mine.get(path) != theirs.get(path)}
+    here, there = ({path for path in differ if each.get(path) != was.get(path)} for each in (mine, theirs))
+    taken = there - here
+    marks = _marks((mine.keys() - taken) | (theirs.keys() & taken))
+    twice = {_entry(path) for path in here} & {_entry(path) for path in there}
+    both = {path for path in differ if _entry(path) in twice and _belongs(path, marks)}
+    taken = taken | both if keep == "theirs" else taken - both
+    found = {path: file for path, file in mine.items() if path not in taken}
+    found |= {path: file for path, file in theirs.items() if path in taken}
+    return {path: file for path, file in found.items() if _belongs(path, marks)}, sorted(both)
+
+
 def _is_read(path: str) -> bool:
     """It is part of a memory.  Anything else in its folders, such as an editor's backup copy, is only on this machine.
 
@@ -429,9 +445,22 @@ def _is_read(path: str) -> bool:
     return "/" not in path or path.startswith(f"{REMOVED}/") or path.casefold().endswith((".md", ".jsonl"))
 
 
+def _different(one: Mapping[str, str], other: Mapping[str, str]) -> int:
+    return sum(one.get(path) != other.get(path) for path in {*one, *other})
+
+
+def _marks(paths: Collection[str]) -> set[str]:
+    return {path for path in paths if path.startswith(f"{REMOVED}/")}
+
+
 def _belongs(path: str, marks: Collection[str]) -> bool:
     """It is part of a memory, and not purged.  A person decided on that, so it holds against every change of a file."""
     return _is_read(path) and not ("/" in path and removed(files.id_at(path)).lstrip("/") in marks)
+
+
+def _entry(path: str) -> str:
+    """The id of the entry that a file belongs to.  Any other file stands for itself."""
+    return files.id_at(path) if "/" in path and not path.startswith(f"{REMOVED}/") else path
 
 
 def _nobody() -> dict[str, str]:

@@ -88,7 +88,7 @@ In PowerShell, write `cmd /c "agent-memory propose --author example-agent/1.0 < 
 
 **In a prompt of your own**, put what `standing` gives at the start, after the instructions, and what `recall` finds at the end. The start then stays the same from call to call, so the vendor's prompt cache can keep it. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says more.
 
-**What it costs in a prompt.** Around the title, the text and the exact words of an entry, an answer adds about 120 characters. `--budget` limits a whole answer: to 1,000 tokens for `recall` and 2,000 for `standing`, if you don't say. Over MCP, the tools for reading take about 2,200 characters at the start of every run, and 4,600 with `--write`, which most vendors keep in their cache. Every pull request here is measured against [these limits](../tests/limits.toml).
+**What it costs in a prompt.** Around the title, the text and the exact words of an entry, an answer adds about 130 characters. `--budget` limits a whole answer: to 1,000 tokens for `recall` and 2,000 for `standing`, if you don't say. Over MCP, the tools for reading take about 2,200 characters at the start of every run, and 4,600 with `--write`, which most vendors keep in their cache. Every pull request here is measured against [these limits](../tests/limits.toml).
 
 An agent that reviews gets `AGENT_MEMORY=off` in its environment, so that it judges for itself. This only prevents mistakes, because an agent can change its environment. If it must not get at memory at all, start it where neither `memory.toml` nor the memory's folder is.
 

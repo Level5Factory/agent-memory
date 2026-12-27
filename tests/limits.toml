@@ -9,14 +9,16 @@
 "tools for reading" = 1769  # 5 tools: their names, texts and arguments
 "tools for reading and writing" = 4194  # 8 tools; most of what the last 3 add is what a suggestion can say
 "instructions" = 416  # what an agent has to know before it asks
-"standing" = 732  # what the 6 confirmed entries of the sample cost beside their titles, bodies and exact words
+# "confirmed by a person" and not only "confirmed" takes 12 of these for each entry.  A check can confirm one too, and an
+# agent must not take that for a person's decision.  The same holds for each entry in an answer below.
+"standing" = 804  # what the 6 confirmed entries of the sample cost beside their titles, bodies and exact words
 
 # What an answer adds to the newest message, without titles, bodies and exact words.  It stays there for the whole run.
 [step_chars]
-"recall of an entry" = 118  # its id, type, status, day and source
+"recall of an entry" = 130  # its id, type, status, day and source
 "recall of an event" = 48  # the id of its run, its time and its kind
-"get" = 118  # the same as for a recall
-"explain" = 464  # who wrote and confirmed it, its key and what it replaced, and in that one, that it was replaced by this
+"get" = 130  # the same as for a recall
+"explain" = 476  # who wrote and confirmed it, its key and what it replaced, and in that one, that it was replaced by this
 "check that is clear" = 5  # one word, because there is one before each use of a tool
 
 # How much of a text is still the same afterwards, from its start on.  Less than 1 makes a vendor read it all again.

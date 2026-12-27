@@ -98,6 +98,11 @@ class Entry:
         """The most weight that anyone who settled it has.  Whoever has less can't change it."""
         return max(weight(by) for by in (self.settled_by, *(event.by for event in self.confirmed)))
 
+    @property
+    def is_confirmed_by_a_person(self) -> bool:
+        """What it says now.  If it is confirmed, but not by a person, then a check did it."""
+        return any(weight(event.by) == 2 and _is_current(self, event) for event in self.confirmed)
+
 
 def is_id(text: str) -> bool:
     """It can name a new entry and its file, also on Windows, where big and small letters are the same."""
