@@ -31,6 +31,7 @@ _PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_O
 _LEFT = (":(exclude,glob)*/**/.*", ":(exclude,glob)*/**/.*/**")  # what editors and other programs leave there
 SAVED = "Save the memory"
 BEGUN_AGAIN = "Begin the history of the memory again, which began with"  # and the first commit that it ever had
+_FILE = re.compile(r"[0-7]{6} (blob |commit )?[0-9a-f]{40,64}( [0-3])?")  # as `ls-tree` and `ls-files --stage` say it
 _HALF_DONE = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 
 Keep = Literal["", "mine", "theirs"]
@@ -226,11 +227,10 @@ class _Branch:
 
     def _only_files(self, *listing: str, then: str) -> None:
         """Refused if a commit or the index has more than a memory in it, or a link, which could lead anywhere."""
-        for each in self._paths(*listing):
-            mode, path = each.split(" ", 1)[0], each.split("\t", 1)[1]
+        for file, path in self._listed(*listing):
             if path.split("/")[0] not in {*KEPT, *MAY_BE_THERE}:
                 raise Refused(f"{then}, because the branch {self._name} holds more than a memory", path)
-            if not mode.startswith("100"):
+            if not file.startswith("100"):
                 raise Refused(f"{then}, because a file is a link, and a memory has none", path)
             if "\ufffd" in path:
                 raise Refused(f"{then}, because the name of a file is not in UTF-8", path)
@@ -335,8 +335,7 @@ class _Branch:
 
     def _files(self, commit: str) -> dict[str, str]:
         """Each file that a commit or a tree has, with its mode and the name of what is in it."""
-        found = (each.split("\t", 1) for each in self._paths("ls-tree", "-r", commit))
-        return {path: file for file, path in found}
+        return {path: file for file, path in self._listed("ls-tree", "-r", commit)}
 
     def _tree(self, wanted: Mapping[str, str]) -> str:
         """A tree of these files, and refused if Git has made another one, because then something would be lost.
@@ -377,6 +376,13 @@ class _Branch:
     def _changed(self, one: str, other: str) -> int:
         """How many files are different.  Without a first commit, that is all of them."""
         return _different(self._files(one) if one else {}, self._files(other))
+
+    def _listed(self, *command: str) -> list[tuple[str, str]]:
+        """The mode and the name of what is in each file, and its path."""
+        found = [each.partition("\t") for each in self._paths(*command)]
+        if not all(_FILE.fullmatch(file) and path for file, _, path in found):
+            raise Refused(f"git {command[0]} has given an answer that makes no sense")
+        return [(file, path) for file, _, path in found]
 
     def _paths(self, *command: str) -> list[str]:
         """What Git lists.  An empty name would be left out without a word, and then a change of a file with it."""
@@ -429,7 +435,7 @@ def merged(
     here, there = ({path for path in differ if each.get(path) != was.get(path)} for each in (mine, theirs))
     taken = there - here
     marks = _marks((mine.keys() - taken) | (theirs.keys() & taken))
-    twice = {_entry(path) for path in here} & {_entry(path) for path in there}
+    twice = set.intersection(*({_entry(path) for path in each if _is_read(path)} for each in (here, there)))
     both = {path for path in differ if _entry(path) in twice and _belongs(path, marks)}
     taken = taken | both if keep == "theirs" else taken - both
     found = {path: file for path, file in mine.items() if path not in taken}

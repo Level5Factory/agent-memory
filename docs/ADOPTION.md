@@ -133,7 +133,7 @@ It runs in the folder of `memory.toml`, without a shell, and gets on its input w
 {"entries": [{"id": "graft-low", "type": "Decision", "title": "Graft low", "status": "assumed"}], "events": {}}
 ```
 
-- **The input is UTF-8**, with letters such as ü as they are. But it is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`. That one has to end with 0 if it finds nothing, and with another code if it does. `grep` does it the other way round, so it can't stand there by itself:
+- **The input is UTF-8**, with letters such as ü as they are. If the program is in Python, it also reads each file as UTF-8 unless it names another encoding, because memory sets `PYTHONUTF8`. But it is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`. That one has to end with 0 if it finds nothing, and with another code if it does. `grep` does it the other way round, so it can't stand there by itself:
 
   ```python
   import json

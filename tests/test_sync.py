@@ -604,6 +604,14 @@ def test_only_the_memory_is_sent(first: Folder, remote: Path) -> None:
     assert "holds more than a memory" in trouble(first, "notes.txt")
 
 
+def test_a_stray_file_with_the_name_of_an_entry_takes_no_choice() -> None:
+    """It is no part of the memory, so nobody is asked which one holds, and the change of the entry stays."""
+    was = {"decisions/d-1.md": "a", "decisions/d-1": "x"}
+    mine, theirs = was | {"decisions/d-1.md": "b"}, was | {"decisions/d-1": "y"}
+    for one, other in ((mine, theirs), (theirs, mine)):
+        assert sync.merged(was, one, other, "") == ({"decisions/d-1.md": "b"}, [])
+
+
 @pytest.mark.parametrize("where", ["here", "on the branch"])
 def test_a_backup_copy_that_somebody_committed_is_taken_out(first: Folder, remote: Path, where: str) -> None:
     """A purge of the entry wouldn't find it, so its text would stay there."""
@@ -812,9 +820,15 @@ def test_a_failure_of_the_machine_is_an_answer(first: Folder, monkeypatch: pytes
     assert repr(str(first.shelf.root)) in sync.sync(first, here=True).problem
 
 
-@pytest.mark.parametrize("wrong", ["ls-tree", "ls-files", "diff", "update-index"])
+@pytest.mark.parametrize(
+    ("wrong", "damage"),
+    [
+        *((wrong, "zeros") for wrong in ("ls-tree", "ls-files", "diff", "update-index")),
+        *((wrong, damage) for wrong in ("ls-tree", "ls-files") for damage in ("a zero in between", "a start missing")),
+    ],
+)
 def test_nothing_is_lost_if_git_answers_wrongly(
-    first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch, wrong: str
+    first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch, wrong: str, damage: str
 ) -> None:
     """As on a damaged disk, where a file can come back as zeros and nothing says so."""
     second = clone(remote, "second")
@@ -828,7 +842,12 @@ def test_nothing_is_lost_if_git_answers_wrongly(
             given = b"\0".join(given.split(b"\0")[1:])  # it leaves out a file
         done = git_itself(self, *command, given=given, **more)
         if command[0] == wrong != "update-index":
-            done.stdout = bytes(len(done.stdout))
+            half = len(done.stdout) // 2
+            done.stdout = {
+                "zeros": bytes(len(done.stdout)),
+                "a zero in between": done.stdout[:half] + b"\0" + done.stdout[half:],
+                "a start missing": done.stdout[60:],
+            }[damage]
         return done
 
     with monkeypatch.context() as patched:
