@@ -825,6 +825,8 @@ def test_a_failure_of_the_machine_is_an_answer(first: Folder, monkeypatch: pytes
     [
         *((wrong, "zeros") for wrong in ("ls-tree", "ls-files", "diff", "update-index")),
         *((wrong, damage) for wrong in ("ls-tree", "ls-files") for damage in ("a zero in between", "a start missing")),
+        ("ls-tree", "nothing"),
+        ("ls-tree", "a file missing"),
     ],
 )
 def test_nothing_is_lost_if_git_answers_wrongly(
@@ -847,12 +849,15 @@ def test_nothing_is_lost_if_git_answers_wrongly(
                 "zeros": bytes(len(done.stdout)),
                 "a zero in between": done.stdout[:half] + b"\0" + done.stdout[half:],
                 "a start missing": done.stdout[60:],
+                "nothing": b"",
+                "a file missing": done.stdout.partition(b"\0")[2],
             }[damage]
         return done
 
     with monkeypatch.context() as patched:
         patched.setattr(sync._Branch, "_run", run)
-        said = "so some would be lost" if wrong == "update-index" else f"git {wrong} has given an answer that makes no"
+        lost = wrong == "update-index" or damage in ("nothing", "a file missing")
+        said = "so some would be lost" if lost else f"git {wrong} has given an answer that makes no"
         assert said in sync.sync(second).problem
     assert synced(second) == (1, 1)
     assert synced(first) == (0, 1)

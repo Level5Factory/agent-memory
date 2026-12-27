@@ -297,7 +297,7 @@ class _Branch:
         with self._shelf.use():
             before = self._head()
             base = self._ask("merge-base", before, known).strip()
-            was, mine, theirs = (self._files(commit) for commit in (base, before, there))
+            was, mine, theirs = (self._all_files(commit) for commit in (base, before, there))
             joined, both = merged(was, mine, theirs, self._prefer)
             if both:
                 self._look_at(both, before, there)
@@ -324,7 +324,7 @@ class _Branch:
         """The weight of whoever settled the entry in this version of a file, and what a person may know of it."""
         found = self._git("cat-file", "blob", f"{commit}:{path}")
         if found.returncode:
-            return 0, "it was deleted"
+            return 0, "it isn't there"
         if "/" not in path or not path.endswith(".md"):
             return 0, "it is the log of a run" if path.endswith(".jsonl") else "it is no entry"
         try:
@@ -336,6 +336,13 @@ class _Branch:
     def _files(self, commit: str) -> dict[str, str]:
         """Each file that a commit or a tree has, with its mode and the name of what is in it."""
         return {path: file for file, path in self._listed("ls-tree", "-r", commit)}
+
+    def _all_files(self, commit: str) -> dict[str, str]:
+        """The same, and refused if one is missing in what Git has listed, because it would count as deleted."""
+        found = self._files(commit)
+        if self._tree(found) != self._ask("rev-parse", f"{commit}^{{tree}}").strip():
+            raise Refused("nothing was loaded or saved, because Git did not list all files, so some would be lost")
+        return found
 
     def _tree(self, wanted: Mapping[str, str]) -> str:
         """A tree of these files, and refused if Git has made another one, because then something would be lost.
@@ -465,7 +472,10 @@ def _belongs(path: str, marks: Collection[str]) -> bool:
 
 
 def _entry(path: str) -> str:
-    """The id of the entry that a file belongs to.  Any other file stands for itself."""
+    """The id of the entry that a file belongs to.  Any other file stands for itself.
+
+    An id in two folders is one entry too, because memory has each id only once, and a purge goes by it.
+    """
     return files.id_at(path) if "/" in path and not path.startswith(f"{REMOVED}/") else path
 
 
