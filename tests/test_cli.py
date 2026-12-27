@@ -63,14 +63,15 @@ def test_a_new_memory_can_be_used_at_once(tmp_path: Path, run: Command) -> None:
 
 
 def test_recall_makes_no_patterns_for_secrets(run: Command) -> None:
-    """Making them takes longer than all else at the start of a call, so only what is written waits for them."""
+    """Making them takes longer than all else at the start of a call, so only what is new waits for them."""
     assert run("propose", *AUTHOR, given=DECISION)[0] == 0
     code = (
         "import sys; from agent_memory import cli, scan; cli.main(sys.argv[1:]); print(scan._any.cache_info().currsize)"
     )
     command = [sys.executable, "-c", code, "recall", "newt", "--here", "--text"]
-    found = subprocess.run(command, capture_output=True, text=True, check=True).stdout
-    assert "The newt sleeps" in found and found.endswith("\n0\n")
+    for made in (1, 0):  # the first time, somebody could have written something into the file
+        found = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+        assert "The newt sleeps" in found and found.endswith(f"\n{made}\n")
 
 
 def test_init_writes_nothing_through_a_link(tmp_path: Path, run: Command) -> None:

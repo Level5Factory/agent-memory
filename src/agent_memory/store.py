@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Concatenate, ParamSpec, Protocol, TypeVar, get_args
 
-from agent_memory import files, scan
+from agent_memory import __version__, files, scan
 from agent_memory.api import (
     Action,
     Answer,
@@ -149,6 +149,12 @@ class Shelf(Protocol):
     def count(self, uses: Mapping[str, Use]) -> None:
         """Keep how often entries were used."""
 
+    def fine(self, name: str) -> None:
+        """Keep that a text without a secret has this name, until something is purged."""
+
+    def is_fine(self, name: str) -> bool:
+        """Whether a text with this name was found to be without a secret.  In doubt it was not."""
+
     def unread(self) -> Mapping[str, str]:
         """The files that can't be read, so that they are missing in every answer, and why."""
 
@@ -233,13 +239,21 @@ class Store:
         items: dict[str, Item] = {}
         left = budget
         misses = Counter[str]()  # since the last piece that did fit
+        held = set[str]()
         for hit in hits:
             if len(misses) == ENOUGH:
                 break
-            if misses[hit.id] == SOME:
+            if misses[hit.id] == SOME or hit.id in held:
                 continue
             if hit.id not in entries:
-                entries[hit.id] = self._view(self._entry(hit.id), hidden)
+                entries[hit.id] = self._entry(hit.id)
+                if self._holds_a_secret(entries[hit.id]):
+                    held.add(hit.id)
+                    continue
+                entries[hit.id] = self._view(entries[hit.id], hidden)
+            if hit.place != WHOLE and self._holds_a_secret(hit.text):
+                held.add(hit.id)
+                continue
             pieces = chosen.get(hit.id, {}) | {hit.place: hit.text}
             text = shown(entries[hit.id], [pieces[place] for place in sorted(pieces) if place != WHOLE])
             need = size(text + "\n\n") - (items[hit.id].size if hit.id in items else 0)
@@ -254,10 +268,10 @@ class Store:
         self.shelf.count({id: replace(use, recalled=use.recalled + 1) for id, use in uses.items()})
         return Recalled(
             items=tuple(items.values()),
-            left_out=len({hit.id for hit in hits}) - len(items),
+            left_out=len({hit.id for hit in hits} - held - items.keys()),
             elsewhere=len({hit.id for hit in every} & away),
             partial=bool(hidden),
-            problem=self._missing(),
+            problem=self._missing(held),
         )
 
     @call(lambda problem: Recalled(problem=problem))
@@ -274,18 +288,21 @@ class Store:
         entries = [entry for entry in every if fits(entry.labels, context or {})]
         entries.sort(key=lambda entry: (min(moment(each.at) for each in entry.confirmed), entry.id))
         items: list[Item] = []
+        held = set[str]()
         for entry in reversed(entries):
             text = shown(entry, ())
             need = size(text + "\n\n")
-            if need <= budget:
+            if need <= budget and self._holds_a_secret(entry):
+                held.add(entry.id)
+            elif need <= budget:
                 budget -= need
                 items.append(Item(entry=entry, text=text, size=need))
         return Recalled(
             items=tuple(reversed(items)),
-            left_out=len(entries) - len(items),
+            left_out=len(entries) - len(items) - len(held),
             elsewhere=len(every) - len(entries),
             partial=bool(hidden),
-            problem=self._missing(),
+            problem=self._missing(held),
         )
 
     @call(lambda problem: Preflight(answer="not checked", problem=problem))
@@ -305,10 +322,11 @@ class Store:
         hidden = self._hidden(reader)
         answer = next((each for each in STRICTEST if any(each == given for given, _ in matching)), "clear")
         behind = [entry for given, entry in matching if given == answer and entry.id not in hidden]
+        told = [entry for entry in behind if not self._holds_a_secret(entry)]  # the others count, and nobody sees them
         return Preflight(
             answer=answer,  # type: ignore[arg-type]  # one of STRICTEST, or clear
-            rules=tuple(self._view(entry, hidden) for entry in behind),
-            partial=bool(hidden),
+            rules=tuple(self._view(entry, hidden) for entry in told),
+            partial=bool(hidden) or len(told) < len(behind),
         )
 
     @call(lambda problem: Kept(problem=problem))
@@ -333,8 +351,9 @@ class Store:
         entries = [entry for entry in entries if entry.id not in hidden and self._is_on(entry.type)]
         now = datetime.now(UTC)
         entries.sort(key=lambda entry: not (entry.status == "confirmed" and is_true(entry, now)))
-        found = tuple(self._view(entry, hidden) for entry in entries)
-        return Found(entries=found, partial=bool(hidden), problem=self._missing())
+        held = {entry.id for entry in entries if self._holds_a_secret(entry)}
+        found = tuple(self._view(entry, hidden) for entry in entries if entry.id not in held)
+        return Found(entries=found, partial=bool(hidden), problem=self._missing(held))
 
     @call(lambda problem: Kept(problem=problem))
     def propose(self, entry: Entry) -> Kept:
@@ -348,11 +367,8 @@ class Store:
             wrong.append("a suggestion is assumed until settle confirms it")
         if not wrong:
             try:
-                # The file shows which field has which name, and the texts are as they were before they were escaped.
-                held = {kind for text in (files.write(entry), *texts(entry)) for kind in scan.found(text)}
-                if scan.cleaned([entry.labels, entry.other])[1]:
-                    held.add("a password")
-                wrong += [f"it seems to hold {secret}" for secret in sorted(held)]
+                files.write(entry)
+                wrong += [f"it seems to hold {secret}" for secret in _secrets(entry)]
             except ValueError as error:
                 wrong.append(f"it can't be written to a file: {error}")
         if not wrong and (self.shelf.is_gone(entry.id) or self.shelf.get(entry.id)):
@@ -399,9 +415,13 @@ class Store:
         if not entry:
             return Explained(partial=bool(hidden), problem=self._missing())
         self._need(part_of(entry.type))
-        history = tuple(self._view(each, hidden) for each in self._chain(entry) if each.id not in hidden)
-        use = self.shelf.used(id)
-        return Explained(entry=self._view(entry, hidden), history=history, use=use, partial=bool(hidden))
+        chain = [each for each in self._chain(entry) if each.id not in hidden]
+        held = {each.id for each in chain if self._holds_a_secret(each)}
+        if id in held:
+            return Explained(partial=bool(hidden), problem=self._missing({id}))
+        history = tuple(self._view(each, hidden) for each in chain if each.id not in held)
+        use, partial = self.shelf.used(id), bool(hidden or held)
+        return Explained(entry=self._view(entry, hidden), history=history, use=use, partial=partial)
 
     @call(lambda problem: Kept(problem=problem))
     def consolidate(self) -> Kept:
@@ -432,7 +452,8 @@ class Store:
             return [self._entry(id) for id in sorted({*ids, *self.shelf.citing(ids)})]
 
     def problems(self) -> dict[str, str]:
-        """The files that can't be read, and entries that contradict each other, as after two people's work was merged.
+        """The files that can't be read or that no answer shows, because they seem to hold a password or a key, and
+        entries that contradict each other, as after two people's work was merged.
 
         This is for whoever puts them right, and not for a hosted model.
         """
@@ -446,6 +467,8 @@ class Store:
                     if both := [other.id for other in others if overlap(entry, other)]:
                         found[files.path(entry.type, id)] = f"{both[0]} is confirmed for the key {entry.key} too"
                     others.append(entry)
+                    if held := _secrets(entry) or _in_events(self.shelf.log(id).values()):
+                        found[files.path(entry.type, id)] = f"it seems to hold {' and '.join(held)}, so nobody gets it"
             return found
 
     def everything(self, reader: Reader) -> list[tuple[Entry, list[Event]]]:
@@ -464,6 +487,8 @@ class Store:
             for id in sorted(self.shelf.ids()):
                 if id not in hidden and self._is_on((entry := self._entry(id)).type):
                     log = self.shelf.log(id)
+                    if self._holds_a_secret(entry) or _in_events(log.values()):
+                        raise Refused(self._missing({id}))
                     found.append((self._view(entry, hidden), [log[seq] for seq in sorted(log)]))
             return found
 
@@ -500,9 +525,28 @@ class Store:
         replaces = tuple(id for id in entry.replaces if id not in hidden)
         return replace(entry, replaces=replaces, replaced_by="" if successor(entry) in hidden else entry.replaced_by)
 
-    def _missing(self) -> str:
+    def _missing(self, held: Collection[str] = ()) -> str:
+        """What an answer lacks, without the names, and `held` are the entries that seem to hold a secret."""
         count = len(self.shelf.unread())
-        return f"{count} of the files can't be read, so what is in them is missing here" if count else ""
+        said = [f"{count} of the files can't be read, so what is in them is missing here"] if count else []
+        if held:
+            why = "because it seems to hold a password or a key, and `problems` says where"
+            said.append(f"what {len(held)} of the entries say is missing here, {why}")
+        return "; ".join(said)
+
+    def _holds_a_secret(self, given: Entry | str) -> bool:
+        """Whether nobody may get it.  A person or another program may have written it into the file.
+
+        Most of the time that this takes is for the first text in a process, so the shelf keeps which ones are fine.
+        """
+        text = f"{__version__} {given!r}"  # because the next version may know more secrets
+        name = hashlib.sha256(text.encode("utf-8", "backslashreplace")).hexdigest()
+        if self.shelf.is_fine(name):
+            return False
+        if _secrets(given) if isinstance(given, Entry) else scan.found(given):
+            return True
+        self.shelf.fine(name)
+        return False
 
     def _episode(
         self, id: str, log: Mapping[int, Event], added: Mapping[int, Event], author: Author, local_only: bool
@@ -708,6 +752,19 @@ def _nests_deeper(value: Any, limit: int) -> bool:
         if not level:
             return False
     return any(isinstance(each, Mapping | list | tuple) for each in level)
+
+
+def _secrets(entry: Entry) -> list[str]:
+    held = {kind for text in texts(entry) for kind in scan.found(text)}
+    with contextlib.suppress(ValueError):  # the file shows which field has which name, if the entry fits into one
+        held.update(scan.found(files.write(entry)))
+    if scan.cleaned([entry.labels, entry.other])[1]:
+        held.add("a password")
+    return sorted(held)
+
+
+def _in_events(events: Iterable[Event]) -> list[str]:
+    return scan.found(b"".join(map(as_line, events)).decode())
 
 
 def _no_secret(*names: str) -> None:

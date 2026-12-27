@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from agent_memory import contract, folder, okf, wire
+from agent_memory import contract, folder, okf, scan, wire
 from agent_memory.api import HERE, Action, Reader, Rule, Source, Use
 from agent_memory.contract import entry, event
 from agent_memory.standin import InMemory
@@ -678,6 +678,80 @@ def test_no_answer_has_the_name_of_a_file_that_cannot_be_read(root: Path, monkey
     for step in plan:
         (root / ".agent-memory" / "unfinished.json").write_text(json.dumps([step]), "utf-8")
         assert said().count("can't be carried out") == 5 and "our-secret" not in said()
+
+
+@pytest.mark.parametrize("reader", [HERE, Reader(vendor=contract.ALLOWED)], ids=["here", "hosted"])
+@pytest.mark.parametrize("where", ["decisions/d-1.md", "decisions/d-2.md", "rules/r-1.md", "episodes/a1.jsonl"])
+def test_no_answer_has_a_password_in_it(root: Path, reader: Reader, where: str) -> None:
+    """However it got there.  The rest of the memory is there as before, and an answer says if it lacks something."""
+    memory, path, id = filled(root), root / where, Path(where).stem
+    contract.propose(memory, entry("d-3", title="An otter sleeps"))
+    key = "ghp_" + "b2" * 20  # in two parts, so that no scan takes this file for a leak
+    line = f"The otter opens the shell with {key}"
+    more = json.dumps(event(id, 3, text=line)) if path.suffix == ".jsonl" else line
+
+    def asked() -> dict[str, Any]:
+        return {
+            "recall": memory.recall("otter shell sleeps", 5000, reader),
+            "standing": memory.standing(5000, reader),
+            "get": memory.get("otter", reader),
+            "check": memory.preflight(Action(tool="shell"), reader),
+            **{each: memory.explain(each, reader) for each in ("d-1", "d-2", "d-3", "r-1", "a1")},
+        }
+
+    before = asked()
+    assert not any(answer.problem for answer in before.values()) and memory.problems() == {}
+    path.write_text(f"{path.read_text('utf-8')}{more}\n", "utf-8")
+    after = asked()
+    assert key not in repr(after)
+    lacking = {name for name, answer in after.items() if "a password or a key" in answer.problem}
+    assert (
+        lacking
+        == {
+            "d-1": {"get", "d-1"},  # `recall` leaves out what was replaced
+            "d-2": {"recall", "standing", "get", "d-2"},
+            "r-1": {"recall", "standing", "r-1"},
+            "a1": {"recall"},
+        }[id]
+    )
+    assert "d-3" in {item.entry.id for item in after["recall"].items} and after["recall"].left_out == 0
+    assert after["check"].answer == "ask" and after["check"].partial == (id == "r-1")
+    assert {each.id for each in after["d-1"].history} == {"d-1", "d-2"} - {id, *(["d-2"] if id == "d-1" else [])}
+    with pytest.raises(Refused, match="a password or a key") as refused:
+        memory.everything(reader)
+    assert key not in str(refused.value.why) and id not in refused.value.why
+    [(name, why)] = memory.problems().items()
+    assert Path(name).stem == id and "a GitHub token" in why and key not in why
+    path.write_text(path.read_text("utf-8").replace(key, "a key"), "utf-8")
+    assert not any(answer.problem for answer in asked().values()) and memory.problems() == {}
+
+
+def test_the_search_for_passwords_costs_its_time_once(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    memory = filled(root)
+    first = answers(memory)
+    searched: list[str] = []
+
+    def found(text: str) -> list[str]:
+        searched.append(text)
+        return []
+
+    monkeypatch.setattr(scan, "found", found)
+    again = answers(folder.Folder(root))  # as in the next process
+    assert not searched and [each.problem for each in again] == [each.problem for each in first]
+    monkeypatch.setattr("agent_memory.store.__version__", "next")  # which may know more of them
+    memory.get("otter", HERE)
+    assert searched
+    memory.purge(["a1"], contract.PERSON)
+    searched.clear()
+    memory.get("otter", HERE)  # nothing is left of what was purged, and so not even a fingerprint
+    assert searched
+
+
+def test_a_password_whose_name_is_a_field_of_another_tool(root: Path) -> None:
+    memory = filled(root)
+    path = root / "decisions" / "d-2.md"
+    path.write_text(path.read_text("utf-8").replace("\n---\n", "\ndb_password: hunter2-pond\n---\n", 1), "utf-8")
+    assert "a password or a key" in memory.explain("d-2", HERE).problem
 
 
 @pytest.mark.parametrize("text", ["", "---\ntype: Ru", '---\ntype: "\\u0052ule"\n', "---\ntype: Rule\n", "\0" * 99])

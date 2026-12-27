@@ -1,18 +1,18 @@
 # Using memory in a project
 
-**Status:** v0.1.0 has the parts "decisions", "runs" and "rules", saving to Git, copies for other tools, the command line and the MCP server. The other parts are the design. See the [roadmap](ROADMAP.md). For the first steps, see [START.md](START.md).
+**Status:** version 0.1.2 has the parts "decisions", "runs" and "rules", saving to Git, copies for other tools, the command line and the MCP server. The other parts are the design. See the [roadmap](ROADMAP.md). For the first steps, see [START.md](START.md).
 
 Memory improves an agent's work in one way: the agent stops repeating what was already settled, tried or broken. Each part targets one kind of waste. A part that is off writes no files and makes no calls.
 
-| Part | What goes wrong without it | How the work improves | From phase |
+| Part | What goes wrong without it | How the work improves | From version |
 | --- | --- | --- | --- |
-| Decisions | An agent asks again, or undoes something a person decided | Work follows the current decisions, in the person's words | 1 |
-| Lessons from past runs | A new session tries the approach that failed last week | Dead ends are visible before the work starts | 1 |
-| Shared shelf | Two projects follow different rules or do the same work twice | One approved rule reaches every project that opted in | 1 |
-| Facts | An agent works from something that was true last month | Answers are correct for the date in question | 2 |
-| Search by meaning | The right memory exists but uses other words | More of what is known gets found | 3 |
-| Rules before an action | The same mistake is made and fixed again and again | The mistake is caught before it happens | 4, but rules that somebody writes work already |
-| Skills | Each session works out the same steps from nothing | A proven procedure is reused, and costs fewer tokens | 4 |
+| Decisions | An agent asks again, or undoes something a person decided | Work follows the current decisions, in the person's words | 0.1 |
+| Lessons from past runs | A new session tries the approach that failed last week | Dead ends are visible before the work starts | 0.1 |
+| Shared shelf | Two projects follow different rules or do the same work twice | One approved rule reaches every project that opted in | None yet |
+| Facts | An agent works from something that was true last month | Answers are correct for the date in question | 0.4 |
+| Search by meaning | The right memory exists but uses other words | More of what is known gets found | 0.5 |
+| Rules before an action | The same mistake is made and fixed again and again | The mistake is caught before it happens | 0.1 for rules that somebody writes, 0.6 for learned ones |
+| Skills | Each session works out the same steps from nothing | A proven procedure is reused, and costs fewer tokens | 0.6 |
 
 ## How a project decides
 
@@ -83,6 +83,7 @@ agent-memory check shell "git push --force" --vendor anthropic
 - What a command that writes answers never says what is in another entry, but it can name one by its id, also one that is local only. The MCP server doesn't do that.
 - `agent-memory standing --text` gives what is confirmed and true now, as far as its budget reaches, for the start of every prompt. It changes only when a confirmed entry comes, goes or changes, or when the time of one begins or ends, so the vendor's prompt cache can keep it. What `recall` finds belongs at the end of the prompt. [ARCHITECTURE.md](ARCHITECTURE.md#prompt-caching) says why.
 - Answers are JSON. With `--text`, the calls that read give what a model needs instead, in fewer tokens. `[]` or `null` in the place of what was asked for means that there is nothing. A withdrawn entry comes with its status. If memory could not look, there is a `problem` in its place.
+- **No answer has a password or a key in it** that memory knows by its form, however it got into a file. An entry with one is missing from the answer, and `problem` says so. A copy is only made once it is out of the file, and `problems --here` says in which one it is. A password that was in a file has to be replaced as well.
 - The exit code is 0 for done, and 2 for not done or only in part, with the reason in `problem`. A script looks at it before it puts an answer into a prompt. For `check`, 0 is clear, 1 is warn, ask or deny, and 2 is not checked. None of them is a permission.
 - **What failed gets an entry of its own**, with its own key and a title that says so, such as "Grafting in July fails, because it is too dry". Then `recall` brings it up again with the subject. The approach that works must not replace it, because what was replaced is no longer recalled. If a command is to blame, a rule is better still: `check` warns before it is used again.
 - The question of `recall` is compared word by word, without the endings of English words, so "grafting" finds "graft". It doesn't know that two words mean the same. Use the names that are likely to be in the text. A text that shares only small words with it, such as "the", is no answer. Tags count as words too, so `stage-4.2` is "stage", "4" and "2". Labels aren't searched. They say what an entry is for, see [One memory for several roles](#one-memory-for-several-roles).
@@ -256,7 +257,7 @@ An agent that can read a file, run a command or call an MCP tool can use the sam
 | Access for agents | Command line and MCP. The server offers tools only, because [GitHub's Copilot cloud agent](https://docs.github.com/en/enterprise-cloud@latest/copilot/concepts/agents/coding-agent/mcp-and-coding-agent) doesn't support the other MCP features. [OpenAI's Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) supports MCP servers too. |
 | Skills | The open Agent Skills format, [run by the Agentic AI Foundation](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation) |
 | Telling an agent to use memory | A few lines in [AGENTS.md](https://agents.md/), which many coding agents read |
-| Model calls inside memory | One small adapter per vendor: plain text in, JSON or Markdown out, no vendor's memory or tool-calling features. A local model or no model are valid settings, and phase 1 never calls one. |
+| Model calls inside memory | None. The agent at work has read the text already, so it writes the notes, and a program checks what can be checked. |
 | Token counts | Estimates, because vendors count differently. The caller makes the final cut. |
 
 Skills and rules are measured per model, because one that helps one model can hurt another.

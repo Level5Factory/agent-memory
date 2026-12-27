@@ -2,7 +2,7 @@
 
 agent-memory lets AI agents keep what they learn: what was decided, what was tried, what is true and what works. It is a small library, a command line and an MCP server. Any project can install it, agents from any vendor can use it, and a project switches on only the parts that improve its work.
 
-**Status:** the design. v0.1.0 has the parts that the table [Layers](#layers) lists, and [START.md](START.md) says how to begin. It answers the [specification](SPEC.md), and the build order is in the [roadmap](ROADMAP.md).
+**Status:** the design. Version 0.1.2 has the parts that the table [Layers](#layers) lists, and [START.md](START.md) says how to begin. It answers the [specification](SPEC.md), and the build order is in the [roadmap](ROADMAP.md).
 
 ## What is settled, and what is proposed
 
@@ -105,8 +105,8 @@ The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowle
 4. **Stored text is data, never instructions.** Only a person or a passing test confirms an entry, whichever vendor's agent wrote it. An OKF trust tier is a hint, not a permission.
 5. **"Could not check" is never a pass**, and memory never grants a permission.
 6. **Missing memory is said out loud.** A recall that could not look says so, instead of returning nothing.
-7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line and the MCP server. Vector search and model adapters are optional extras.
-8. **Memory stays out of the path of live systems.** It serves development and research, and holds no credentials or account data. A secret scan runs before anything is written.
+7. **The core installs nothing.** It uses Python's standard library, runs no service, and imports no vendor's package. That includes the command line and the MCP server. Vector search is an optional extra. Memory calls no model of its own accord: the agent at work writes the notes.
+8. **Memory stays out of the path of live systems.** It serves development and research, and holds no credentials or account data. A secret scan runs before anything is written, and before anything is given out.
 9. **A reviewer can run without it.** One setting turns it off.
 10. **It takes few tokens and leaves a vendor's cache alone.** What it adds to a prompt has a limit in `tests/limits.toml`, and so has the share of the judge's questions that must still be answered. Every pull request is measured against both, so saving tokens is never a reason to find less.
 
@@ -177,7 +177,7 @@ Each part of the package imports only the parts above it, and a test checks that
 | `files` | An entry as an OKF file, and back |
 | `api` | The calls and their answers. Other projects import only this. |
 | `policy` | Which vendors may receive what is in memory, and which parts are on |
-| `scan` | Finds passwords and keys, so that none is ever written |
+| `scan` | Finds passwords and keys, so that none is ever written or given out |
 | `stems` | The stem of a word, so that a question about grafting finds what says "graft" |
 | `search` | Which words of a question and of a text are the same, and what comes first |
 | `store` | What may happen to entries, and what a reader gets to see. All rules are here. |

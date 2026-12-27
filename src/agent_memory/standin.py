@@ -27,6 +27,7 @@ class Dicts:
         self.logs: dict[str, dict[int, Event]] = {}
         self.uses: dict[str, Use] = {}
         self.gone: set[str] = set()
+        self._fine: set[str] = set()
         self._lock = threading.RLock()
 
     @contextmanager
@@ -98,12 +99,20 @@ class Dicts:
             for kept in (self.entries, self.logs, self.uses):
                 kept.pop(id, None)
         self.gone |= set(gone)
+        if gone:
+            self._fine.clear()
 
     def used(self, id: str) -> Use:
         return self.uses.get(id, Use())
 
     def count(self, uses: Mapping[str, Use]) -> None:
         self.uses |= uses
+
+    def fine(self, name: str) -> None:
+        self._fine.add(name)
+
+    def is_fine(self, name: str) -> bool:
+        return name in self._fine
 
     def unread(self) -> dict[str, str]:
         return {}

@@ -21,7 +21,7 @@ from agent_memory.entry import (
     Status,
 )
 
-INTERFACE = "0.5"  # changes when a call or a promise does, and not with every version of the package
+INTERFACE = "0.6"  # changes when a call or a promise does, and not with every version of the package
 
 Outcome = Literal["helped", "no difference", "hurt"]
 Settled = Literal["confirmed", "disputed", "withdrawn"]

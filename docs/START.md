@@ -7,7 +7,7 @@ The example is a project in the folder `orchard`, and its memory goes beside it,
 ## 1. Install it
 
 ```sh
-uv tool install git+https://github.com/Level5Factory/agent-memory@v0.1.0
+uv tool install git+https://github.com/Level5Factory/agent-memory@v0.1.2
 ```
 
 With `pipx install` in place of `uv tool install` it works the same way. The command `agent-memory` then has an environment of its own, so it changes nothing in the project.

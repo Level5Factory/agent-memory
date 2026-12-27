@@ -420,3 +420,7 @@ def test_conversations_from_outside(tmp_path: Path, capsys: pytest.CaptureFixtur
         "1 questions, each with conversations of its own",
         "memory, some of every turn with the evidence: 0.0% in 1 tokens, 100.0% in 2000 tokens",
     ]
+    file.write_text(json.dumps(asked[1:]), "utf-8")
+    for more in ([], ["--questions", "0"]):
+        with pytest.raises(SystemExit, match="no question with an answer"):
+            outside.main([str(file), "--conversations", *more])
