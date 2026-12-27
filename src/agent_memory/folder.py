@@ -34,7 +34,19 @@ from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, id_at, successor
 from agent_memory.policy import Policy
-from agent_memory.store import EPISODE, HOLDS, Hit, Refused, Store, age, event_problem, pieces, rarity, words
+from agent_memory.store import (
+    EPISODE,
+    HOLDS,
+    Hit,
+    Refused,
+    Store,
+    age,
+    as_line,
+    event_problem,
+    pieces,
+    rarity,
+    words,
+)
 
 LAYOUT = "1"  # of the folder; another one is not touched
 MARK = f"{files.OWN}layout"
@@ -274,7 +286,7 @@ class Files:
             except FileNotFoundError:
                 at = b""
             data = b"" if at.endswith(b"\n") or not at else b"\n"  # an editor may leave out the end of the last line
-            data += b"".join(json.dumps(event).encode() + b"\n" for event in added)
+            data += b"".join(map(as_line, added))
             steps.append({"do": "add", "path": _log(id), "from": len(at), "data": base64.b64encode(data).decode()})
         for entry in entries:
             row = self._db.execute("SELECT path FROM entry WHERE id = ?", (entry.id,)).fetchone()

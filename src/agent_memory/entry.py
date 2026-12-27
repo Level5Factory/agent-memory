@@ -230,18 +230,23 @@ def fits(labels: Mapping[str, str], context: Mapping[str, str]) -> bool:
 
     A name that only one of the two has says nothing, and neither does one without a value.  Of a name that both have, a
     value stands for everything below it, so what is for stage 2.3 fits 2.3.1, and what is for 2.1 doesn't fit 2.10.
-    Commas stand between several values, of which one is enough.  The names and values are those of the project.
+    Commas stand between several values, of which one is enough.  The names and values are those of the project.  Upper
+    and lower case are the same in both, so `role` and `Role` are one name with the values of both.
     """
-    pairs = ((_several(labels[name]), _several(context[name])) for name in context.keys() & labels.keys())
+    wanted, given = _values(labels), _values(context)
     return all(
-        any(f"{value}.".startswith(f"{each}.") for each in wanted for value in given)
-        for wanted, given in pairs
-        if wanted and given
+        any(f"{value}.".startswith(f"{each}.") for each in wanted[name] for value in given[name])
+        for name in wanted.keys() & given.keys()
     )
 
 
-def _several(values: str) -> list[str]:
-    return [value for each in values.split(",") if (value := each.strip().casefold())]
+def _values(labels: Mapping[str, str]) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for name, values in labels.items():
+        for value in values.split(","):
+            if bare := value.strip().casefold():
+                found.setdefault(name.strip().casefold(), []).append(bare)
+    return found
 
 
 @functools.cache

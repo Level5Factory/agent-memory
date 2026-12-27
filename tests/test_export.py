@@ -85,6 +85,12 @@ def test_the_entries_are_unchanged(memory: Folder, tmp_path: Path) -> None:
     assert (d_3.status, d_3.replaced_by) == ("withdrawn", "")  # and not by what it was replaced
 
 
+def test_a_name_is_found_in_the_copy_of_a_log(memory: Folder, tmp_path: Path) -> None:
+    assert memory.record([event("a1", 3, text="M\u00fcller")], AGENT).ids == ("a1",)
+    export(memory, HERE, tmp_path / "copy", AT)
+    assert "M\u00fcller" in copied(tmp_path / "copy")["episodes/a1.jsonl"]
+
+
 def test_the_lists_in_it(memory: Folder, tmp_path: Path) -> None:
     export(memory, HOSTED, tmp_path / "copy", AT)
     found = copied(tmp_path / "copy")

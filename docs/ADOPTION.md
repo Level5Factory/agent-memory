@@ -98,7 +98,7 @@ agent-memory propose --author example-agent/1.0 < for-builders.json    # with "l
 agent-memory recall "How do we graft?" -c role=builder -c stage=2.3 --vendor anthropic --text
 ```
 
-- **The names and values are yours.** They are written as in [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so one context serves both. One thing is different: a prompt for a role waits there until the role is known, and memory gives an entry for a role also if the question names none.
+- **The names and values are yours.** They are written as in [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so one context serves both. Upper and lower case make no difference. One thing is different: a prompt for a role waits there until the role is known, and memory gives an entry for a role also if the question names none.
 - **A value stands for everything below it.** What is for stage 2 also comes for stage 2.3, and what is for 2.1 doesn't come for 2.10. The other way round, an entry for stage 2.3 doesn't come for stage 2.
 - **Several values** are written with commas, as in `builder,planner`, and one of them is enough. If an entry has several names that the context has too, each has to fit.
 - **What says nothing comes too.** An entry without the label fits everywhere, and a name that the question leaves out rules nothing out.
@@ -120,6 +120,33 @@ It runs in the folder of `memory.toml`, without a shell, and gets on its input w
 ```json
 {"entries": [{"id": "graft-low", "type": "Decision", "title": "Graft low", "status": "assumed"}], "events": {}}
 ```
+
+- **The input is UTF-8**, with letters such as ü as they are. But it is JSON, so the end of a line, a quotation mark and a sign that nobody sees are escaped in it. A program that looks for names should read the JSON first, and then search each text in it. This one does so, and gives them all to a program that searches plain text, which stands after it in `AGENT_MEMORY_GATE`:
+
+  ```python
+  import json
+  import subprocess
+  import sys
+
+
+  def texts(value):
+      if isinstance(value, dict):
+          for name, inner in value.items():
+              yield name
+              yield from texts(inner)
+      elif isinstance(value, list):
+          for inner in value:
+              yield from texts(inner)
+      else:
+          yield str(value)
+
+
+  given = "\n".join(texts(json.load(sys.stdin)))
+  done = subprocess.run(sys.argv[1:], input=given.encode("utf-8", "replace"), stdout=subprocess.DEVNULL)
+  if done.returncode:
+      print("the search found something, or could not be done")
+      sys.exit(1)
+  ```
 
 - **With exit code 0** all of it is written. **With 1** nothing is, and the first 300 characters that the program prints say why. The agent gets to read them, so they shouldn't quote what is local only. A Python program that breaks ends with 1 as well, and then there is no reason.
 - **Anything else refuses too**: a program that isn't there, ends with another code, or takes longer than 10 seconds. So a broken check never lets something through.

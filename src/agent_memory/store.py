@@ -781,6 +781,22 @@ def _day(at: str) -> str:
     return moment(at).date().isoformat() if at else ""
 
 
+def as_json(given: Any, **how: Any) -> str:
+    """JSON with its letters as they are, so whoever searches it for a name finds that.  What nobody sees is escaped."""
+    return UNSEEN.sub(_escaped, json.dumps(given, ensure_ascii=False, **how))
+
+
+def as_line(given: Any) -> bytes:
+    """The same as a line of a file.  Half a character, which no file can hold, is escaped too."""
+    return as_json(given).encode("utf-8", "backslashreplace") + b"\n"
+
+
+def _escaped(sign: re.Match[str]) -> str:
+    """As JSON writes it, which takes two of these for a sign with a number above ffff."""
+    both = sign[0].encode("utf-16-be").hex()
+    return "".join(f"\\u{both[at : at + 4]}" for at in range(0, len(both), 4))
+
+
 def plain(text: str) -> str:
     """The text as a person sees it, with another sign for each one that they would not see."""
     return UNSEEN.sub("\ufffd", text)

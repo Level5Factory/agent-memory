@@ -1,9 +1,12 @@
 """A project's own check sees all that is about to be written.  Whatever goes wrong with it, nothing is written."""
 
 import json
+import re
 import sys
+import textwrap
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -70,6 +73,45 @@ def test_it_sees_what_is_about_to_be_written_and_can_refuse_it(home: Path, monke
     assert (settled["entries"][0]["id"], settled["entries"][0]["status"]) == ("d-1", "confirmed")
 
 
+def test_it_sees_also_what_is_empty_in_an_event(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """All of it is written, so what is left out for the check could hide there."""
+    named(monkeypatch, sys.executable, "check.py")
+    data: dict[str, Any] = {"text": "", "none": None, "zero": 0, "no": False, "list": [], "a": {"b": {}, "c": [0, ""]}}
+    assert project.memory(home).record([event("a1", 1, **data)], contract.AGENT).ids
+    [seen] = map(json.loads, (home / "seen.jsonl").read_text("utf-8").splitlines())
+    [written] = seen["events"]["a1"]
+    assert written["data"] == data and json.dumps(written["data"]) == json.dumps(data)  # 0 is not false
+
+
+def test_a_name_is_found_in_what_it_gets(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check may search the text and not read the JSON.  What nobody sees and half a character are escaped."""
+    named(monkeypatch, sys.executable, "-c", "import sys; open('got', 'wb').write(sys.stdin.buffer.read())")
+    memory = project.memory(home)
+    assert memory.propose(entry("d-1", title="M\u00fcller, \u5c71\u7530 and \U0001f98e", key="who")).ids
+    assert "M\u00fcller, \u5c71\u7530 and \U0001f98e".encode() in (home / "got").read_bytes()
+    data: dict[str, Any] = {"text": "M\u00fcller\u202e \ud800", "J\u00fcrgen": [1]}
+    assert memory.record([event("a1", 1, **data)], contract.AGENT).ids
+    got = (home / "got").read_bytes()
+    assert all(name.encode() in got for name in ("M\u00fcller\\u202e \\ud800", "J\u00fcrgen"))
+    assert json.loads(got)["events"]["a1"][0]["data"] == data
+
+
+@pytest.mark.parametrize(
+    ("name", "is_kept"), [("Ada", True), ("Red\nNewt", False), ("J\u00fcrgen", False), ('"', False)]
+)
+def test_the_program_in_the_guide(home: Path, monkeypatch: pytest.MonkeyPatch, name: str, is_kept: bool) -> None:
+    guide = (Path(__file__).parent.parent / "docs" / "ADOPTION.md").read_text("utf-8")
+    [program] = re.findall(r"^  ```python\n(.*?)^  ```", guide, re.DOTALL | re.MULTILINE)
+    (home / "texts.py").write_text(textwrap.dedent(program), "utf-8")
+    search = "import sys; given = sys.stdin.buffer.read().decode(); sys.exit(any(name in given for name in NAMES))"
+    (home / "search.py").write_text(search.replace("NAMES", ascii(["Red\nNewt", "J\u00fcrgen", '"'])), "utf-8")
+    named(monkeypatch, sys.executable, "texts.py", sys.executable, "search.py")
+    kept = project.memory(home).record([event("a1", 1, output=[{"seen by": name}])], contract.AGENT)
+    assert bool(kept.ids) is is_kept and bool(kept.problem) is not is_kept
+    named(monkeypatch, sys.executable, "texts.py", sys.executable, "is-not-there.py")
+    assert project.memory(home).record([event("a2", 1)], contract.AGENT).problem
+
+
 def test_a_purge_and_what_only_reads_need_no_check(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """What has to go must be able to go, also if the check is broken."""
     named(monkeypatch, sys.executable, "check.py")
@@ -87,6 +129,7 @@ def test_a_purge_and_what_only_reads_need_no_check(home: Path, monkeypatch: pyte
         (["-c", "raise SystemExit(1)"], "it says no, and doesn't say why"),
         (["-c", "raise SystemExit(2)"], "it broke, with exit code 2"),
         (["-c", "print('x' * 1000); raise SystemExit(1)"], "x" * gate.LONG),
+        (["-c", r"print('no\x1b[2J \u202enewts'); raise SystemExit(1)"], "no\ufffd[2J \ufffdnewts"),
         (["-c", "import time; time.sleep(60)"], "it took longer than 1 seconds"),
         (["-c", f"import subprocess; subprocess.run({SLEEP})"], "it took longer than 1 seconds"),
     ],

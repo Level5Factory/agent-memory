@@ -3,7 +3,6 @@
 Other tools know neither the list of vendors nor what is local only.  So they get such a copy, and never the record.
 """
 
-import json
 import os
 import re
 import shutil
@@ -16,7 +15,7 @@ from urllib.parse import quote
 from agent_memory import files, okf
 from agent_memory.api import Entry, Event, Kept, Reader
 from agent_memory.folder import Files, reason
-from agent_memory.store import HOLDS, Refused, Store, newest_first
+from agent_memory.store import HOLDS, Refused, Store, as_line, newest_first
 
 MADE = f"{files.OWN}export"  # says for whom a copy is, and that it is none of our memories
 _MARKS = re.compile(r"([\\`*_\[\]<>&#|~!])")
@@ -56,7 +55,7 @@ def _write(root: Path, found: Iterable[tuple[Entry, Sequence[Event]]], reader: R
         (root / folder).mkdir(exist_ok=True)
         _put(root / path[1:], files.write(entry))
         if events:
-            _put(root / folder / f"{entry.id}.jsonl", "".join(json.dumps(event) + "\n" for event in events))
+            _put(root / folder / f"{entry.id}.jsonl", b"".join(map(as_line, events)).decode())
     for folder, entries in folders.items():
         _put(root / folder / "index.md", _index(entries))
     who = f"the vendor {reader.vendor}" if reader.hosted else "a person or a model on the machine where it was made"
