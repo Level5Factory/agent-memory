@@ -81,7 +81,7 @@ Memory counts as better only when it solves more tasks than the simpler version 
 - **The judge.** `python -m bench` runs any store against the three baselines in issue 4: `python -m bench --store agent_memory.standin:InMemory`. It is in this repository and not in the package. The first scores are in [EVIDENCE.md](EVIDENCE.md#what-memory-has-to-beat).
 - **Baselines.** The full history is a hard one, because many test histories now fit in one context window.
 - **Public tests.** LongMemEval for updated facts and time questions, and MemoryAgentBench for conflicting facts. LoCoMo is left out, for the reason in [EVIDENCE.md](EVIDENCE.md).
-- **Questions from outside.** `python -m bench.outside` reads any file in the format of SQuAD. There, `recall` finds [less than BM25](EVIDENCE.md#questions-from-outside), other than in the judge.
+- **Questions from outside.** `python -m bench.outside` reads any file in the format of SQuAD. The [results](EVIDENCE.md#questions-from-outside) decided what `recall` puts first.
 - **Tests of its own.** Generated histories with known answers for every date, a store with planted false memories, and agent-cognition's recorded runs.
 - **What is reported.** Tasks gained, tasks broken by memory, repeated failures, tokens, cost and response time, for models from at least two vendors.
 - **What it costs to use.** `tests/limits.toml` says how many characters the tools and each answer may take, how much of a prompt's start has to stay the same, how many of the judge's questions must be answered from 250 and 500 tokens, and how many may get a wrong answer. A pull request that is worse fails, and one that is more than 2% better writes down the new number.
@@ -95,7 +95,6 @@ What is only assumed is in [EVIDENCE.md](EVIDENCE.md#what-is-not-proven). These 
 
 | Question | Measure | What follows | It ends |
 | --- | --- | --- | --- |
-| Which order finds most, where people really talk and facts change? | [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): how often all the evidence is in 500 and in 1,000 tokens, for `recall`, BM25, and both with stems | The best one becomes the order of `recall` if it is ahead by 3 points or more, and `wrong_share` doesn't rise by more than 2 points | After six orders at most, compared on one half and checked once on the other |
 | Does memory help an agent, or harm it? | The same tasks with memory and without, three times each, with models of two vendors: tasks gained, tasks lost, tokens for each solved task | A part that loses as many tasks as it gains is off unless a project asks for it | At the cost that the owner has set |
 | Does an entry that is out of date, or is for another place, lead an agent astray? | Tasks of the same kind with such an entry planted: tasks lost | If more than one in twenty is lost, the text of an answer has to say more, or `recall` less | With the run above, since both use the same tasks |
 | Is a short `standing` as good as a long one? | The same tasks with 500 and with 2,000 tokens | The smaller one becomes the default if it loses no more tasks than chance would explain | With the run above |

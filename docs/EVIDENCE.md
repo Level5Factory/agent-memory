@@ -7,9 +7,9 @@ This file keeps four things apart: what was **measured** here, what was **read**
 | What the design rests on | How sure it is |
 | --- | --- |
 | Memory makes an agent better at real work | **Not known.** Nobody has shown it here with a real model. The [roadmap](ROADMAP.md#experiments) says how it will be tested. |
-| The search puts the right text first | **In doubt.** Measured: ahead of BM25 in the judge's histories, and behind it on questions from outside. See [below](#questions-from-outside). |
-| The judge's histories are like real work | **Assumed, and partly wrong.** Its questions and its statements were both made here, so they share small words. Asked in keywords, 64% of the questions are answered from 500 tokens, and 84% as they are. See [below](#questions-from-outside). |
-| Memory does little harm | **Measured only without a model.** From 500 tokens, a careful reader gets 4.4% of the judge's questions wrong instead of saying that it doesn't know. With BM25 it is 10.9%. How often an agent then does the wrong thing isn't known. |
+| The search puts the right text first | **Measured.** On long conversations that others wrote, 1,000 tokens hold all the evidence for 70% of the questions. So for three in ten, something is missing. See [below](#questions-from-outside). |
+| The judge's histories are like real work | **Assumed, and partly wrong.** Its questions and its statements were both made here, so they share small words. Asked in keywords, 61% of the questions are answered from 500 tokens, and 76% as they are. See [below](#questions-from-outside). |
+| Memory does little harm | **Measured only without a model.** From 500 tokens, a careful reader gets 5.4% of the judge's questions wrong instead of saying that it doesn't know. With BM25 it is 10.9%. How often an agent then does the wrong thing isn't known. |
 | No order of saving and loading loses anything | **Measured**, for one run with up to 4 changes on two machines and 3 on three, [in a model](../tests/test_sync_model.py) that calls the real function. Git itself is not in it, and more changes could show more. |
 | A second agent that compares the words finds a wrong entry | **Assumed.** Nobody has tried it with wrong entries. |
 | A stable start of the prompt saves money | **Read** in the vendors' documents. That the start stays the same is measured, and what it saves isn't. |
@@ -55,21 +55,37 @@ Published results from 2025 and 2026 point the same way: keep the evidence, add 
 
 ## Questions from outside
 
-`python -m bench.outside FILE` takes questions and texts that nobody wrote for this project, cuts the texts into pieces of about 400 characters, and counts how often the piece with the answer is among what a question gets to read. These are the results of 27 December 2026, for 1,500 questions drawn from the development set of each:
+**LongMemEval-S decided the order of `recall`.** [This test](https://github.com/xiaowu0162/LongMemEval) has 500 questions, each with about 50 conversations of its own, in which facts change. Others wrote it. These are the results of 27 December 2026: how often a question gets to read all the turns that hold its evidence.
+
+| Order | 234 questions, to choose with | 236 others, to check with | Wrong in the judge | Right in the judge |
+| --- | --- | --- | --- | --- |
+| The rarest words together, then the newest, as it was until then | 47.2% | 50.2% | 4.4% | 83.7% |
+| The same with stems | 48.1% | | 4.4% | 83.7% |
+| BM25 | 57.1% | | 10.9% | 72.9% |
+| BM25 with stems | 57.5% | | 10.9% | 72.9% |
+| BM25 with stems, and of texts with the same words of the question the newest first | 54.3% | 54.7% | 1.1% | 61.7% |
+| With stems, each word counts once, and long texts count less | 64.5% | | 11.0% | 71.1% |
+| The same, and of texts with the same words of the question the newest first: **`recall` now** | 62.8% | **65.3%** | 5.4% | 76.0% |
+| The last one, without small words such as "the" | 55.8% | | 1.1% | 61.7% |
+
+- The first two columns are the mean of the shares at 500 and at 1,000 tokens. The last two are for the judge's questions at 500 tokens.
+- **The new order is 15.0 points ahead on the questions that played no part in the choice** (95% interval: 11.0 to 19.1). The real code gives the same numbers as the trial.
+- **The rules were written down before the first result.** An order had to be ahead by 3 points or more on the second half, and could mislead at most 2 points more often in the judge at 500 tokens. That is why the best one on the first half was not taken: between texts with the same words, it put the shorter one first, which often was the one that no longer held.
+- **It costs something in the judge.** There, 76% of the questions are answered from 500 tokens, and it was 84%. From 250 tokens it is 51% instead of 59%, and 9.0% instead of 6.2% are answered wrongly. The rules did not look at 250 tokens. Asked in keywords, nothing changes by more than half a point. The judge's questions were made here and are built like its statements, so the questions of others count for more.
+- **What was tried:** eight orders in two rounds. The second round was planned after the first one, and had two orders. Nothing more is tuned with these questions, or they would no longer show anything.
+
+**Two sets without any change of facts.** `python -m bench.outside FILE` cuts the texts into pieces of about 400 characters, and counts how often the piece with the answer is among what a question gets to read, for 1,500 questions drawn from the development set of each:
 
 | Questions | Search | 500 tokens | 1,000 tokens |
 | --- | --- | --- | --- |
 | [SQuAD 1.1](https://rajpurkar.github.io/SQuAD-explorer/), by people who had the text in front of them | BM25 | 86.3% | 89.8% |
-| | `recall` | 83.5% | 88.2% |
+| | `recall` | 86.1% | 89.8% |
+| | `recall` as it was | 83.5% | 88.2% |
 | [QuAC](https://quac.ai/), by people who couldn't see it | BM25 | 39.3% | 49.0% |
-| | `recall` | 33.9% | 45.0% |
+| | `recall` | 35.8% | 47.2% |
+| | `recall` as it was | 33.9% | 45.0% |
 
-- **On both, `recall` finds less than BM25.** In the judge's histories it finds more. There, many statements are about the same thing and the newest one counts, and here no text replaces another.
-- **Part of the lead in the judge comes from small words**, such as "is the". With only the place, the role and the dates of each question, `recall` answers 64% from 500 tokens and BM25 54%. With the questions as they are, it is 84% and 69%, so the lead falls from 15 points to 10. From 1,000 tokens it falls from 12 to 6.
-- **Six orders were tried, and none is good at both.** Taking words with the same stem for one, such as "graft" and "grafting", brings `recall` 1 to 3 points on the questions from outside and changes nothing in the judge. With stems, BM25 is the best outside, 5 to 6 points ahead of `recall` as it is, and 13 behind it in the judge.
-- **So the order stays as it is for now.** What decides is a set that has both, questions from outside and facts that change. The [roadmap](ROADMAP.md#experiments) says which, and what has to come out.
-
-The orders, the stems and the questions in keywords were compared with programs that aren't in this repository, and the first two on pieces of another length, so their figures don't fit the table exactly.
+The judge can be run by anybody. LongMemEval-S was read by a program that isn't in this repository.
 
 ## Storage
 
@@ -93,15 +109,6 @@ The store in a folder, on the same machine and day, with 6,000 invented entries,
 | Building the index again from the files | 6 s |
 
 Most of a short call goes into looking for files that somebody changed. So `preflight` keeps its promise of 10 ms up to about 1,000 entries, and phase 4 has to make it quicker for more.
-
-What a search puts first decides how much a small budget is worth. In the judge's histories, this is how many questions are answered right from the same tokens:
-
-| What comes first | 500 tokens | 2,000 tokens |
-| --- | --- | --- |
-| The best score of BM25, as in the search that SQLite brings along | 70.0% | 94.1% |
-| The rarest words together, then what is confirmed, then the newest, as it is now | 83.7% | 100% |
-
-BM25 prefers short texts and those that repeat a word, and neither makes a better answer here. The second order was chosen among six on two of the five histories. On five others that played no part in the choice, it gives 84.2% with 500 tokens, and plain keyword search 69.3%. Still, all of these are invented histories of one kind, so a trial with real work has the last word.
 
 - The vector extension, [sqlite-vec](https://github.com/asg017/sqlite-vec), is still before version 1.0, so it sits behind an interface and can be replaced.
 - A separate graph database is not needed at this size. One embedded option, [Kuzu](https://github.com/kuzudb/kuzu), was archived in October 2025.

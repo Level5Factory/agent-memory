@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from agent_memory.api import Entry, Event, Use
 from agent_memory.files import cited, successor
 from agent_memory.policy import Policy
-from agent_memory.store import EPISODE, HOLDS, Hit, Refused, Store, newest_first, pieces, rarity, words
+from agent_memory.search import Hit, in_order, terms, words
+from agent_memory.store import EPISODE, Refused, Store, age, pieces, rank
 
 
 class InMemory(Store):
@@ -68,16 +69,18 @@ class Dicts:
             found |= more
         return found
 
-    def search(self, words_: Collection[str], needed: Collection[str], hidden: Collection[str]) -> list[Hit]:
-        newest = [
-            (entry, place, text, set(words(text)) & set(words_))
-            for entry in newest_first(entry for entry in self.entries.values() if entry.id not in hidden)
-            for place, text in sorted(pieces(entry, self.log(entry.id)).items(), reverse=True)
+    def search(self, asked: Collection[str], needed: Collection[str], hidden: Collection[str]) -> list[Hit]:
+        every = [
+            Hit(entry.id, entry.type, place, text, held, len(said), rank(entry), age(entry))
+            for entry in self.entries.values()
+            if entry.id not in hidden
+            for place, text in pieces(entry, self.log(entry.id)).items()
+            for said in [words(text)]
+            for held in [frozenset(terms(said)) & set(asked)]
         ]
-        worth = {word: rarity(sum(word in held for *_, held in newest), len(newest)) for word in words_}
-        found = [each for each in newest if each[-1] & set(needed)]
-        found.sort(key=lambda each: (-sum(worth[word] for word in each[-1]), HOLDS.index(each[0].status)))
-        return [Hit(entry.id, entry.type, place, text) for entry, place, text, _ in found]
+        having = {term: sum(term in hit.terms for hit in every) for term in asked}
+        hits = [hit for hit in every if hit.terms & set(needed)]
+        return in_order(hits, having, len(every), sum(hit.length for hit in every))
 
     def labels(self) -> dict[str, Mapping[str, str]]:
         return {entry.id: entry.labels for entry in self.entries.values() if entry.labels}

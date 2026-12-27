@@ -13,8 +13,9 @@ from agent_memory import contract
 from agent_memory.api import HERE, Action, Answer, Source
 from agent_memory.entry import Author, Entry
 from agent_memory.policy import Policy
+from agent_memory.search import Hit
 from agent_memory.standin import InMemory, cites
-from agent_memory.store import EPISODE, Hit, Scratch, newest_first
+from agent_memory.store import EPISODE, Scratch, newest_first
 
 
 @pytest.mark.parametrize("case", contract.CASES, ids=lambda case: case.name)
@@ -235,6 +236,16 @@ def ranks_by_name(memory: InMemory) -> None:
 @breaks("recall_puts_first_what_is_rare_and_new")
 def shows_the_first_step_that_matches(memory: InMemory) -> None:
     after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.place))
+
+
+@breaks("recall_puts_first_what_is_short")
+def takes_no_notice_of_the_length(memory: InMemory) -> None:
+    after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.age))
+
+
+@breaks("recall_puts_first_what_is_short")
+def puts_the_shortest_first(memory: InMemory) -> None:
+    after(memory.shelf, "search", lambda hits, *args: sorted(hits, key=lambda hit: hit.length))
 
 
 @breaks("an_entry_looks_like_no_other")
