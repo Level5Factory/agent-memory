@@ -4,6 +4,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -70,6 +71,16 @@ def test_it_sees_what_is_about_to_be_written_and_can_refuse_it(home: Path, monke
     assert (settled["entries"][0]["id"], settled["entries"][0]["status"]) == ("d-1", "confirmed")
 
 
+def test_it_sees_also_what_is_empty_in_an_event(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """All of it is written, so what is left out for the check could hide there."""
+    named(monkeypatch, sys.executable, "check.py")
+    data: dict[str, Any] = {"text": "", "none": None, "zero": 0, "no": False, "list": [], "a": {"b": {}, "c": [0, ""]}}
+    assert project.memory(home).record([event("a1", 1, **data)], contract.AGENT).ids
+    [seen] = map(json.loads, (home / "seen.jsonl").read_text("utf-8").splitlines())
+    [written] = seen["events"]["a1"]
+    assert written["data"] == data and json.dumps(written["data"]) == json.dumps(data)  # 0 is not false
+
+
 def test_a_purge_and_what_only_reads_need_no_check(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """What has to go must be able to go, also if the check is broken."""
     named(monkeypatch, sys.executable, "check.py")
@@ -87,6 +98,7 @@ def test_a_purge_and_what_only_reads_need_no_check(home: Path, monkeypatch: pyte
         (["-c", "raise SystemExit(1)"], "it says no, and doesn't say why"),
         (["-c", "raise SystemExit(2)"], "it broke, with exit code 2"),
         (["-c", "print('x' * 1000); raise SystemExit(1)"], "x" * gate.LONG),
+        (["-c", r"print('no\x1b[2J \u202enewts'); raise SystemExit(1)"], "no\ufffd[2J \ufffdnewts"),
         (["-c", "import time; time.sleep(60)"], "it took longer than 1 seconds"),
         (["-c", f"import subprocess; subprocess.run({SLEEP})"], "it took longer than 1 seconds"),
     ],

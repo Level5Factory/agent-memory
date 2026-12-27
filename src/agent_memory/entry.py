@@ -230,9 +230,11 @@ def fits(labels: Mapping[str, str], context: Mapping[str, str]) -> bool:
 
     A name that only one of the two has says nothing, and neither does one without a value.  Of a name that both have, a
     value stands for everything below it, so what is for stage 2.3 fits 2.3.1, and what is for 2.1 doesn't fit 2.10.
-    Commas stand between several values, of which one is enough.  The names and values are those of the project.
+    Commas stand between several values, of which one is enough.  The names and values are those of the project, and
+    upper and lower case are the same in both.
     """
-    pairs = ((_several(labels[name]), _several(context[name])) for name in context.keys() & labels.keys())
+    asked = [(_bare(name), _several(values)) for name, values in context.items()]
+    pairs = ((_several(labels[name]), given) for name in labels for other, given in asked if _bare(name) == other)
     return all(
         any(f"{value}.".startswith(f"{each}.") for each in wanted for value in given)
         for wanted, given in pairs
@@ -241,7 +243,11 @@ def fits(labels: Mapping[str, str], context: Mapping[str, str]) -> bool:
 
 
 def _several(values: str) -> list[str]:
-    return [value for each in values.split(",") if (value := each.strip().casefold())]
+    return [value for each in values.split(",") if (value := _bare(each))]
+
+
+def _bare(text: str) -> str:
+    return text.strip().casefold()
 
 
 @functools.cache

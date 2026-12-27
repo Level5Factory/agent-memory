@@ -17,7 +17,7 @@ from pathlib import Path
 
 from agent_memory import wire
 from agent_memory.api import Entry, Event
-from agent_memory.store import Refused
+from agent_memory.store import Refused, plain
 
 SECONDS = 10.0  # for one answer; another process that wants to use the memory waits for that long too
 LONG = 300  # letters of a reason, which a model may get to read
@@ -56,4 +56,4 @@ class Command:
             return ""
         if done.returncode != 1:
             raise Refused(f"the project's own check broke, with exit code {done.returncode}")
-        return why[:LONG] or "the project's own check says no, and doesn't say why"
+        return plain(why[:LONG]) or "the project's own check says no, and doesn't say why"

@@ -98,7 +98,7 @@ agent-memory propose --author example-agent/1.0 < for-builders.json    # with "l
 agent-memory recall "How do we graft?" -c role=builder -c stage=2.3 --vendor anthropic --text
 ```
 
-- **The names and values are yours.** They are written as in [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so one context serves both. One thing is different: a prompt for a role waits there until the role is known, and memory gives an entry for a role also if the question names none.
+- **The names and values are yours.** They are written as in [prompt-engineering](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/context.md), so one context serves both. Upper and lower case make no difference. One thing is different: a prompt for a role waits there until the role is known, and memory gives an entry for a role also if the question names none.
 - **A value stands for everything below it.** What is for stage 2 also comes for stage 2.3, and what is for 2.1 doesn't come for 2.10. The other way round, an entry for stage 2.3 doesn't come for stage 2.
 - **Several values** are written with commas, as in `builder,planner`, and one of them is enough. If an entry has several names that the context has too, each has to fit.
 - **What says nothing comes too.** An entry without the label fits everywhere, and a name that the question leaves out rules nothing out.

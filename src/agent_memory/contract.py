@@ -282,14 +282,15 @@ def recall_keeps_to_the_budget(make: Make) -> None:
 @promise
 def a_context_leaves_out_what_is_for_another_place(make: Make) -> None:
     """An entry says in its labels what it is for, and one that says nothing of it fits everywhere.  A value stands for
-    everything below it, and of several names each has to fit.  What was left out for this is counted."""
+    everything below it, and of several names each has to fit.  Upper and lower case are the same.  What was left out
+    for this is counted."""
     memory = make(None)
     labels = {
         "any": {},
         "team": {"team": "red"},
         "s-2.3": {"stage": "2.3"},
         "s-2.1": {"stage": "2.1"},
-        "both": {"stage": "2.3", "role": "builder, Reviewer"},
+        "both": {"stage": "2.3", "Role": "builder, Reviewer"},
         "empty": {"stage": " , "},
     }
     propose(memory, *(entry(id, title="Feed the quokka", labels=names) for id, names in labels.items()))
@@ -303,7 +304,7 @@ def a_context_leaves_out_what_is_for_another_place(make: Make) -> None:
         ({"stage": "2"}, {"any", "team", "empty"}),
         ({"stage": "2.3", "role": "reviewer"}, {"any", "team", "s-2.3", "both", "empty"}),
         ({"stage": "2.3", "role": "planner"}, {"any", "team", "s-2.3", "empty"}),
-        ({"stage": "2.1,2.3", "role": "BUILDER"}, {*labels}),
+        ({"stage": "2.1,2.3", "ROLE": "BUILDER"}, {*labels}),
         ({"stage": "", "role": "planner"}, {"any", "team", "s-2.3", "s-2.1", "empty"}),
     ]
     for context, expected in asked:
