@@ -739,6 +739,20 @@ def test_a_file_that_nobody_may_open_hides_only_itself(root: Path, monkeypatch: 
     assert contract.recalled(memory, "otter") == ["d-2", "a1"]
 
 
+def test_a_name_is_found_in_a_log(root: Path) -> None:
+    """By whoever searches the files.  Version 0.1.0 wrote the number of such a letter, which is the same event."""
+    memory, path = filled(root), root / "episodes" / "a1.jsonl"
+    ours = event("a1", 3, text="M\u00fcller\u202e \ud800")
+    assert memory.record([ours], contract.AGENT).ids == ("a1",)
+    *_, line = path.read_bytes().split(b"\n")[:-1]
+    assert "M\u00fcller\\u202e \\ud800".encode() in line and json.loads(line) == ours
+    path.write_bytes(path.read_bytes().replace(line, json.dumps(ours).encode()))
+    assert b"M\\u00fcller" in path.read_bytes()
+    before = path.read_bytes()
+    assert not memory.record([ours, event("a1", 4)], contract.AGENT).problem
+    assert path.read_bytes().startswith(before) and path.read_bytes().count(b"\n") == before.count(b"\n") + 1
+
+
 def test_a_log_that_nests_too_deep_hides_only_itself(root: Path) -> None:
     memory = filled(root)
     with (root / "episodes" / "a1.jsonl").open("a", encoding="utf-8") as file:

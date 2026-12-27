@@ -20,7 +20,7 @@ from agent_memory.api import (
     Source,
     SourceKind,
 )
-from agent_memory.store import UNSEEN, shown
+from agent_memory.store import as_json, shown
 
 # What a program may say about an entry that it suggests.  Memory itself decides on all the rest.
 GIVEN = {
@@ -78,12 +78,12 @@ def answer(given: Answer) -> dict[str, Any]:
 
 def compact(given: Any) -> str:
     """JSON data in one line, with no more signs than it needs, because a model may pay for each."""
-    return UNSEEN.sub(_escaped, json.dumps(given, ensure_ascii=False, separators=(",", ":")))
+    return as_json(given, separators=(",", ":"))
 
 
 def wide(given: Any) -> str:
     """JSON data with a line for each field, for a person at a terminal."""
-    return UNSEEN.sub(_escaped, json.dumps(given, ensure_ascii=False, indent=2))
+    return as_json(given, indent=2)
 
 
 def text(given: Answer) -> str:
@@ -168,12 +168,6 @@ def named(title: str, all: str) -> str:
     """An id that says what the entry is about, and that another entry with the same title doesn't get."""
     start = "-".join(re.findall(r"[a-z0-9]+", title.casefold()))[:40].strip("-") or "entry"
     return f"{start}-{hashlib.sha256(all.encode('utf-8', 'backslashreplace')).hexdigest()[:6]}"
-
-
-def _escaped(sign: re.Match[str]) -> str:
-    """As JSON writes it, which takes two of these for a sign with a number above ffff."""
-    both = sign[0].encode("utf-16-be").hex()
-    return "".join(f"\\u{both[at : at + 4]}" for at in range(0, len(both), 4))
 
 
 def _no_number(text: str) -> NoReturn:

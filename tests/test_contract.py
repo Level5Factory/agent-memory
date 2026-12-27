@@ -304,6 +304,17 @@ def compares_values_letter_by_letter(memory: InMemory) -> None:
 
 
 @breaks("a_context_leaves_out_what_is_for_another_place")
+def compares_names_letter_by_letter(memory: InMemory) -> None:
+    """So that a context for ROLE leaves out nothing."""
+    change_context(memory, lambda context: {name: value for name, value in context.items() if name.islower()})
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
+def hears_only_the_last_spelling_of_a_name(memory: InMemory) -> None:
+    change_context(memory, lambda context: {name.lower(): value for name, value in context.items()})
+
+
+@breaks("a_context_leaves_out_what_is_for_another_place")
 def takes_two_values_for_one(memory: InMemory) -> None:
     change_context(memory, lambda context: {name: value.replace(",", "_") for name, value in context.items()})
 

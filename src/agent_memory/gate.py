@@ -4,11 +4,12 @@ It is a command that gets JSON on its input, in which an entry has only the fiel
 
     {"entries": [{"id": "graft-low", "type": "Decision", ...}], "events": {"run-7": [{"seq": 1, ...}]}}
 
+Letters are as they are, in UTF-8, because a check may search all of it for a name without reading the JSON.
+
 If it ends with 0, all of that is written.  With 1 nothing is, and what it prints says why.  Whatever else happens, such
 as a command that isn't there, breaks or takes too long, nothing is written either.
 """
 
-import json
 import os
 import subprocess
 import tempfile
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from agent_memory import wire
 from agent_memory.api import Entry, Event
-from agent_memory.store import Refused, plain
+from agent_memory.store import Refused, as_line, plain
 
 SECONDS = 10.0  # for one answer; another process that wants to use the memory waits for that long too
 LONG = 300  # letters of a reason, which a model may get to read
@@ -34,7 +35,7 @@ class Command:
         # No pipes: Windows would wait without end for a command that doesn't read, and whatever the command has started
         # could keep the other one open.
         with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as said:
-            given.write(json.dumps({"entries": wire.data(entries), "events": wire.data(events)}).encode("ascii"))
+            given.write(as_line({"entries": wire.data(entries), "events": wire.data(events)}))
             given.seek(0)
             try:
                 done = subprocess.run(

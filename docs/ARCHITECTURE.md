@@ -210,7 +210,7 @@ Memory holds what stays true after a task is over. Three other things have a pla
 
 | What | Where it belongs |
 | --- | --- |
-| Messages between agents, and who works on which task right now | [agent-coordinator](https://github.com/Level5Factory/agent-coordinator), or whatever a project uses for it |
+| Messages between agents, and who works on which task right now | agent-coordinator, or whatever a project uses for it |
 | How the code works | The repository itself: its documents and its wiki |
 | Records that a process requires, such as a log of approvals | The process that requires them. Memory can point to one as a source, and never replaces it. |
 
