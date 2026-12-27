@@ -7,7 +7,7 @@ This file keeps four things apart: what was **measured** here, what was **read**
 | What the design rests on | How sure it is |
 | --- | --- |
 | Memory makes an agent better at real work | **Not known.** Nobody has shown it here with a real model. The [roadmap](ROADMAP.md#experiments) says how it will be tested. |
-| The search puts the right text first | **Measured.** On long conversations that others wrote, 1,000 tokens hold all the evidence for 67% of the questions. So for one in three, something is missing. See [below](#questions-from-outside). |
+| The search puts the right text first | **Measured.** For 66% of 470 questions about long conversations that others wrote, 1,000 tokens hold something of every turn with the evidence, and 500 tokens do for 54%. So for one in three, or nearly half, something is missing. See [below](#questions-from-outside). |
 | The judge's histories are like real work | **Assumed, and partly wrong.** Its questions and its statements were both made here, so they share small words. Asked in keywords, 61% of the questions are answered from 500 tokens, and 76% as they are. See [below](#questions-from-outside). |
 | Memory does little harm | **Measured only without a model.** From 500 tokens, a careful reader gets 5.4% of the judge's questions wrong instead of saying that it doesn't know. With BM25 it is 10.9%. How often an agent then does the wrong thing isn't known. |
 | No order of saving and loading loses anything | **Measured**, for one run with up to 4 changes on two machines and 3 on three, [in a model](../tests/test_sync_model.py) that calls the real function. Git itself is not in it, and more changes could show more. |
@@ -60,11 +60,16 @@ Published results from 2025 and 2026 point the same way: keep the evidence, add 
 | `recall` | 500 tokens | 1,000 tokens |
 | --- | --- | --- |
 | As it was until then | 44.0% | 56.6% |
-| Now | **54.3%** | **66.8%** |
+| Now | **54.0%** | **66.4%** |
 
 - **Anybody can repeat this:** `python -m bench.outside longmemeval_s_cleaned.json --conversations`, with the [file](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned) that its authors offer. It takes about four minutes.
-- **What counts:** one piece of a long turn is enough. If every piece of each turn had to be there, it would be 53.6% instead of 60.4% in the mean of both columns, and 43.3% before.
-- **On the questions that played no part in the choice, the gain is 8.3 points** (95% interval: 4.2 to 12.3), from 52.8% to 61.0% in the mean of both columns. On all of them it is 9.8 points (7.0 to 12.8). Two other programs counted this, which aren't in this repository, and both came to 50.6% and 60.4% for all.
+- **What counts:** one piece of a long turn is enough.
+
+**Two other programs counted the same questions**, to check this one. They aren't in this repository, so nobody can repeat the numbers of this paragraph. All of them are means of the shares at 500 and at 1,000 tokens. Both programs came to 50.6% before and 60.4% with the new order, where the table above has 50.3% and 60.2%. They ran before names such as Wes were kept apart from small words such as "we", and that changed the two numbers of the table by 0.3 and 0.4 points.
+
+- **On 236 questions that were kept back, the gain is 8.3 points** (95% interval: 4.2 to 12.3), from 52.8% to 61.0%. On all 470 it is 9.8 points (7.0 to 12.8).
+- These 236 were not quite new. They had been looked at once before, for the best order of the first round below, and the second round was planned after that. So the interval is a little too sure of itself.
+- **If every piece of each turn had to be there**, it would be 53.6% instead of 60.4%, and 43.3% before.
 
 **How the order was chosen.** An earlier trial compared eight orders, and found a larger gain. It took whole turns, where `recall` cuts long ones into pieces and adds a heading to each answer. So read the table for the order of its lines, and not for the size of the numbers:
 
@@ -81,18 +86,18 @@ Published results from 2025 and 2026 point the same way: keep the evidence, add 
 
 - The first two columns are the mean of the shares at 500 and at 1,000 tokens. The last two are for the judge's questions at 500 tokens.
 - **The rules were written down before the first result.** An order had to be ahead by 3 points or more on the questions that played no part in the choice, and could mislead at most 2 points more often in the judge at 500 tokens. That is why the best one on the first half was not taken: between texts with the same words, it put the shorter one first, which often was the one that no longer held.
-- **It costs something in the judge.** There, 76% of the questions are answered from 500 tokens, and it was 84%. From 250 tokens it is 51% instead of 59%, and 9.0% instead of 6.2% are answered wrongly. The rules did not look at 250 tokens. Asked in keywords, nothing changes by more than half a point. The judge's questions were made here and are built like its statements, so the questions of others count for more.
+- **It costs something in the judge.** There, 76% of the questions are answered from 500 tokens, and it was 84%. **From 250 tokens, memory now finds less than plain keyword search over the raw text**: 51% of the questions are answered, it was 59%, and keyword search comes to 53%. From 500 tokens it is still ahead, with 76% against 70%. Wrong answers from 250 tokens are 9.0%, and were 6.2%. The rules did not look at 250 tokens. Asked in keywords, nothing changes by more than half a point. The judge's questions were made here and are built like its statements, so the questions of others count for more.
 - **What was tried:** eight orders in two rounds. The second round was planned after the first one, and had two orders. Nothing more is tuned with these questions, or they would no longer show anything.
 
-**Two sets without any change of facts.** `python -m bench.outside FILE` cuts the texts into pieces of about 400 characters, and counts how often the piece with the answer is among what a question gets to read, for 1,500 questions drawn from the development set of each:
+**Two sets without any change of facts.** `python -m bench.outside FILE --questions 1500` cuts the texts into pieces of about 400 characters, and counts how often the piece with the answer is among what a question gets to read. The files are `dev-v1.1.json` of SQuAD and `val_v0.2.json` of QuAC, and QuAC needs `--title` as well, because its questions make no sense without that of the article:
 
 | Questions | Search | 500 tokens | 1,000 tokens |
 | --- | --- | --- | --- |
 | [SQuAD 1.1](https://rajpurkar.github.io/SQuAD-explorer/), by people who had the text in front of them | BM25 | 86.3% | 89.8% |
-| | `recall` | 86.1% | 89.8% |
+| | `recall` | 86.0% | 89.8% |
 | | `recall` as it was | 83.5% | 88.2% |
 | [QuAC](https://quac.ai/), by people who couldn't see it | BM25 | 39.3% | 49.0% |
-| | `recall` | 35.8% | 47.2% |
+| | `recall` | 35.9% | 47.5% |
 | | `recall` as it was | 33.9% | 45.0% |
 
 **Search by meaning did not win, with two small models.** Their ranks were joined in equal parts with those of the words, for LongMemEval-S. The rules were again written down first: ahead by 5 points or more on questions that played no part in the choice, with an interval that excludes 0, and at most 2 points more wrong answers in the judge.
@@ -125,6 +130,8 @@ The store in a folder, on the same machine and day, with 6,000 invented entries,
 | `preflight` | 35 ms, and 5 ms with 1,000 entries |
 | `record` with one event | 41 ms |
 | Building the index again from the files | 6 s |
+
+The search has a new order since then. On another machine, on 27 December 2026 and with a memory of the same size, `recall` with three rare words took 58 ms before and 62 ms with it. A word that is in every event took 0.46 s before and 0.78 s with it, because more is now compared for each text that has it.
 
 Most of a short call goes into looking for files that somebody changed. So `preflight` keeps its promise of 10 ms up to about 1,000 entries, and phase 4 has to make it quicker for more.
 

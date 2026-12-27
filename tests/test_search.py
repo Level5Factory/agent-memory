@@ -42,9 +42,17 @@ def test_a_word_that_is_not_english_stays_as_it_is(word: str) -> None:
 
 
 def test_a_question_needs_more_than_small_words() -> None:
-    assert asked("Which of them are grafting?") == (["ar", "graft", "of", "them", "which"], ["graft"])
-    assert asked("Haven't they?") == (["haven", "t", "thei"], ["haven", "t", "thei"])  # there is nothing else in it
+    assert asked("Which of them are grafting?") == (["are", "graft", "of", "them", "which"], ["graft"])
+    assert asked("Haven't they?") == (["haven", "t", "they"], ["haven", "t", "they"])  # there is nothing else in it
     assert asked("Is it in Haven?")[1] == ["haven"]
+
+
+def test_a_name_is_never_taken_for_a_small_word() -> None:
+    """Their stems are those of "we", "does", "do", "are" and "has"."""
+    assert terms(["wes", "we", "doe", "does", "dos", "do", "ar", "are", "ha", "has"]) == sorted(
+        ["wes", "we", "doe", "does", "dos", "do", "ar", "are", "ha", "has"]
+    )
+    assert asked("Who is Wes?")[1] == ["wes"]
 
 
 def test_a_word_counts_once_and_the_length_each_time() -> None:

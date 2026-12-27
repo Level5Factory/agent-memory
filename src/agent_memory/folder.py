@@ -70,7 +70,7 @@ _TABLES = """
         number INTEGER PRIMARY KEY, id TEXT NOT NULL, place INTEGER NOT NULL, text TEXT NOT NULL,
         length INTEGER NOT NULL, terms TEXT NOT NULL
     );
-    CREATE INDEX piece_id ON piece (id);
+    CREATE INDEX piece_id ON piece (id, length);
     CREATE VIRTUAL TABLE found USING fts5 (terms, content='piece', content_rowid='number', tokenize='ascii');
 """
 _ENTRY = "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"

@@ -11,11 +11,11 @@ from agent_memory.stems import stem
 # Nearly every question has some of these, so a text that shares no other word with it is no answer.  They still count
 # for the order, because a sentence that is built like the question is more often the answer.
 _SMALL = {
-    *("a", "about", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by", "can", "could", "did", "do"),
-    *("does", "for", "from", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my"),
-    *("no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the", "their", "them", "then"),
-    *("there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when", "where", "which", "who"),
-    *("why", "with", "would", "you", "your"),
+    *("a", "about", "an", "and", "any", "are", "as", "at", "be", "been", "being", "but", "by", "can", "could", "did"),
+    *("do", "does", "doing", "for", "from", "had", "has", "have", "having", "how", "i", "if", "in", "into", "is", "it"),
+    *("its", "me", "my", "no", "not", "of", "on", "or", "our", "s", "should", "so", "t", "than", "that", "the"),
+    *("their", "them", "then", "there", "these", "they", "this", "those", "to", "was", "we", "were", "what", "when"),
+    *("where", "which", "who", "why", "with", "would", "you", "your"),
 }
 # The same for "haven't" and the end of "we'll".  Their parts are not in the list, because Haven can be a name.
 _SHORT = re.compile("\\b[a-z]+n['\u2019]t\\b|['\u2019](d|ll|m|re|ve)\\b", re.IGNORECASE)
@@ -41,9 +41,8 @@ class Hit:
 
 def asked(question: str) -> tuple[Collection[str], Collection[str]]:
     """The terms of a question, and those of them of which a text has to hold one."""
-    small = set(map(stem, _SMALL))
     every = terms(words(question))
-    return every, [term for term in terms(words(_SHORT.sub(" ", question))) if term not in small] or every
+    return every, [term for term in terms(words(_SHORT.sub(" ", question))) if term not in _SMALL] or every
 
 
 def in_order(found: Iterable[Hit], having: Mapping[str, int], pieces: int, length: int) -> list[Hit]:
@@ -76,7 +75,13 @@ def rarity(having: int, total: int) -> int:
 
 def terms(words: Iterable[str]) -> list[str]:
     """What a search compares.  Words with the same stem are one, such as "graft" and "grafting"."""
-    return sorted(set(map(stem, words)))
+    return sorted(set(map(_term, words)))
+
+
+def _term(word: str) -> str:
+    """The stem of a word, but no word is ever taken for a small one: Wes is not "we", and DOS is not "do"."""
+    found = word if word in _SMALL else stem(word)
+    return word if found in _SMALL else found
 
 
 def words(text: str) -> list[str]:

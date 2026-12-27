@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date
 from typing import Any
+from urllib.parse import quote, urljoin
 
 import pytest
 
@@ -44,6 +45,8 @@ LINKS += (
     "../t/",
 )
 STATUS = ("draft", "stable", "deprecated", "x", None, "")
+NOTHING: tuple[Any, ...] = (None, "", [], {})
+STATUS_OF_ITS_OWN = ("status", "x-agent-memory-status")  # which says less if nobody has confirmed it
 OWN = ("assumed", "confirmed", "disputed", "superseded", "withdrawn", "archived", "zzz", None)
 
 
@@ -76,12 +79,25 @@ def anything(dice: random.Random) -> dict[str, Any]:
     )
 
 
+def said(value: Any, at: str) -> Any:
+    """What a field says, however it is written: nothing in it that is empty, and one thing alone is no list."""
+    if isinstance(value, dict):
+        value = {name: each for name, each in value.items() if name != "x-agent-memory-kind"}  # which is added
+        for name in {"resource", "superseded_by"} & value.keys():  # which may start from where the file is
+            value[name] = urljoin(quote(at), value[name]) if value[name] else None
+        return {name: found for name, each in value.items() if (found := said(each, at)) not in NOTHING}
+    if isinstance(value, list):
+        full = [found for each in value if (found := said(each, at)) not in NOTHING]
+        return full[0] if len(full) == 1 else full
+    return value
+
+
 def test_a_file_from_elsewhere_is_refused_or_kept_as_it_is() -> None:
     """Nobody is trusted more or less than before, and nothing is lost.  What can be read can be written again."""
     dice, seen = random.Random(5), Counter[str]()
     for _ in range(6000):
         fields, at = anything(dice), dice.choice(("/other/x-y.md", "/decisions/d-1.md", "/play books/Read me.md"))
-        text = okf.write(fields, dice.choice(("", "x\ny", "\n\nq\n", "---\n")))
+        text = okf.write(fields, body := dice.choice(("", "x\ny", "\n\nq\n", "---\n")))
         try:
             found = files.read(text, at)
         except okf.NotRead:
@@ -89,11 +105,13 @@ def test_a_file_from_elsewhere_is_refused_or_kept_as_it_is() -> None:
             continue
         again = files.write(found, at)
         assert files.read(again, at) == found, text
-        after = okf.read(again)[0]
+        after, body_after = okf.read(again)
         assert TRUST[okf.tier(after)] == TRUST[okf.tier(fields)], (text, again)
         assert found.status != "confirmed" or TRUST[okf.tier(after)], text
-        gone = {name for name, value in fields.items() if name not in after and value not in (None, "", [])}
-        assert not gone, (gone, text)
+        before, now = said(fields, at), said(after, at)
+        gone = {name for name in before if name not in STATUS_OF_ITS_OWN and now.get(name) != before[name]}
+        assert not gone and body_after.strip("\n") == body.strip("\n"), (gone, text, again)
+        assert not before.keys() - now.keys(), (text, again)
         seen[found.status] += 1
     assert min(seen["refused"], seen["confirmed"], seen["withdrawn"], seen["superseded"]) >= 5, seen
 

@@ -220,6 +220,10 @@ def recall_finds_by_words(make: Make) -> None:
         must(recalled(memory, word) == ["d-3"], f"it doesn't find {word}, because it is written in another way")
     for word in ("upload", "uploading", "retried"):
         must(recalled(memory, word) == ["d-1"], f"it doesn't find {word}, because it has another ending")
+    propose(memory, entry("d-4", title="Wes and Doe keep DOS in AR"))
+    for word in ("Wes", "Doe", "DOS", "AR"):
+        found = recalled(memory, f"What do we have for {word}, and why is it so?")
+        must(found == ["d-4"], f"it takes the name {word} for a small word, and finds {found}")
 
 
 @promise

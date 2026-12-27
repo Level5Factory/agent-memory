@@ -418,5 +418,5 @@ def test_conversations_from_outside(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert outside.main([str(file), "--conversations", "--budget", "1", "2000"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "1 questions, each with conversations of its own",
-        "memory, all the evidence: 0.0% in 1 tokens, 100.0% in 2000 tokens",
+        "memory, some of every turn with the evidence: 0.0% in 1 tokens, 100.0% in 2000 tokens",
     ]

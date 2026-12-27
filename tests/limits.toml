@@ -29,8 +29,9 @@
 # How many of the judge's questions have all that their answer needs in a recall of so many tokens from a folder.
 # Keyword search over the raw text comes to 0.53 and 0.70.
 # The first two were 0.588 and 0.84 until the order of the search was chosen with LongMemEval, a test that others wrote.
-# There, 1,000 tokens hold all the evidence for 67% of the questions, and with the old order for 57%.  It doesn't save
-# any tokens.  See "Questions from outside" in docs/EVIDENCE.md.
+# There, 1,000 tokens hold something of every turn with the evidence for 66% of the questions, and with the old order for
+# 57%.  From 250 tokens, memory now finds less than keyword search.  It doesn't save any tokens.  See "Questions from
+# outside" in docs/EVIDENCE.md.
 [right_share]
 "250 tokens" = 0.511
 "500 tokens" = 0.763

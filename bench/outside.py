@@ -97,7 +97,7 @@ def is_read(turn: str, shown: str) -> bool:
 
 
 def all_read(given: tuple[History, str, list[str]], budgets: Sequence[int]) -> list[bool]:
-    """Whether a memory gives all the evidence to read, for each budget."""
+    """Whether a memory gives some of every turn with the evidence to read, for each budget."""
     history, question, evidence = given
     memory = Store(InMemory)
     memory.learn(history)
@@ -131,7 +131,7 @@ def main(arguments: Sequence[str]) -> int:
             read_all = list(pool.map(functools.partial(all_read, budgets=given.budget), talks, chunksize=4))
         shares = [100 * sum(each) / len(talks) for each in zip(*read_all, strict=True)]
         found = (f"{each:.1f}% in {budget} tokens" for each, budget in zip(shares, given.budget, strict=True))
-        print(f"memory, all the evidence: {', '.join(found)}")
+        print(f"memory, some of every turn with the evidence: {', '.join(found)}")
         return 0
     history, asked = read(given.file, title=given.title)
     asked = random.Random(1).sample(asked, min(given.questions, len(asked)))

@@ -2,6 +2,7 @@
 
 import errno
 import io
+import itertools
 import json
 import os
 import re
@@ -207,6 +208,7 @@ def test_an_agent_settles_only_what_no_person_has_settled(first: Folder, remote:
     assert "only a person may drop" in sync.sync(second, keep="theirs").problem
     path.unlink()  # so nobody has settled what is there
     synced(first)
+    assert "a file was changed here and elsewhere" in trouble(second, "decisions/d-3.md", "theirs: it isn't there")
     assert not sync.sync(second, keep="mine").problem
 
 
@@ -864,6 +866,31 @@ def test_nothing_is_lost_if_git_answers_wrongly(
     assert {"d-1", "d-2", "d-3"} <= {path.stem for path in the_memory(first)} & {
         path.stem for path in the_memory(second)
     }
+
+
+def test_nothing_is_lost_if_one_list_leaves_out_a_file(
+    first: Folder, remote: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In any one of them: of what both began with, of what is here, of what is there, and of what comes of them."""
+    second = clone(remote, "second")
+    propose(first, entry("d-2"))
+    synced(first)
+    propose(second, entry("d-3"))
+    list_them = sync._Branch._files
+    for place in range(7):  # for the first six, a list of a commit and one of the tree that is made of it take turns
+        lists = itertools.count()
+
+        def files(branch: sync._Branch, commit: str, place: int = place, lists: Any = lists) -> dict[str, str]:
+            found = list_them(branch, commit)
+            return dict([*found.items()][1:]) if next(lists) == place else found
+
+        with monkeypatch.context() as patched:
+            patched.setattr(sync._Branch, "_files", files)
+            said = "did not list all files" if place in (0, 2, 4) else "did not take all files"
+            assert said in sync.sync(second).problem, place
+    assert synced(second) == (1, 1)
+    assert synced(first) == (0, 1)
+    assert {"d-1", "d-2", "d-3"} <= {path.stem for path in the_memory(second)}
 
 
 def test_a_remote_that_is_away(first: Folder, remote: Path) -> None:

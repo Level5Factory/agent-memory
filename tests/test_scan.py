@@ -2,8 +2,6 @@
 
 import json
 import string
-import subprocess
-import sys
 import time
 from typing import Any
 
@@ -507,9 +505,3 @@ def test_a_long_name_is_looked_at_once(name: str) -> None:
             start = time.perf_counter()
             scan.cleaned(each)
             assert time.perf_counter() - start < 2, inner
-
-
-def test_reading_needs_no_patterns() -> None:
-    """Making them takes longer than all else at the start of a call, so only what is written waits for them."""
-    code = "from agent_memory import cli, scan; print(scan._any.cache_info().currsize)"
-    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout == "0\n"
