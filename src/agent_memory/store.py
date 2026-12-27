@@ -690,12 +690,14 @@ def shown(entry: Entry, events: Sequence[str]) -> str:
     A model pays for every sign, so there is no more than it needs: `explain` has all the rest.  A person may read it
     in a terminal before saying yes, so what would hide something from them is shown as another sign.
     """
+    status = f"{entry.status} by {_line(entry.replaced_by)}" if entry.replaced_by else entry.status
+    if entry.status == "confirmed":  # a check is no person, and says less
+        status += " by a person" if entry.is_confirmed_by_a_person else " by a check"
     if events:
         days = [""] + [event[:DAY] for event in events]  # each is told once
         lines = [event.removeprefix(before + "T") for event, before in zip(events, days, strict=False)]
-        return plain("\n".join([f"[{entry.id}] Episode, {entry.status}", *(f"> {line}" for line in lines)]))
+        return plain("\n".join([f"[{entry.id}] Episode, {status}", *(f"> {line}" for line in lines)]))
     dates = {"written": _day(entry.written_at), "true from": entry.true_from, "true until": entry.true_until}
-    status = f"{entry.status} by {_line(entry.replaced_by)}" if entry.replaced_by else entry.status
     about = [entry.type, status, *(f"{name} {at}" for name, at in dates.items() if at)]
     # A suggestion must not read as if the old entry held no longer.
     does = "replaces" if any(weight(event.by) for event in entry.confirmed) else "would replace"

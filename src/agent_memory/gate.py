@@ -41,7 +41,7 @@ class Command:
                 done = subprocess.run(
                     self._command,
                     cwd=self._folder,
-                    env=os.environ | {"PYTHONIOENCODING": "utf-8"},
+                    env=os.environ | {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"},
                     stdin=given,
                     stdout=said,
                     stderr=subprocess.DEVNULL,

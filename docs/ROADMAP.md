@@ -70,6 +70,10 @@ These are small additions that other projects asked for, the first one first. No
 
 **Taking over many decisions at once**, for example from a board, each with the person, their exact words and a link. Until then, `propose` takes them one by one.
 
+**A check by somebody else.** Whoever runs `settle` for a check says who it is, `explain` tells it, and the author of an entry is refused. It only stops mistakes, because an agent can give another name.
+
+**Open questions in `problems`.** Two suggestions for one key that nobody has confirmed are listed there as well, apart from two confirmed ones, which contradict each other.
+
 ## How it is measured
 
 Memory counts as better only when it solves more tasks than the simpler version at the same token budget, without breaking tasks that worked before.

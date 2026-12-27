@@ -319,6 +319,15 @@ def takes_two_values_for_one(memory: InMemory) -> None:
     change_context(memory, lambda context: {name: value.replace(",", "_") for name, value in context.items()})
 
 
+@breaks("an_answer_says_whether_a_person_or_a_check_confirmed")
+def takes_a_check_for_a_person(memory: InMemory) -> None:
+    def rename(answer: Any, *_: Any, **__: Any) -> Any:
+        items = tuple(replace(item, text=item.text.replace("by a check", "by a person")) for item in answer.items)
+        return replace(answer, items=items)
+
+    after(memory, "recall", rename)
+
+
 @breaks("standing_is_what_is_confirmed_and_true_now")
 def stands_on_what_nobody_confirmed(memory: InMemory) -> None:
     def confirm(kept: Any, entry: Entry) -> Any:

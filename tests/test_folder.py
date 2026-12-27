@@ -742,10 +742,10 @@ def test_a_file_that_nobody_may_open_hides_only_itself(root: Path, monkeypatch: 
 def test_a_name_is_found_in_a_log(root: Path) -> None:
     """By whoever searches the files.  Version 0.1.0 wrote the number of such a letter, which is the same event."""
     memory, path = filled(root), root / "episodes" / "a1.jsonl"
-    ours = event("a1", 3, text="M\u00fcller\u202e \ud800")
+    ours = event("a1", 3, text="M\u00fcller\u202e \ud800 \x85 \u2028 \u2029")  # the last three can end a line
     assert memory.record([ours], contract.AGENT).ids == ("a1",)
     *_, line = path.read_bytes().split(b"\n")[:-1]
-    assert "M\u00fcller\\u202e \\ud800".encode() in line and json.loads(line) == ours
+    assert "M\u00fcller\\u202e \\ud800 \\u0085 \\u2028 \\u2029".encode() in line and json.loads(line) == ours
     path.write_bytes(path.read_bytes().replace(line, json.dumps(ours).encode()))
     assert b"M\\u00fcller" in path.read_bytes()
     before = path.read_bytes()
